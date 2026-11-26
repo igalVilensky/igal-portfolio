@@ -1,0 +1,155 @@
+ARRIVAL 11.23 — ENGINEERING HANDOFF
+
+Implementation scope
+A retained spatial activity registry now coordinates three representative areas:
+Sky Tower, Living Lagoon/Creation Yard, and Horizon Outpost. Tower floor details
+have a separate seven-zone registry. This is an incremental architecture, not a
+claim that every attraction has been converted or runtime acceptance is complete.
+
+Source audit
+ArrivalChamber owns WebGLRenderer, scene creation, the single requestAnimationFrame
+loop, diagnostics, transport coordination and disposal. The frame orders input and
+map travel, ordinary/flight movement, tower lift, Horizon/SkyTube/coaster/Skyfall,
+world transitions, NPCs, swimming/builder, lagoon, sky/weather/atmosphere,
+installations, secret transitions, visibility restoration and render submission.
+Camera ownership belongs to traversal systems; activity evaluation samples the
+current camera and reevaluates after late secret transitions before rendering.
+Scene factories construct retained procedural geometry up front.
+
+TwoSecrets snapshots scene.children visibility, background and fog, then isolate()
+hides unrelated children while the subterranean/optical chamber owns the scene.
+Its update reapplies isolation. restoreWorld restores that snapshot, fog and
+background through the existing veil transition. Rendering fewer scene children
+reduces render traversal/submission, but unrelated CPU simulation can still run.
+No measured attribution or GPU timing was available.
+
+The existing tower already merges static furnishings and eligible facade/tread
+parts by material and retains its crown/facade. Lagoon already instances fish and
+coral and batches static geometry. Work Wing updates four proximity-driven doors;
+this small navigation-relevant cost was left alone. Family performs route movement,
+avoidance, social scheduling, weather/passenger reactions and character poses;
+only character presentation frequency changed. Weather retains the existing global
+clock, camera particles and material management. No blanket dt throttling was
+applied to clamping movement or weather integrators.
+
+Registry and ownership
+world-activity.ts defines FULL, REDUCED, DORMANT, ISOLATED. Actual camera matrices,
+frustum/Box3 intersection, distance to bounds, enter/exit hysteresis and 0.8-second
+velocity lookahead (capped at 160 world units/second) select activity. Teleport
+return resets prediction. A passenger requirement pins tower/outpost FULL.
+The registry never changes Object3D.visible, collision arrays, navigation, fog,
+background, renderer or resource ownership. Root metadata is informational.
+DORMANT means reduced simulation relevance, not permission to hide landmarks.
+ISOLATED yields to the existing exclusive environment owner. No new visibility
+snapshot competes with TwoSecrets. Post-transition reevaluation uses restored
+camera coordinates. Geometry remains retained; no unloading, reconstruction or
+new renderer/loop exists. Disposal clears registry references before module cleanup.
+
+Presentation LOD and simulation
+Tower: original facade, floors, stairs, glazing and crown stay intact. Authored
+floor furnishing groups are the detail representation; nearby/frustum-relevant
+floors and the requested elevator destination activate before arrival. Small details
+are omitted at distance; there is no generic proxy building. Plants update only
+when their furnishing parent is visible. Existing static batching is retained.
+This is detail-group LOD; separate simplified facade/island mesh LOD1/LOD2 was
+not implemented. Small-detail transitions are discrete, with hysteresis and margins;
+visual assessment is required.
+
+Lagoon: veil/submersion remain per-frame. Analytic marine time advances each frame;
+fish matrix and companion presentation runs every frame FULL, about 10 Hz REDUCED,
+and about 2 Hz DORMANT/ISOLATED. Re-entry immediately samples current route time.
+Reduced-motion preference retains its existing frozen animation behavior. Island,
+water, coral and important landmarks remain represented. Tests compare full and
+throttled fish transforms after re-entry.
+
+Horizon: the zone covers destination bounds rather than its entire shared rail
+root. Sky Weaver state progresses each normal dt; ring/presentation writes run
+at full, 10 Hz or 2 Hz cadence. Transit and moving passenger camera remain unchanged.
+
+Family: route positions, avoidance, social scheduling, seating and passenger state
+still run each frame. Nearby/conversing character animation runs every frame;
+medium animation runs around 12.5 Hz and far animation around 6.7 Hz. Passenger
+animation retains its existing update path. No distant position extrapolation or
+route teleport was introduced. Character poses at reduced frequency need visual QA.
+
+Collision and lifecycle
+No ground/facade mesh is removed during activity changes. Tower obstacle tests no
+longer depend on obstacle mesh.visible. Existing collision registry, marine support
+bounds and walking-height functions retain physical ownership. Shared materials
+and geometry are disposed by their original factories only. Activity changes only
+retain metadata and toggle existing furnishing presentation, with no new objects.
+
+Diagnostics
+Existing dev/local ?arrivalPerf instrumentation remains opt-in, with its existing
+2-second reports, frame interval average/p95, CPU handler/phase timings, submission
+cost, all-pass draw calls and triangles, resource counts and collision diagnostics.
+Additional zone report includes tier counts and identifiers, tower floor tiers,
+and cumulative lagoon presentation/skipped counts. Generic scheduler counters
+refer only to callers of the provided schedule API; current integrations use their
+own split state/presentation gates. GPU execution time remains unavailable.
+
+Changed files
+Added: world-activity.ts, world-activity.test.mjs, this report.
+Changed: ArrivalChamber.client.vue, sky-tower.ts, lagoon.ts, sky-weaver.ts,
+family.ts, performance.ts, sky-tower.test.mjs, lagoon-builder.test.mjs.
+The lagoon test harness also now copies the sky-tower-model dependency imported
+by spaces.ts, fixing its isolated temporary module resolution.
+
+Not converted / next opportunities
+Arrival Chamber interior, Family Home rooms, Work Wing detail, floating islands,
+whale destination, remaining wildlife, decorative installations, project rooms,
+weather material traversal and portal render targets retain their prior architecture.
+Tower floor zones are local to the tower factory; other regions can register via
+the same API. There is no resource streaming, unloading or separate distant proxy
+geometry. The scheduler API is for analytic/presentation callbacks only; passing
+large accumulated dt to capped physics integrators would lose logical progress.
+Further optimization should follow the user's CPU/draw-call measurements, with
+facade-specific LOD and interior visibility grouping where the cost is established.
+
+Manual benchmark procedure (not performed by the agent)
+Use the same browser, machine, viewport/device scale, quality/reduced-motion,
+weather/time, camera position/direction and input conditions in both versions.
+Warm each location for 15 seconds, then record at least fifteen 2-second reports.
+Compare medians and ranges; avoid mixing travel and stationary samples or fresh
+shader/asset compilation with warm samples. Keep DevTools settings consistent.
+Record RAF avg/p95, handler CPU avg/p95, phase CPU, draw calls/triangles per handler,
+main/offscreen pass counts, geometries/textures, zone/floor tiers, and lagoon counter
+deltas. CPU render submission is not GPU execution. No baseline or FPS gain is claimed.
+
+Use each of these eight locations:
+1. Underground labyrinth, including enter/exit veil and restored fog/background.
+2. Arrival Chamber interior, including nearby windows and project interactions.
+3. Main island plaza, including walk, swim, builder and NPC interactions.
+4. Sky Explorer high altitude, including fast boost/fall and distant silhouettes.
+5. Sky Tower interior, every floor, lift preactivation, stairs and secret state.
+6. Tower observation deck, surrounding islands/crown and glazing views.
+7. Horizon Express, full trip both ways and passenger responsiveness.
+8. Remote island, approach/departure, interaction and logical event continuity.
+Also verify SkyTube/coaster/whale/Skyfall/guided map travel and ordinary collision.
+Verify no noticeable detail popping, pose jumps or stale visibility on return.
+These visual/gameplay acceptance items remain MANUAL, unverified by static tests.
+
+Validation results
+PASS: final focused run, 8 test files: world-activity, sky-tower, lagoon-builder,
+two-secrets, performance, family, horizon, world-details. New tests cover bounds,
+hysteresis, frustum, predictive movement, isolation restoration without visibility
+writes, elapsed-time scheduling, passenger bypass, retained resources, tower lift
+destination detail and lagoon analytic route reconciliation. Existing suites cover
+traversal, collision, social/passenger behavior and scene cleanup.
+PASS: targeted tsc --noEmit for all six changed TypeScript production modules.
+PASS: Vue SFC script and template compilation for ArrivalChamber.
+
+The initial broad run of 33 test files had 25 passing and 8 failing files. Its
+world-details failure exposed hidden-lagoon buffer writes and was corrected;
+world-details passes in the final focused run. Seven other files remain unresolved:
+- ascent: its compile stub fails reading copy.en.
+- loop-district and origin: temporary modules omit sky-tower-model.mjs.
+- stair-route: mocked module loader fails reading towerCopy.
+- works/works: temporary module cannot resolve sky-tower-model.
+- intelligence: guide destination snapshot differs on sky-tower.
+- spatial-integrity: atmosphere route/impulse assertions and click source matching.
+These were inspected via direct non-browser runs. No clean baseline was run, so
+they are not asserted to be pre-existing regressions. Their code paths/harnesses
+have not been changed except the specifically documented lagoon harness fix.
+No production build, browser, visual QA, profiling or Git operation was performed.
+Full runtime acceptance remains pending manual validation and broader test cleanup.

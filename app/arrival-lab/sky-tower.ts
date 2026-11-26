@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {createWorldActivity} from './world-activity';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {createChildCharacter} from './child-character';
 import {towerSite,towerLevels,towerEntrance,towerContains,towerFloor,towerWalkingHeight,towerDetailVisible,createTowerLift,towerCopy,towerLanguage} from './sky-tower-model';
@@ -136,6 +137,9 @@ export function createSkyTower(scene:T.Scene,allSolids:T.Mesh[]){
   const list=batches.get(o.material as T.Material)||[];list.push(o);batches.set(o.material as T.Material,list);
  }
  for(const [m,list] of batches){const parts=list.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);});const merged=mergeGeometries(parts);parts.forEach(g=>g.dispose());if(merged){gs.add(merged);root.add(new T.Mesh(merged,m));const set=new Set(list);for(let i=allSolids.length-1;i>=0;i--)if(set.has(allSolids[i]!))allSolids.splice(i,1);list.forEach(o=>o.removeFromParent());}}
+ const floorActivity=createWorldActivity();
+ root.updateMatrixWorld(true);
+ details.forEach((g,i)=>floorActivity.register({id:String(i),bounds:new T.Box3(new T.Vector3(towerSite.x-14,towerLevels[i]!,towerSite.z-16),new T.Vector3(towerSite.x+14,towerLevels[i]!+8,towerSite.z+21)),fullDistance:20,exitMargin:8,required:()=>lift.phase!=='idle'&&lift.target===i}));
  let locale='en',secretOpen=false,secretSlide=0,clock=0,disposed=false;const active=new Set<number>();
  function inCabin(p:T.Vector3){return Math.abs(p.x-59.5)<2&&p.z>-240.3&&p.z<-233.5&&Math.abs(p.y-1.65-lift.y)<.5;}
  function allowed(x:number,z:number,y:number){
@@ -146,9 +150,9 @@ export function createSkyTower(scene:T.Scene,allSolids:T.Mesh[]){
   if(lx> -3.4&&lx<2.4&&lz< -8.6){if(!inCabin(new T.Vector3(x,y,z))||lift.phase!=='idle'||lift.door<.95)return false;}
   if(floor===4&&secretSlide<6&&Math.abs(lz+4)<.65&&lx>5.6&&lx<12.9)return false;
   if(lx< -5.3&&lx> -5.95&&lz<12.4)return false;
-  return !obstacles.some(o=>o.mesh.visible&&Math.abs(lx-o.x)<o.w/2+.32&&Math.abs(lz-o.z)<o.d/2+.32&&y-.9>o.y-o.h/2&&y-.9<o.y+o.h/2);
+  return !obstacles.some(o=>Math.abs(lx-o.x)<o.w/2+.32&&Math.abs(lz-o.z)<o.d/2+.32&&y-.9>o.y-o.h/2&&y-.9<o.y+o.h/2);
  }
- return {root,lift,targets,get ownsPassenger(){return lift.ownsPassenger;},get secretOpen(){return secretOpen;},contains:(p:T.Vector3)=>((towerContains(p.x,p.z,.1)||([2,5].includes(towerFloor(p.y))&&p.x>60&&p.x<72&&p.z> -210&&p.z< -203.8))&&p.y<110),
+ return {root,lift,targets,activitySnapshot:()=>floorActivity.snapshot(),get ownsPassenger(){return lift.ownsPassenger;},get secretOpen(){return secretOpen;},contains:(p:T.Vector3)=>((towerContains(p.x,p.z,.1)||([2,5].includes(towerFloor(p.y))&&p.x>60&&p.x<72&&p.z> -210&&p.z< -203.8))&&p.y<110),
  inside:(p:T.Vector3)=>towerContains(p.x,p.z)&&p.y<95,
  inCabin,
  panelNear(p:T.Vector3){return towerContains(p.x,p.z)&&((inCabin(p))||Math.abs(p.x-63)<2.7&&Math.abs(p.z+233.8)<3)&&Math.abs(p.y-1.65-towerLevels[towerFloor(p.y)]!)<.6;},
@@ -156,12 +160,13 @@ export function createSkyTower(scene:T.Scene,allSolids:T.Mesh[]){
  activate(action:string,p:T.Vector3){if(action.startsWith('call:'))return lift.request(Number(action.split(':')[1]),inCabin(p));if(action==='secret'){secretOpen=!secretOpen;return true;}if(action.startsWith('exhibit:')){const i=Number(action.split(':')[1]);active.has(i)?active.delete(i):active.add(i);return true;}return false;},
  move(p:T.Vector3,d:T.Vector3){if(lift.ownsPassenger)return;const n=Math.max(1,Math.ceil(Math.hypot(d.x,d.z)/.12));for(let i=0;i<n;i++)for(const axis of ['x','z'] as const){const amount=d[axis]/n,x=p.x+(axis==='x'?amount:0),z=p.z+(axis==='z'?amount:0);let h=towerWalkingHeight(x,z,p.y);if(inCabin(new T.Vector3(x,p.y,z)))h=lift.y;if(Math.abs(h+1.65-p.y)<.5&&allowed(x,z,h+1.65)){p[axis]+=amount;p.y=h+1.65;}}},
  setLocale(value:string){locale=value;const c=towerCopy[towerLanguage(locale)];labels.forEach(({canvas,texture,key,index})=>{const ctx=canvas.getContext('2d');if(!ctx)return;ctx.fillStyle='#203841';ctx.fillRect(0,0,1024,256);ctx.fillStyle='#f2d4a0';ctx.textAlign='center';ctx.font=key==='clue'?'30px sans-serif':'48px sans-serif';ctx.fillText(key==='floors'?`${index} · ${c.floors[index]}`:String(c[key as keyof typeof c]),512,150);texture.needsUpdate=true;});},
- update(dt:number,p:T.Vector3,climate:{hour:number;wet:number;snow:number;wind:number},reduced:boolean,visible=true){if(disposed)return;root.visible=visible;if(!visible)return;dt=Math.min(.05,Math.max(0,dt));clock+=dt;const was=lift.ownsPassenger;lift.update(dt);cabin.position.y=lift.y;if(was||lift.ownsPassenger)p.set(T.MathUtils.clamp(p.x,57.9,61.1),lift.y+1.65,T.MathUtils.clamp(p.z,-239.7,-235.1));
+ update(dt:number,p:T.Vector3,climate:{hour:number;wet:number;snow:number;wind:number},reduced:boolean,visible=true,camera?:T.PerspectiveCamera){if(disposed)return;root.visible=visible;if(!visible)return;dt=Math.min(.05,Math.max(0,dt));clock+=dt;const was=lift.ownsPassenger;lift.update(dt);cabin.position.y=lift.y;if(was||lift.ownsPassenger)p.set(T.MathUtils.clamp(p.x,57.9,61.1),lift.y+1.65,T.MathUtils.clamp(p.z,-239.7,-235.1));
  gates.forEach((pair,i)=>{const open=Math.abs(lift.y-towerLevels[i]!)<.01?lift.door:0;pair[0]!.position.x=-1.75-open*2.5;pair[1]!.position.x=.75+open*2.5;});
  secretSlide=T.MathUtils.damp(secretSlide,secretOpen?6.5:0,4,dt);secretDoor.position.x=9.25-secretSlide;
  warm.emissiveIntensity=.35+1.1*(1-Math.max(0,Math.sin((climate.hour-6)/24*Math.PI*2)));stone.roughness=.68-climate.wet*.2;snow.opacity=climate.snow*.92;snowSurfaces.forEach(o=>o.visible=climate.snow>.01);
- details.forEach((g,i)=>g.visible=towerDetailVisible(i,p));if(!reduced){installations.forEach((o,i)=>{if(active.has(i)&&Math.abs(p.y-o.position.y)<22)o.rotation.y+=dt*.45;});plants.forEach((o,i)=>{o.rotation.z=Math.sin(clock*.6+i)*climate.wind*.012;});if(secretOpen&&Math.abs(p.y-65.65)<20)secretArt.rotation.y+=dt*.15;visitors.forEach((v,i)=>{if(v.root.parent?.visible){v.root.rotation.y=Math.sin(clock*.12+i)*.25;v.update(dt,false,false,reduced);}});}
+ if(camera)floorActivity.evaluate(camera,dt,false);
+ details.forEach((g,i)=>{const distance=Math.hypot(p.x-towerSite.x,p.z-towerSite.z);g.visible=camera?floorActivity.tier(String(i))==='FULL'||(floorActivity.tier(String(i))==='REDUCED'&&distance<110&&Math.abs(p.y-1.65-towerLevels[i]!)<32):towerDetailVisible(i,p);});if(!reduced){installations.forEach((o,i)=>{if(active.has(i)&&Math.abs(p.y-o.position.y)<22)o.rotation.y+=dt*.45;});plants.forEach((o,i)=>{if(!o.parent?.visible)return;o.rotation.z=Math.sin(clock*.6+i)*climate.wind*.012;});if(secretOpen&&Math.abs(p.y-65.65)<20)secretArt.rotation.y+=dt*.15;visitors.forEach((v,i)=>{if(v.root.parent?.visible){v.root.rotation.y=Math.sin(clock*.12+i)*.25;v.update(dt,false,false,reduced);}});}
  },
- dispose(){if(disposed)return;disposed=true;lift.dispose();root.removeFromParent();visitors.forEach(v=>v.dispose());gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());const set=new Set(owned);for(let i=allSolids.length-1;i>=0;i--)if(set.has(allSolids[i]!))allSolids.splice(i,1);}
+ dispose(){if(disposed)return;disposed=true;floorActivity.dispose();lift.dispose();root.removeFromParent();visitors.forEach(v=>v.dispose());gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());const set=new Set(owned);for(let i=allSolids.length-1;i>=0;i--)if(set.has(allSolids[i]!))allSolids.splice(i,1);}
  };
 }

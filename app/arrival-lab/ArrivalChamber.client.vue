@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {createWorldActivity} from './world-activity';
+const worldActivity=createWorldActivity();
 import {createSkyTower} from './sky-tower';
 import {towerCopy,towerLanguage,towerFloor,towerRoof} from './sky-tower-model';
 let skyTower:ReturnType<typeof createSkyTower>|undefined;
@@ -592,9 +594,10 @@ function animate(now: number) {
   if(!flight?.airborne&&!sculpture?.ownsMotion&&!secrets?.busy&&!coaster?.ownsPassenger&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!journey.moving&&!guided&&movementStart.distanceToSquared(camera.position)>1e-10)skytube?.constrain(movementStart,camera.position);
   if(flight){if(flight.equipped&&!flight.airborne&&now-mapSampleAt<dt*1000)flight.ground(camera.position);look.setFlying(flight.airborne);flightPhase.value=flight.phase;flightSpeed.value=Math.round(flight.speed);flightAltitude.value=Math.round(camera.position.y-1.65);flightUnsafe.value=flight.unsafe;flightScene?.update(flight.equipped,flight.airborne,flight.speed,flight.devicePosition,flight.phase==='dropped');if(!freeInput.value)flight.pause();}
   if(!flight?.airborne&&!horizon?.transit.ownsPassenger&&!threshold?.active&&!district?.active&&!secrets?.active&&!skytube?.ownsPassenger&&!coaster?.ownsPassenger&&!sculpture?.ownsMotion&&containsGround(starBoundary,movementStart.x,movementStart.z)&&!containsGround(starBoundary,camera.position.x,camera.position.z)&&!(camera.position.x>84&&camera.position.z>44&&camera.position.z<52)&&!(camera.position.x< -108&&Math.abs(camera.position.z-62)<4))camera.position.copy(movementStart);
+  if(worldActivity.evaluate(camera,dt,!!threshold?.active||!!district?.active||!!secrets?.active))needsRender=true;
   if(skyTower&&outdoor){
     const visible=!threshold?.active&&!district?.active&&!secrets?.active;
-    skyTower.update(document.hidden?0:dt,camera.position,outdoor.state,reduced.value,visible);
+    skyTower.update(document.hidden?0:dt,camera.position,outdoor.state,reduced.value,visible,camera);
     towerPanel.value=visible&&freeInput.value&&!flight?.equipped&&!guided&&(skyTower.panelNear(camera.position)||skyTower.ownsPassenger);
     towerCabin.value=skyTower.inCabin(camera.position);towerCurrent.value=towerFloor(skyTower.lift.y+1.65);towerPhase.value=skyTower.lift.phase;
     if(towerPassenger.value!==skyTower.ownsPassenger){towerPassenger.value=skyTower.ownsPassenger;look.stop();jumping?.reset();}
@@ -603,7 +606,7 @@ function animate(now: number) {
   diagnostics?.phase('transport');
   const horizonResult=horizon?.transit.update(rawDt,camera);
   if(horizonResult==='recovered')horizonNotice.value=horizonText.value.recovery;
-  if(horizon){horizon.update();if(horizon.weaver.update(dt,reduced.value,onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!district?.active&&!secrets?.active))needsRender=true;horizonPhase.value=horizon.transit.phase;if(horizonPassenger.value!==horizon.transit.ownsPassenger){horizonPassenger.value=horizon.transit.ownsPassenger;look.stop();jumping?.reset();}if(horizon.transit.ownsPassenger||horizonResult)needsRender=true;}
+  if(horizon){horizon.update();if(horizon.weaver.update(dt,reduced.value,onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!district?.active&&!secrets?.active,worldActivity.tier('horizon-outpost')))needsRender=true;horizonPhase.value=horizon.transit.phase;if(horizonPassenger.value!==horizon.transit.ownsPassenger){horizonPassenger.value=horizon.transit.ownsPassenger;look.stop();jumping?.reset();}if(horizon.transit.ownsPassenger||horizonResult)needsRender=true;}
   const transitUpdate=skytube?.update(rawDt,reduced.value,camera,!!threshold?.active||!!district?.active);
   if(transitUpdate?.turn)look.rotateFrame(transitUpdate.turn);
   if(transitUpdate?.changed)needsRender=true;
@@ -651,7 +654,7 @@ function animate(now: number) {
   if((!freeInput.value&&!buildOpen.value)||guided||journey.moving||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion||threshold?.active||district?.active)swimming.reset();
   if(buildOpen.value&&builder){if(!builderSessionActive({guided,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,otherWorld:!!threshold?.active||!!district?.active}))closeBuilder();else {const valid=builder.valid;refreshBuild();if(valid!==builder.valid)buildRevision.value++;needsRender=true;}}
   diagnostics?.phase('water');
-  if(lagoonWorld?.update(dt,reduced.value,camera,!threshold?.active&&!district?.active&&!secrets?.active))needsRender=true;
+  if(lagoonWorld?.update(dt,reduced.value,camera,!threshold?.active&&!district?.active&&!secrets?.active,worldActivity.tier('lagoon')))needsRender=true;
   diagnostics?.phase('atmosphere');
   const plainWorld=!threshold?.active&&!district?.active&&!secrets?.active;
   nearbyExperience.value=freeInput.value&&!flight?.equipped&&!horizon?.transit.ownsPassenger&&!guided?(plainWorld&&onHorizon(camera.position.x,camera.position.z)?'weaver':threshold?.environment==='sun-world'&&Math.hypot(camera.position.x-35,camera.position.z-12.5)<4?'ice':threshold?.environment==='antipayuta'&&Math.hypot(camera.position.x+21,camera.position.z-46)<16?'north':plainWorld&&camera.position.x>79&&camera.position.x<95&&camera.position.z<-92&&camera.position.z>-110?'sunlit':''):'';
@@ -687,6 +690,7 @@ function animate(now: number) {
   diagnostics?.phase('other');
   if(horizon)horizon.root.visible=!threshold?.active&&!district?.active&&!secrets?.active;
   flightScene?.setWorldVisible(!threshold?.active&&!district?.active&&!secrets?.active);
+  if(worldActivity.evaluate(camera,0,!!threshold?.active||!!district?.active||!!secrets?.active))needsRender=true;
   viewValues.length=0;
   viewValues.push(camera.position.x,camera.position.y,camera.position.z,look.yaw,look.pitch,mechanism.opening,lighting.portal.intensity,Number(terminalHover),Number(portalNear.value),architecture.wall.key.position.z);
   for(const m of architecture.wall.signals)viewValues.push(m.emissiveIntensity);
@@ -735,6 +739,10 @@ onMounted(() => {
     host.value!.appendChild(canvas);
     camera = new T.PerspectiveCamera(innerWidth < 650 ? 72 : 65, 1, .08, 4000); camera.position.copy(spawn);
     architecture = buildEnvironment(scene);lagoonWorld=createLagoon(scene,architecture.solids);lagoonWorld.setLocale(locale.value);builder=createCreationYard(scene); carry=createCarryables(architecture.solids);printLab=createPrintLab(scene,architecture.solids,carry);try{const stored=readPrints(localStorage.getItem(storageKey));printDesign.value=stored.selected;printCollection.value=stored.collection.slice(0,12);}catch{}printLab.setCollection(printCollection.value); expansion=createExpansion(scene,architecture.solids);expansion.setLocale(locale.value);atmosphere=createAtmosphere(scene,architecture.solids);atmosphere.setLocale(locale.value);sculpture=createOrbitalSculpture(scene,architecture.solids);hallGallery=createHallGallery(scene,architecture.solids,()=>{needsRender=true;});works=createWorks(scene,architecture.solids);works.setLocale(locale.value);mechanism=createMechanism(architecture.wall); lighting = illuminate(scene); terminal=createTerminal(scene,architecture.solids);origin=createOrigin(scene,architecture.solids);rooftop=createAscent(scene,architecture.solids);district=createLoopDistrict(scene,architecture.solids);skytube=createSkyNetwork(scene,architecture.solids);coaster=createSkyCoaster(scene,architecture.solids);lagoonWorld.registerSupports(coaster.root);swimming.setObstacles(lagoonWorld.supportBounds);skytube.setLocale(locale.value);explorer=createLittleExplorer(scene,architecture.solids);explorer.setLocale(locale.value);livingQuarters=createLivingQuarters(scene,architecture.solids);intelligence=createIntelligence(scene,architecture.solids);workWing=createWorkWing(scene,architecture.solids);family=createFamily(scene,architecture.solids,{52:coaster,54:skytube.scenic});horizon=createHorizonScene(scene,architecture.solids);horizon.setLocale(locale.value);richness=createArchitecturalRichness(scene);skyTower=createSkyTower(scene,architecture.solids);skyTower.setLocale(locale.value);outdoor=createOutdoorSky(scene,architecture.solids,lighting.sun,lighting.fill,lighting.bounce);threshold=createImpossibleThreshold(scene,architecture.solids);threshold.setLocale(locale.value);secrets=createTwoSecrets(scene,architecture.solids);secrets.setLocale(locale.value);scene.updateMatrixWorld(true);
+    worldActivity.register({id:'sky-tower',bounds:new T.Box3().setFromObject(skyTower.root),roots:[skyTower.root],required:()=>!!skyTower?.ownsPassenger});
+    worldActivity.register({id:'lagoon',bounds:new T.Box3().setFromObject(lagoonWorld.root),roots:[lagoonWorld.root],persistent:true});
+    // The shared Horizon root includes the entire rail: use the destination's authored bounds.
+    worldActivity.register({id:'horizon-outpost',bounds:new T.Box3(new T.Vector3(900,-35,-770),new T.Vector3(990,70,-680)),roots:[horizon.root],persistent:true,required:()=>!!horizon?.transit.ownsPassenger});
     flightScene=createFlightScene(scene,camera,architecture.solids);interactables=createInteractables(architecture.solids);flightScene.setLocale(flightText.value.name);
     const aerialBodies=architecture.solids.filter(m=>!m.userData.flightDevice&&!m.userData.horizonVehicle);coaster.root.traverse(o=>{if(o instanceof T.Mesh&&o.geometry.type!=='TubeGeometry'&&!aerialBodies.includes(o))aerialBodies.push(o);});
     const aerial=createFlightCollision(aerialBodies,(x,z)=>{
@@ -788,13 +796,13 @@ onMounted(() => {
     window.addEventListener('keydown',escapePortal);cleanups.push(()=>window.removeEventListener('keydown',escapePortal));
     // Production instrumentation is restricted to an explicit query on local preview hosts.
     if((import.meta.dev||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&new URLSearchParams(location.search).has('arrivalPerf')){
-      diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeMatrices(scene);diagnostics.observeMatrices(district.root);
+      diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({...worldActivity.snapshot(),towerFloors:skyTower?.activitySnapshot(),lagoonPresentationsTotal:lagoonWorld?.activityStats.presentations,lagoonSkippedTotal:lagoonWorld?.activityStats.skipped}));diagnostics.observeMatrices(scene);diagnostics.observeMatrices(district.root);
     }
     lastTime = performance.now(); animate(lastTime);
   } catch (error) { console.error('Arrival Chamber:', error); failure(); }
 });
 onBeforeUnmount(() => {
-  flightScene?.dispose();diagnostics?.dispose();  clearTimeout(exitTimer); cancelAnimationFrame(frame); observer?.disconnect(); look?.dispose(); for (const cleanup of cleanups) cleanup();
+  worldActivity.dispose();flightScene?.dispose();diagnostics?.dispose();  clearTimeout(exitTimer); cancelAnimationFrame(frame); observer?.disconnect(); look?.dispose(); for (const cleanup of cleanups) cleanup();
   skyTower?.dispose();skyTower=undefined;outdoor?.dispose();richness?.dispose();horizon?.dispose();horizon=undefined;carry?.dispose();builder?.dispose();lagoonWorld?.dispose();secrets?.dispose();printLab?.dispose();intelligence?.dispose();livingQuarters?.dispose();family?.dispose();workWing?.dispose();coaster?.dispose();skytube?.dispose();district?.dispose();rooftop?.dispose();explorer?.dispose();interactables?.dispose();threshold?.dispose();origin?.dispose();atmosphere?.dispose();sculpture?.dispose();hallGallery?.dispose();expansion?.dispose();works?.dispose();terminal?.dispose(); architecture?.dispose(); lighting?.dispose(); renderer?.dispose(); renderer?.domElement.remove();
 });
 </script>

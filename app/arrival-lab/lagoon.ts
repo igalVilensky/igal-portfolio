@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type {ActivityTier} from './world-activity';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lagoon, inBasin, inTunnel, tunnelFloor, lagoonFloor, inExpansion, marineRoute, marinePositionValid } from './lagoon-model';
 import { expansionCopy } from './lagoon-copy';
@@ -187,22 +188,26 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
   batch.parts.forEach(g=>g.dispose());
  }
  const supportBounds:T.Box3[]=[];
- const nearby=new T.Vector3(-170,0,65),veilOffset=new T.Vector3();
- let time=0,initialized=false;
+ const veilOffset=new T.Vector3();
+ let time=0,initialized=false,presentationAge=0;
+ const activityStats={presentations:0,skipped:0};
 
- return {root,setLocale,supportBounds,
+ return {root,setLocale,supportBounds,activityStats,
  registerSupports(transport:T.Object3D){transport.updateMatrixWorld(true);transport.traverse(o=>{if(o instanceof T.Mesh&&o.name==='Cloudbreaker · offset bearing mast'&&inExpansion(o.position.x,o.position.z)){o.userData.room='coaster-support';o.userData.noCollision=false;if(!solids.includes(o))solids.push(o);supportBounds.push(new T.Box3().setFromObject(o));}});},
- update(dt:number,reduced:boolean,camera:T.PerspectiveCamera,present=true){
-  const near=present&&camera.position.distanceToSquared(nearby)<160**2;
+ update(dt:number,reduced:boolean,camera:T.PerspectiveCamera,present=true,activity:ActivityTier='FULL'){
   const underwater=present&&inBasin(camera.position.x,camera.position.z)&&!inTunnel(camera.position.x,camera.position.y,camera.position.z);
   const target=underwater?T.MathUtils.smoothstep(lagoon.water-camera.position.y,0,.7)*.24:0;
   submersion.value=T.MathUtils.damp(submersion.value,target/.24,6,dt);
   const before=veilMat.opacity;veilMat.opacity=T.MathUtils.damp(before,target,6,dt);veil.visible=veilMat.opacity>.001;
   if(veil.visible){veil.position.copy(camera.position).add(veilOffset.set(0,0,-.12).applyQuaternion(camera.quaternion));veil.quaternion.copy(camera.quaternion);const h=Math.tan(T.MathUtils.degToRad(camera.fov/2))*.12;veil.scale.set(h*camera.aspect,h,1);}
-  if(!near&&initialized)return Math.abs(before-veilMat.opacity)>.0001;
+  if(!reduced)time+=Math.max(0,dt);
+  presentationAge+=Math.max(0,dt);
+  const interval=activity==='FULL'?0:activity==='REDUCED'?.1:.5;
+  if(!present&&initialized){activityStats.skipped++;return Math.abs(before-veilMat.opacity)>.0001;}
+  if(presentationAge<interval&&initialized){activityStats.skipped++;return Math.abs(before-veilMat.opacity)>.0001;}
   if(reduced&&initialized)return Math.abs(before-veilMat.opacity)>.0001;
-  initialized=true;
-  if(!reduced)time+=dt;waterMaterial.uniforms.time!.value=time;
+  initialized=true;presentationAge=0;activityStats.presentations++;
+  waterMaterial.uniforms.time!.value=time;
   fishTime.value=time;
   // Analytic clear swimming lanes keep schools away from reef masses and the dry shell.
   for(let i=0;i<48;i++){

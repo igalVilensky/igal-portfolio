@@ -23,6 +23,7 @@ export function createArrivalDiagnostics(renderer: T.WebGLRenderer, clock = () =
   let last: number | undefined, windowStart = 0, reportAt = 0;
   let calls = 0, triangles = 0, main = 0, offscreen = 0, outsideRenderMs = 0, previousReportCpuMs = 0;
   let previousGeometries = renderer.info.memory.geometries, previousTextures = renderer.info.memory.textures;
+  let zoneSnapshot: (()=>object) | undefined;
   const restorers: (()=>void)[] = [];
   function charge() { const now=clock(); if(inFrame)frameCosts[active]+=now-stamp;stamp=now; }
   function enter(phase: CpuPhase) { if(!inFrame)return;charge();stack.push(active);active=phase; }
@@ -49,6 +50,7 @@ export function createArrivalDiagnostics(renderer: T.WebGLRenderer, clock = () =
   clearWindow();
   renderer.render=wrapped;
   return {
+    observeZones(snapshot: ()=>object) { zoneSnapshot=snapshot; },
     beginFrame(now: number) {
       if(last===undefined){windowStart=now;reportAt=now+2000;}
       else raf.push(now-last);
@@ -89,6 +91,7 @@ export function createArrivalDiagnostics(renderer: T.WebGLRenderer, clock = () =
         outsideHandlerRenderCpuWindowMs:outsideRenderMs, previousReportCpuMs, gpuTiming:'unavailable'});
       console.table(Object.fromEntries(phases.map(p=>[p,stats(phaseSamples[p])])));
       console.table(Object.fromEntries(collisionOwners));
+      if(zoneSnapshot)console.table(zoneSnapshot());
       previousGeometries=geometries;previousTextures=textures;
       clearWindow();windowStart=now;reportAt=now+2000;previousReportCpuMs=clock()-reportStarted;
     },

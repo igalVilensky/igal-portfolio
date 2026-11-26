@@ -70,3 +70,18 @@ test('floor plate geometry continuously supports landing thresholds and the shaf
  const ray=new T.Raycaster(new T.Vector3(x,y+.2,z),new T.Vector3(0,-1,0),0,.5);const hits=ray.intersectObjects(solids,false);assert(hits.some(h=>Math.abs(h.point.y-y)<.06),`unsupported floor ${x},${y},${z}`);
  }}finally{world.dispose();}
 });
+test('camera-aware floor detail preactivates lift destination and retains facade and collision',()=>{
+ const {world,solids}=create(),camera=new T.PerspectiveCamera(60,1,.1,2000),p=new T.Vector3(59.5,1.65,-237);
+ camera.position.copy(p);camera.lookAt(60,4,-225);
+ const count=solids.length,children=world.root.children.length;
+ try{
+ assert(world.request(6,p,true));world.update(.016,p,{hour:12,wet:0,snow:0,wind:0},false,true,camera);
+ assert.equal(world.root.children.find(o=>o.name==='Tower furnishings 6').visible,true);
+ assert.equal(world.activitySnapshot().zoneTiers['6'],'FULL');
+ camera.position.set(600,150,0);camera.lookAt(60,48,-225);
+ world.update(.016,camera.position,{hour:12,wet:0,snow:0,wind:0},false,true,camera);
+ assert.equal(world.root.visible,true);assert.equal(solids.length,count);assert.equal(world.root.children.length,children);
+ world.update(.016,camera.position,{hour:12,wet:0,snow:0,wind:0},false,false,camera);
+ assert.equal(world.root.visible,false);
+ }finally{world.dispose();}assert.equal(solids.length,0);
+});

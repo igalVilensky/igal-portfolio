@@ -8,7 +8,7 @@ import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'arrival-lagoon-'));
 after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../node_modules',import.meta.url).pathname,join(temp,'node_modules'),'dir');
-for(const name of ['npc-passenger','star-geography','lagoon-model','lagoon-copy','lagoon','builder-model','creation-yard','collision','origin','sky-coaster','skytube','geography','camera','spaces','print-lab','print-model']){
+for(const name of ['sky-tower-model','npc-passenger','star-geography','lagoon-model','lagoon-copy','lagoon','builder-model','creation-yard','collision','origin','sky-coaster','skytube','geography','camera','spaces','print-lab','print-model']){
  const source=await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8');
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/from '(\.\/[^']+)'/g,"from '$1.mjs'");
  await writeFile(join(temp,`${name}.mjs`),js);
@@ -237,4 +237,17 @@ test('touch targeting updates on press and drag without enabling unrelated hover
   pointer('pointermove',123,181);assert.deepEqual(targets.at(-1),[123,181,false]);assert.equal(hovers,0);
   pointer('pointerup',123,181);assert.equal(activations.length,1);
  }finally{look.dispose();globalThis.window=oldWindow;globalThis.document=oldDocument;}
+});
+test('lagoon dormant presentation preserves analytic route time and immediate nearby reconciliation',async()=>{
+ const {createLagoon}=await import(join(temp,'lagoon.mjs'));
+ const saved=globalThis.document;globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({})})};
+ const sceneA=new T.Scene(),sceneB=new T.Scene(),solidsA=[],solidsB=[];
+ const full=createLagoon(sceneA,solidsA),lod=createLagoon(sceneB,solidsB),camera=new T.PerspectiveCamera();camera.position.set(500,200,500);
+ try{
+ for(let i=0;i<99;i++){full.update(.01,false,camera,true,'FULL');lod.update(.01,false,camera,true,'DORMANT');}
+ camera.position.set(-170,1.65,65);full.update(.01,false,camera,true,'FULL');lod.update(.01,false,camera,true,'FULL');
+ const a=full.root.children.find(o=>o.name==='Lagoon · schooling fish'),b=lod.root.children.find(o=>o.name==='Lagoon · schooling fish');
+ assert.deepEqual([...a.instanceMatrix.array],[...b.instanceMatrix.array]);assert(lod.activityStats.skipped>90);assert.equal(solidsA.length,solidsB.length);
+ }finally{full.dispose();lod.dispose();globalThis.document=saved;}
+ assert.equal(sceneA.children.length,0);assert.equal(sceneB.children.length,0);
 });
