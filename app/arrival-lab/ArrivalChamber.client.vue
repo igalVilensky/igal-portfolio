@@ -62,7 +62,7 @@ function flightAction(){if(!flight||!freeInput.value)return;if(flight.equipped){
 function recoverFlight(){if(!flight?.equipped)return;flight.recover(camera.position);flightPhase.value=flight.phase;look.stop();jumping?.reset();journey.locate();flightNotice.value=flightText.value.recovered;needsRender=true;}
 
 import { createLagoon } from './lagoon';
-import { createSwimming, inExpansion, onExpansionApproach, inBasin, inTunnel, tunnelFloor, expansionGround, waterState, motionOwner } from './lagoon-model';
+import { createSwimming, inExpansion, onExpansionApproach, inBasin, inTunnel, inDryMaze, inMazeAccess, mazeBlocked, dryFloor, tunnelFloor, expansionGround, waterState, motionOwner } from './lagoon-model';
 import { createCreationYard } from './creation-yard';
 import { expansionCopy } from './lagoon-copy';
 import CreationYardPanel from './CreationYardPanel.vue';
@@ -573,14 +573,15 @@ function animate(now: number) {
   else if (journey.moving) journey.update(now, dt);
   else if(owner==='swimming'){jumping?.reset();swimming.update(dt,camera.position,movement.delta,look.swimAxis());}
   else if(!threshold?.active&&inExpansion(camera.position.x,camera.position.z)){
-    const old=oldPositionScratch.copy(camera.position);const wasTunnel=inTunnel(old.x,old.y,old.z);
+    const old=oldPositionScratch.copy(camera.position);const wasTunnel=inTunnel(old.x,old.y,old.z);const wasDry=wasTunnel||inDryMaze(old.x,old.y,old.z);
     collide(camera.position,movement.delta);
     if(!inExpansion(camera.position.x,camera.position.z)&&!onExpansionApproach(camera.position.x,camera.position.z)){camera.position.copy(old);}
     // Dry passage walls are analytical, so they cannot disappear from collision broad phase.
-    if(wasTunnel&&old.z>32&&old.z<98&&Math.abs(camera.position.x+180)>2.05)camera.position.x=old.x;
+    if(wasTunnel&&!inMazeAccess(camera.position.x,camera.position.z)&&old.z>32&&old.z<98&&Math.abs(camera.position.x+180)>2.05)camera.position.x=old.x;
     const constructionFloor=camera.position.z>=112?(builder?.constrain(old,camera.position)||0):0;
-    const dry=wasTunnel||inTunnel(camera.position.x,old.y,camera.position.z);
-    const floor=(dry?tunnelFloor(camera.position.z):Math.max(constructionFloor,expansionGround(camera.position.x,camera.position.z)))+1.65;
+    if(wasDry&&(mazeBlocked(camera.position.x,old.y,camera.position.z)||(!inDryMaze(camera.position.x,old.y,camera.position.z)&&!inTunnel(camera.position.x,old.y,camera.position.z)&&old.z>32&&old.z<98)))camera.position.copy(old);
+    const dry=wasDry||inTunnel(camera.position.x,old.y,camera.position.z)||inDryMaze(camera.position.x,old.y,camera.position.z);
+    const floor=(dry?dryFloor(camera.position.x,camera.position.z):Math.max(constructionFloor,expansionGround(camera.position.x,camera.position.z)))+1.65;
     camera.position.y=!dry&&inBasin(camera.position.x,camera.position.z)&&floor<-.35?Math.max(old.y,floor):floor;
     journey.locate();
   }
