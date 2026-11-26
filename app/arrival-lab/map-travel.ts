@@ -79,7 +79,7 @@ export function onMapGround(p:T.Vector3){
   const a=originBoundary[i]!,b=originBoundary[j]!;if((a[1]>p.z)!==(b[1]>p.z)&&p.x<(b[0]-a[0])*(p.z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
  }
  if(inside&&originHeight(p.x,p.z)<.2)return true;
- return worldSpaces.some(s=>!['origin','loop-vault','living-lagoon'].includes(s.id)&&p.x>=s.bounds[0]&&p.x<=s.bounds[1]&&p.z>=s.bounds[2]&&p.z<=s.bounds[3])||((p.x+170)/41)**2+((p.z-65)/39)**2<=1;
+ return worldSpaces.some(s=>!['origin','loop-vault','living-lagoon'].includes(s.id)&&p.x>=s.bounds[0]&&p.x<=s.bounds[1]&&p.z>=s.bounds[2]&&p.z<=s.bounds[3])||((p.x+182)/53)**2+((p.z-65)/43)**2<=1;
 }
 /** Existing memory-world lanes and return thresholds, in their own coordinate systems. */
 export function planEnvironmentExit(from:T.Vector3,environment:string,clear:(path:T.Vector3[])=>boolean){

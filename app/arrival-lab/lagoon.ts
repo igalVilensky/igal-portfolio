@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type {ActivityTier} from './world-activity';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lagoon, inBasin, inTunnel, tunnelFloor, lagoonFloor, inExpansion, marineRoute, marinePositionValid } from './lagoon-model';
+import { lagoon, reefMaze, mazeWalls, mazeCenter, mazeOpenings, inBasin, inTunnel, tunnelFloor, lagoonFloor, inExpansion, marineRoute, marinePositionValid } from './lagoon-model';
 import { expansionCopy } from './lagoon-copy';
 
 /** Shared-scene aquatic sanctuary. Decorative instances never enter collision/pick lists. */
@@ -33,19 +33,19 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  // Island shell with a true open basin: triangulated ring, no opaque deck over water.
  const positions:number[]=[];const count=64;
  for(let i=0;i<count;i++){const a=i/count*Math.PI*2,b=(i+1)/count*Math.PI*2;
-  const p=[new T.Vector3(-170+32*Math.cos(a),0,65+27*Math.sin(a)),new T.Vector3(-170+32*Math.cos(b),0,65+27*Math.sin(b)),new T.Vector3(-170+41*Math.cos(a),0,65+39*Math.sin(a)),new T.Vector3(-170+41*Math.cos(b),0,65+39*Math.sin(b))];
+  const p=[new T.Vector3(lagoon.x+lagoon.rx*Math.cos(a),0,lagoon.z+lagoon.rz*Math.sin(a)),new T.Vector3(lagoon.x+lagoon.rx*Math.cos(b),0,lagoon.z+lagoon.rz*Math.sin(b)),new T.Vector3(lagoon.x+53*Math.cos(a),0,lagoon.z+43*Math.sin(a)),new T.Vector3(lagoon.x+53*Math.cos(b),0,lagoon.z+43*Math.sin(b))];
   for(const tri of [[p[0]!,p[1]!,p[2]!],[p[1]!,p[3]!,p[2]!]])openCorridor(positions,tri.map(v=>v.toArray()));
   // Leave clear portals for the east bridge and south yard connection.
-  const mid=(a+b)/2,x=-170+41*Math.cos(mid),z=65+39*Math.sin(mid);
+  const mid=(a+b)/2,x=lagoon.x+53*Math.cos(mid),z=lagoon.z+43*Math.sin(mid);
   if(!(x> -184&&x< -176)&&!(x> -133&&Math.abs(z-62)<7)&&!(z>99&&x> -191&&x< -141))rail(p[2]!,p[3]!);
  }
  const ring=own(new T.BufferGeometry());ring.setAttribute('position',new T.Float32BufferAttribute(positions,3));ring.computeVertexNormals();mesh(ring,stone,0,0,0);
- const outerShell=mesh(new T.CylinderGeometry(41,41,11,64,1,true),stone,-170,-5.5,65);outerShell.scale.z=39/41;
- const keel=mesh(new T.CylinderGeometry(41,20,14,32,1,true),dark,-170,-18,65);keel.scale.z=39/41;
- const bed=mesh(new T.CylinderGeometry(32,24,5,48),sand,-170,-13.5,65);bed.scale.z=27/32;
+ const outerShell=mesh(new T.CylinderGeometry(53,53,11,64,1,true),stone,lagoon.x,-5.5,65);outerShell.scale.z=43/53;
+ const keel=mesh(new T.CylinderGeometry(53,26,14,32,1,true),dark,lagoon.x,-18,65);keel.scale.z=43/53;
+ const bed=mesh(new T.CylinderGeometry(44,34,5,48),sand,lagoon.x,-13.5,65);bed.scale.z=34/44;
  // Basin walls join the seabed and terrace, stopping at the beach opening.
  const wallPositions:number[]=[];
- for(let i=0;i<64;i++){const a=i/64*Math.PI*2,b=(i+1)/64*Math.PI*2;if(Math.cos((a+b)/2)>.96&&Math.abs(65+27*Math.sin((a+b)/2)-62)<7)continue;const p=[[-170+32*Math.cos(a),0,65+27*Math.sin(a)],[-170+32*Math.cos(b),0,65+27*Math.sin(b)],[-170+32*Math.cos(a),-11,65+27*Math.sin(a)],[-170+32*Math.cos(b),-11,65+27*Math.sin(b)]];for(const tri of [[p[0]!,p[1]!,p[2]!],[p[1]!,p[3]!,p[2]!]])openCorridor(wallPositions,tri);}
+ for(let i=0;i<64;i++){const a=i/64*Math.PI*2,b=(i+1)/64*Math.PI*2;if(Math.cos((a+b)/2)>.96&&Math.abs(lagoon.z+lagoon.rz*Math.sin((a+b)/2)-62)<7)continue;const p=[[lagoon.x+lagoon.rx*Math.cos(a),0,lagoon.z+lagoon.rz*Math.sin(a)],[lagoon.x+lagoon.rx*Math.cos(b),0,lagoon.z+lagoon.rz*Math.sin(b)],[lagoon.x+lagoon.rx*Math.cos(a),-11,lagoon.z+lagoon.rz*Math.sin(a)],[lagoon.x+lagoon.rx*Math.cos(b),-11,lagoon.z+lagoon.rz*Math.sin(b)]];for(const tri of [[p[0]!,p[1]!,p[2]!],[p[1]!,p[3]!,p[2]!]])openCorridor(wallPositions,tri);}
  const wall=own(new T.BufferGeometry());wall.setAttribute('position',new T.Float32BufferAttribute(wallPositions,3));wall.computeVertexNormals();const basinWall=mat('#9bbdb2',{side:T.DoubleSide});mesh(wall,basinWall,0,0,0);
  // Broad beach built with the exact height function used by swimming.
  const rampPositions:number[]=[];for(let i=0;i<17;i++){const x=-138-i;for(const v of [[x,lagoonFloor(x,62),56],[x-1,lagoonFloor(x-1,62),56],[x,lagoonFloor(x,62),68],[x,lagoonFloor(x,62),68],[x-1,lagoonFloor(x-1,62),56],[x-1,lagoonFloor(x-1,62),68]])rampPositions.push(...v);}
@@ -106,7 +106,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  for(let i=0;i<9;i++){const g=new T.CylinderGeometry(.035,.075,1.8,5);g.rotateZ((i-4)*.19);g.translate(Math.sin((i-4)*.19)*.8,.9,0);fanParts.push(g);}
  const forms=[composite(branches),composite(lobes),composite(plates),composite(tubes),composite(fanParts)];
  const dummy=new T.Object3D();
- const clusters=[[-195,57],[-163,47],[-157,79],[-193,77]];
+ const clusters=[[-219,60],[-163,47],[-157,79],[-215,86]];
  forms.forEach((g,f)=>{const inst=new T.InstancedMesh(g,coralMats[f%4]!,36);inst.name='Lagoon · coral colonies';root.add(inst);for(let i=0;i<36;i++){
   const c=clusters[i%4]!,a=i*2.399+f*.7,r=i<4?0:1.5+(i%7)*.38;
   const scale=i<4?1.6:.35+(i%5)*.13;
@@ -115,9 +115,40 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  }inst.instanceMatrix.needsUpdate=true;});
  // Recognizable landmarks: coral gate and pearl observatory, generous swim clearance.
  const arch=mesh(new T.TorusGeometry(4,.65,7,24,Math.PI),coralMats[0]!,-162,-10.8,57);arch.rotation.y=.5;
- const pearl=mesh(new T.IcosahedronGeometry(1.6,2),mat('#a7f3dc',{emissive:'#449b8f',emissiveIntensity:.5}),-193,-6.5,69);
- for(const x of [-196,-190])box(.6,5,.6,x,-8.5,69,stone);
- box(8,.5,5,-193,-10.5,69,stone);
+ const pearl=mesh(new T.IcosahedronGeometry(1.6,2),mat('#a7f3dc',{emissive:'#449b8f',emissiveIntensity:.5}),-207.5,-7.5,71.5);
+ for(const x of [-210,-205])box(.6,5,.6,x,-9,71.5,stone);
+ box(8,.5,8,-207.5,-10.75,71.5,stone);
+ // Submerged reef labyrinth: open sky above the crowns is a gentle escape route.
+ const reefStone=mat('#477f88'),rim=mat('#8bd9cf',{emissive:'#267f87',emissiveIntensity:.35});
+ for(const w of mazeWalls){
+  box(w.width,reefMaze.top-reefMaze.bottom,w.depth,w.x,(reefMaze.top+reefMaze.bottom)/2,w.z,reefStone);
+  box(w.width,.14,w.depth+.08,w.x,reefMaze.top,w.z,rim);
+ }
+ // Three spacious pockets: merge cells rather than decorating narrow junctions.
+ const accents=['#75d9f4','#d7a1f0','#ffcd85'].map(color=>mat(color,{emissive:color,emissiveIntensity:.65}));
+ for(const [column,row,tone] of [[1,1,0],[2,3,1],[0,4,2]]){
+  const p=mazeCenter(column!,row!);
+  for(let i=0;i<5;i++){
+   const coral=mesh(forms[(i+tone!)%forms.length]!,accents[tone!]!,p.x-2.5+i*.45,-10.9,p.z-2.6);
+   coral.scale.setScalar(.55+i*.08);
+  }
+  const halo=mesh(new T.TorusGeometry(1.3,.07,5,24),accents[tone!]!,p.x,-10.85,p.z);halo.rotation.x=-Math.PI/2;
+ }
+ // Portal lintels span clear openings; nothing crosses the swimmer's body volume.
+ for(const [column,row,side] of mazeOpenings){
+  const p=mazeCenter(column,row),east=side==='east',x=p.x+(east?3.5:0),z=p.z+(east?0:3.5);
+  for(const offset of [-3.25,3.25])box(.4,7,.4,x+(east?0:offset),-7.5,z+(east?offset:0),gold);
+  box(east?.5:7,.45,east?7:.5,x,-3.85,z,gold);
+  const gateway=mesh(new T.TorusGeometry(2.6,.12,6,32,Math.PI),accents[0]!,x,-9.5,z);
+  if(east)gateway.rotation.y=Math.PI/2;
+ }
+ // Pearl grotto occupies four joined cells; a broad luminous shell rewards discovery.
+ const shell=mesh(new T.TorusGeometry(2.5,.22,8,32),accents[2]!,-207.5,-10.4,71.5);shell.rotation.x=-Math.PI/2;
+ for(let i=0;i<8;i++){
+  const angle=i*Math.PI/4;
+  const coral=mesh(forms[i%forms.length]!,accents[1]!,-207.5+Math.cos(angle)*4,-10.9,71.5+Math.sin(angle)*4);
+  coral.scale.setScalar(.8);
+ }
  // Fish are a single instance batch. Their two schooling orbits avoid the dry passage.
  const body=new T.SphereGeometry(1,12,8);body.scale(.52,.25,.16);
  const head=new T.SphereGeometry(1,8,6);head.scale(.2,.22,.15);head.translate(.36,0,0);
@@ -161,11 +192,11 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  });
  const marinePoint=new T.Vector3();
  const waterMaterial=new T.ShaderMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,uniforms:{time:{value:0},night:{value:0}},vertexShader:`varying vec3 world;varying vec3 norm;uniform float time;void main(){vec4 w=modelMatrix*vec4(position,1.);w.y+=sin(w.x*.7+time)*.015+cos(w.z*.9-time*.7)*.01;world=w.xyz;norm=normalize(vec3(-.0105*cos(w.x*.7+time),1.,.009*sin(w.z*.9-time*.7)));gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:`varying vec3 world;varying vec3 norm;uniform float time;uniform float night;void main(){float tx=(world.x+180.)/2.6;float tf=-7.*min(clamp((world.z-30.)/15.,0.,1.),clamp((100.-world.z)/15.,0.,1.));if(abs(tx)<1.&&world.z>30.&&world.z<100.&&tf+4.8*sqrt(1.-tx*tx)>world.y)discard;vec3 view=normalize(cameraPosition-world);float f=pow(1.-abs(dot(view,norm)),3.);float ripple=sin(world.x*2.+world.z*1.1+time)*.5+.5;vec3 color=mix(vec3(.06,.58,.57),vec3(.39,.83,.76),f*.7+ripple*.12);color*=1.-night*.4;gl_FragColor=vec4(color,.28+f*.37);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`});materials.add(waterMaterial);
- const water=mesh(new T.CircleGeometry(1,64),waterMaterial,-170,lagoon.water,65);water.rotation.x=-Math.PI/2;water.scale.set(32,27,1);water.renderOrder=3;
+ const water=mesh(new T.CircleGeometry(1,64),waterMaterial,lagoon.x,lagoon.water,65);water.rotation.x=-Math.PI/2;water.scale.set(lagoon.rx,lagoon.rz,1);water.renderOrder=3;
  // Scoped underwater veil: only visible inside this volume, never mutates scene fog.
  const veilMat=new T.MeshBasicMaterial({color:'#087d8d',transparent:true,opacity:0,depthTest:false,depthWrite:false,side:T.DoubleSide});materials.add(veilMat);
  const veil=new T.Mesh(own(new T.PlaneGeometry(2,2)),veilMat);veil.frustumCulled=false;veil.renderOrder=100;root.add(veil);veil.visible=false;
- const particlesG=own(new T.BufferGeometry());const pts:number[]=[];for(let i=0;i<100;i++){const a=i*2.4,r=5+i%22;pts.push(-170+Math.cos(a)*r,-2-(i%17)*.47,65+Math.sin(a)*r*.8);}particlesG.setAttribute('position',new T.Float32BufferAttribute(pts,3));const particlesM=new T.PointsMaterial({color:'#d0f4df',size:.045,transparent:true,opacity:.4,depthWrite:false});materials.add(particlesM);const particles=new T.Points(particlesG,particlesM);root.add(particles);
+ const particlesG=own(new T.BufferGeometry());const pts:number[]=[];for(let i=0;i<100;i++){const a=i*2.4,r=5+i%22;pts.push(lagoon.x+Math.cos(a)*r*1.5,-2-(i%17)*.47,65+Math.sin(a)*r*.8);}particlesG.setAttribute('position',new T.Float32BufferAttribute(pts,3));const particlesM=new T.PointsMaterial({color:'#d0f4df',size:.045,transparent:true,opacity:.4,depthWrite:false});materials.add(particlesM);const particles=new T.Points(particlesG,particlesM);root.add(particles);
  const signs:T.Mesh[]=[];
  function sign(x:number,y:number,z:number,rotation:number,key:'lagoon'|'yard'|'tunnel'|'build'){
   const canvas=document.createElement('canvas');canvas.width=768;canvas.height=128;const ctx=canvas.getContext('2d')!;
@@ -213,7 +244,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
   for(let i=0;i<48;i++){
    const east=i>=24,speed=east?.18:-.14,a=time*speed+(i%24)*Math.PI*2/24;
    const rx=east?2:.6,rz=east?7:17,dx=-Math.sin(a)*rx*speed,dz=Math.cos(a)*rz*speed;
-   dummy.position.set((east?-151:-186)+Math.cos(a)*rx,-3-(i%6)*.65+Math.sin(a*2+i)*.12,64+Math.sin(a)*rz);
+   dummy.position.set((east?-151:-174)+Math.cos(a)*rx,-3-(i%6)*.65+Math.sin(a*2+i)*.12,64+Math.sin(a)*rz);
    dummy.rotation.set(0,Math.atan2(-dz,dx),Math.sin(a+i)*.035);dummy.scale.setScalar(.65+(i%4)*.1);dummy.updateMatrix();fish.setMatrixAt(i,dummy.matrix);
   }fish.instanceMatrix.needsUpdate=true;
   companions.forEach(({group,joints},i)=>{

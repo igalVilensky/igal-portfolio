@@ -17,7 +17,7 @@ export const expansionSpaces:readonly WorldSpace[]=[
 ];
 export const intelligenceSpace:WorldSpace={id:'intelligence-chamber',names:{en:'Journey · quiet bay',de:'Lebenswege · Ruhebereich',ru:'Путь · тихая зона'},bounds:[-110,-88,-2,8],position:[-99,0,3],rotation:0,height:7,connections:['journey'],entry:[-92,1.65,8],anchor:[-98,1.65,0],lookAt:[-103,2,2],identity:'compact mineral rest bay',status:'active',mounts:[]};
 export const lagoonSpaces:readonly WorldSpace[]=[
- {id:'living-lagoon',names:{en:'The Living Lagoon',de:'Die lebendige Lagune',ru:'Живая лагуна'},bounds:[-211,-129,26,104],position:[-170,0,65],rotation:0,height:10,connections:['origin','creation-yard'],anchor:[-134,1.65,62],entry:[-130,1.65,62],lookAt:[-175,-3,65],identity:'turquoise sanctuary, coral gardens and a dry submerged passage',status:'active',mounts:[]},
+ {id:'living-lagoon',names:{en:'The Living Lagoon',de:'Die lebendige Lagune',ru:'Живая лагуна'},bounds:[-235,-129,22,108],position:[-182,0,65],rotation:0,height:10,connections:['origin','creation-yard'],anchor:[-134,1.65,62],entry:[-130,1.65,62],lookAt:[-175,-3,65],identity:'turquoise sanctuary, branching reef maze, pearl grotto and dry observation passage',status:'active',mounts:[]},
  {id:'creation-yard',names:{en:'The Creation Yard',de:'Der Kreativhof',ru:'Двор творчества'},bounds:[-190,-142,104,152],position:[-166,0,132],rotation:0,height:9,connections:['living-lagoon'],anchor:[-166,1.65,113],entry:[-166,1.65,110],lookAt:[-166,2,132],identity:'mint architectural workshop and modular building playground',status:'active',mounts:[]}
 ];
 export const worldSpaces:readonly WorldSpace[]=[

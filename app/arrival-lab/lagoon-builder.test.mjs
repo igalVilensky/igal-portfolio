@@ -251,3 +251,24 @@ test('lagoon dormant presentation preserves analytic route time and immediate ne
  }finally{full.dispose();lod.dispose();globalThis.document=saved;}
  assert.equal(sceneA.children.length,0);assert.equal(sceneB.children.length,0);
 });
+
+test('reef maze connects every chamber, branches, and keeps portals and collision aligned',()=>{
+ const neighbors=Array.from({length:20},()=>[]);
+ for(const link of a.mazePassages){const [from,to]=link.split(':').map(Number);neighbors[from].push(to);neighbors[to].push(from);}
+ const reached=new Set([0]),queue=[0];
+ for(let i=0;i<queue.length;i++)for(const next of neighbors[queue[i]])if(!reached.has(next)){reached.add(next);queue.push(next);}
+ assert.equal(reached.size,20);
+ assert.ok(neighbors.some(n=>n.length>=3),'branching choices');
+ assert.ok(neighbors.filter(n=>n.length===1).length>=2,'gentle dead ends');
+ for(const [column,row,side] of a.mazeOpenings){
+  const center=a.mazeCenter(column,row),p={x:center.x,y:-7,z:center.z};
+  const swim=a.createSwimming();
+  for(let i=0;i<70;i++)swim.update(1/60,p,{x:side==='east'?.1:0,z:side==='south'?.1:0},0);
+  assert.ok(side==='east'?p.x>center.x+4:p.z>center.z+4,'portal has no hidden collision');
+ }
+ const wall=a.mazeWalls[0],p={x:wall.x,y:-7,z:wall.z+1};
+ a.createSwimming().update(.05,p,{x:.3,z:-1},0);
+ assert.ok(p.x>wall.x,'swimmer slides along wall');
+ assert.equal(p.z,wall.z+1,'wall blocks crossing');
+ for(const w of a.mazeWalls)for(const dx of [-w.width/2,w.width/2])for(const dz of [-w.depth/2,w.depth/2])assert.ok(a.inBasin(w.x+dx,w.z+dz),'reef walls stay inside water');
+});
