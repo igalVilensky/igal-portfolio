@@ -17,10 +17,10 @@ test('hexagram has six convex points, six recesses, no crossing edges and finite
  const area=Math.abs(T.ShapeUtils.area(shape.getPoints())),tri=T.ShapeUtils.triangulateShape(shape.getPoints(),[]);let sum=0;for(const [a,b,c] of tri)sum+=Math.abs(cross(p[a],p[b],p[c]))/2;assert(Math.abs(sum-area)<1e-6);g.dispose();
 });
 test('existing mainland building bounds and circulation remain supported without coordinate edits',()=>{
- const skip=new Set(['origin','living-lagoon','creation-yard','loop-vault','loop-district','skybridge']);
+ const skip=new Set(['print-lab','origin','living-lagoon','creation-yard','loop-vault','loop-district','skybridge']);
  for(const s of spaces.worldSpaces.filter(s=>!skip.has(s.id))){for(const x of [s.bounds[0],s.bounds[1]])for(const z of [s.bounds[2],s.bounds[3]])assert(geo.containsGround(geo.starBoundary,x,z,1),`${s.id} ${x},${z}`);}
  for(const [x,z] of [[-104,72],[-104,62],[12,115],[54,112],[-58,92],[-8,91],[76,48],[84,48],[0,158]])assert(geo.containsGround(geo.starBoundary,x,z,1));
- const preserved={arrival:[5,1.65,17],'living-quarters':[76,1.65,19],'living-works':[22,1.65,-87],'print-lab':[-60,1.65,61],'living-lagoon':[-134,1.65,62],'creation-yard':[-166,1.65,113],'loop-district':[238,1.65,58]};
+ const preserved={arrival:[5,1.65,17],'living-quarters':[76,1.65,19],'living-works':[22,1.65,-87],'print-lab':[267,1.65,65],'living-lagoon':[-120,1.65,62],'creation-yard':[-82,1.65,62],'loop-district':[238,1.65,58]};
  for(const [id,point] of Object.entries(preserved))assert.deepEqual(spaces.worldSpaces.find(s=>s.id===id).anchor,point);
  for(let i=0;i<360;i++){const a=i*Math.PI/180;assert(!geo.containsGround(geo.starBoundary,-170+32*Math.cos(a),65+27*Math.sin(a)),'basin must remain open');}
 });

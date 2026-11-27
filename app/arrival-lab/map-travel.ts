@@ -24,6 +24,9 @@ export function planMapRoute(from:T.Vector3,to:T.Vector3,clear:(path:T.Vector3[]
  [[5,19],[0,-64],[0,-76],[0,-94],[22,-94],[22,-87],[32,-87],[32,-82]],
  [[22,-87],[49,-87],[49,-103],[46,-103]],
  [[35,50],[74,50],[74,63]],
+ [[238,58],[267,58],[267,65]],
+ [[-104,62],[-120,62]],
+ [[-48,62],[-82,62]],
  [[74,50],[76,48],[215,48],[215,58],[238,58],[249,58],[249,43]],
  [[-35,90],[-45,87],[-58,87],[-58,88]],
  [[-104,72],[-104,62],[-134,62],[-132.7,62],[-132.7,74],[-137,85],[-145,94],[-155,98],[-166,110]],
@@ -70,7 +73,7 @@ export function walkingRouteClear(path:T.Vector3[],move:(p:T.Vector3,d:T.Vector3
 
 /** Ground-only map travel never treats open cloud space or water as a walkway. */
 export function onMapGround(p:T.Vector3){
- if(!p.toArray().every(Number.isFinite)||inBasin(p.x,p.z))return false;
+ if(!p.toArray().every(Number.isFinite))return false;
  if(onHorizon(p.x,p.z)&&Math.abs(p.y-1.65)<.2)return true;
  if(Math.abs(p.y-1.65)>.2){const roof=roofHeight(p.x,p.z);return roof!==undefined&&Math.abs(p.y-roof-1.65)<.25||originHeight(p.x,p.z)>0&&Math.abs(p.y-originHeight(p.x,p.z)-1.65)<.25;}
  if(Math.abs(p.y-1.65)<.2&&p.z< -125&&containsGround(starBoundary,p.x,p.z,.5))return true;

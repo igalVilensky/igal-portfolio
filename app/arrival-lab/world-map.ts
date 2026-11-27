@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {activityEntrances} from './activity-environments';
 import {horizonCopy} from './horizon-copy';
 import {horizonExits} from './horizon-transit';
 import {worldSpaces,type Point} from './spaces';
@@ -7,14 +8,15 @@ import {skyStations} from './skytube';
 import {navigationCopy,type NavigationLocale} from './navigation-copy';
 export interface MapDestination {id:string;names:Record<NavigationLocale,string>;point:Point;lookAt:Point;arrival?:Point;kind:'room'|'station'|'door'|'project';}
 const named=(key:keyof typeof navigationCopy.en)=>Object.fromEntries(Object.entries(navigationCopy).map(([l,c])=>[l,c[key]])) as Record<NavigationLocale,string>;
-export const mapRooms=worldSpaces.filter(s=>s.id!=='loop-vault');
+export const mapRooms=worldSpaces.filter(s=>!['loop-vault','creation-yard','print-lab','living-lagoon'].includes(s.id));
 const horizonNames=(key:'outpost'|'express'|'return')=>Object.fromEntries(Object.entries(horizonCopy).map(([l,c])=>[l,c[key]])) as Record<NavigationLocale,string>;
 export const mapDestinations:MapDestination[]=[
+ ...activityEntrances.map(e=>({id:e.id,names:e.names,point:e.point,lookAt:e.lookAt,kind:'door' as const})),
  {id:'abyssal-labyrinth',names:{en:'The Abyssal Labyrinth',de:'Das Abyssale Labyrinth',ru:'Лабиринт глубин'},point:[76,1.65,-148],lookAt:[76,2,-151],kind:'station'},
  {id:'horizon-terminal',names:horizonNames('express'),point:[-4,1.65,140],lookAt:[0,2,140],kind:'station'},
  {id:'horizon-outpost',names:horizonNames('outpost'),point:[950,1.65,-720],arrival:[-4,1.65,140],lookAt:[0,2,140],kind:'station'},
  {id:'horizon-return',names:horizonNames('return'),point:[926,1.65,-716],lookAt:[930,2,-720],kind:'station'},
- ...worldSpaces.filter(s=>!['loop-vault','skybridge'].includes(s.id)).map(s=>({id:s.id,names:s.names,point:s.anchor,lookAt:s.lookAt,arrival:['atmosphere','intelligence-chamber'].includes(s.id)?s.entry:undefined,kind:'room' as const})),
+ ...worldSpaces.filter(s=>!['loop-vault','skybridge','creation-yard','print-lab','living-lagoon'].includes(s.id)).map(s=>({id:s.id,names:s.names,point:s.anchor,lookAt:s.lookAt,arrival:['atmosphere','intelligence-chamber'].includes(s.id)?s.entry:undefined,kind:'room' as const})),
  ...worksModules.map(s=>({id:s.id,names:named(s.id as 'flowforge'|'matrix'|'archive'),point:s.destination,lookAt:s.lookAt,kind:'project' as const})),
  {id:'rooftop',names:named('rooftop'),point:[-39,16.05,50],lookAt:[-39,14.4,90],kind:'room'},
  {id:'sky-explorer',names:named('sky'),point:[-8,1.65,91],lookAt:[-8,2,89.8],kind:'station'},

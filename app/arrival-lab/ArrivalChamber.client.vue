@@ -61,6 +61,14 @@ function flightPermitted(){return flightAllowed({skyfall:!!sculpture?.ownsMotion
 function flightAction(){if(!flight||!freeInput.value)return;if(flight.equipped){if(!flight.unequip(camera.position,!threshold?.active&&!district?.active&&!secrets?.active&&!swimmingActive.value)){flightNotice.value=navCopy.value.dropUnsafe;return;}}else if(flight.equip(camera.position,flightPermitted())){journey.cancel();jumping?.reset();swimming.reset();}flightNotice.value='';flightPhase.value=flight.phase;look.setFlying(flight.airborne);look.stop();nextTick(()=>renderer.domElement.focus());needsRender=true;}
 function recoverFlight(){if(!flight?.equipped)return;flight.recover(camera.position);flightPhase.value=flight.phase;look.stop();jumping?.reset();journey.locate();flightNotice.value=flightText.value.recovered;needsRender=true;}
 
+import {createActivityEnvironments,buildCreationStudio,onLagoonTerrace,type ActivityEnvironment} from './activity-environments';
+let activityWorlds:ReturnType<typeof createActivityEnvironments>|undefined,creationStudio:ReturnType<typeof buildCreationStudio>|undefined;
+let activityLagoonSolids:T.Mesh[]=[],activityPrintSolids:T.Mesh[]=[],activityBuildSolids:T.Mesh[]=[];
+const activityActive=ref<ActivityEnvironment|null>(null),activityTransition=ref(false);let activityTransitionUntil=0;
+function activityFade(){activityTransition.value=true;activityTransitionUntil=performance.now()+450;}
+function syncActivityView(){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);look.stop();swimming.reset();look.setSwimming(false);swimmingActive.value=false;jumping?.reset();journey.locate();needsRender=true;renderer.shadowMap.needsUpdate=true;}
+function enterActivity(id:ActivityEnvironment){if(!canStartWorldTraversal()||secrets?.busy||threshold?.active||district?.active||swimmingActive.value||flight?.equipped||jumping?.airborne)return;carry?.cancel();if(activityWorlds?.enter(id,camera,true)){journey.cancel();activityFade();activityActive.value=id;syncActivityView();}}
+function leaveActivity(){closeBuilder();closePrintLab();carry?.cancel();if(activityWorlds?.leave(camera)){activityFade();activityActive.value=null;syncActivityView();}}
 import { createLagoon } from './lagoon';
 import { createSwimming, inExpansion, onExpansionApproach, inBasin, inTunnel, inDryMaze, inMazeAccess, mazeBlocked, dryFloor, tunnelFloor, expansionGround, waterState, motionOwner } from './lagoon-model';
 import { createCreationYard } from './creation-yard';
@@ -75,12 +83,12 @@ function cancelBuildAction(){if(builder?.cancel()){buildRevision.value++;return;
 const swimming=createSwimming(),buildOpen=ref(false),swimmingActive=ref(false),abyssActive=ref(false),buildRevision=ref(0);
 const aquaticCopy=computed(()=>expansionCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
 const buildUI=computed(()=>{buildRevision.value;return {editBlocked:builder?.editBlocked||false,count:builder?.store.pieces.length||0,saved:builder?.store.saved??true,valid:builder?.valid??false,selected:builder?.selected!==null,type:builder?.type||'cube',color:builder?.color||'#ed896a',canUndo:builder?.store.canUndo||false,selecting:builder?.selecting||false,moving:builder?.moving||false};});
-function openBuilder(){if(!canStartWorldTraversal())return;journey?.cancel();look?.stop();releaseDockPointer();buildPointer.x=buildPointer.y=0;buildOpen.value=true;refreshBuild();nextTick(()=>renderer?.domElement.focus());}
+function openBuilder(){if(activityActive.value!=='creation-yard')return;if(!canStartWorldTraversal())return;journey?.cancel();look?.stop();releaseDockPointer();buildPointer.x=buildPointer.y=0;buildOpen.value=true;refreshBuild();nextTick(()=>renderer?.domElement.focus());}
 function closeBuilder(){buildOpen.value=false;builder?.close();look?.stop();nextTick(()=>renderer?.domElement.focus());needsRender=true;}
 function builderAction(action:'place'|'rotate'|'move'|'remove'|'undo'|'reset'|'select'){builder?.[action]();buildRevision.value++;needsRender=true;if(renderer)renderer.shadowMap.needsUpdate=true;}
 function choosePiece(type:PieceType){builder?.choose(type);buildRevision.value++;}
 function chooseColor(color:string){builder?.setColor(color);buildRevision.value++;needsRender=true;}
-function recoverBeach(){if(!camera||!freeInput.value||guided)return;camera.position.set(-135,1.65,62);swimming.reset();jumping?.reset();look?.stop();needsRender=true;}
+function recoverBeach(){if(activityWorlds?.active!=='living-lagoon')return;if(!camera||!freeInput.value||guided)return;camera.position.set(-135,1.65,62);swimming.reset();jumping?.reset();look?.stop();needsRender=true;}
 
 import { arrivalMetrics, createArrivalDiagnostics } from './performance';
 let diagnostics:ReturnType<typeof createArrivalDiagnostics>|undefined;
@@ -98,15 +106,42 @@ const printOpen=ref(false),printDesign=ref<PrintDesign>({...defaultDesign}),prin
 let printElapsed=0;
 function savePrintLab(){try{localStorage.setItem(storageKey,JSON.stringify({selected:printDesign.value,collection:printCollection.value}));}catch{printNotice.value='Your creation is here, but this browser could not save it after reload.';}}
 function changePrintDesign(d:PrintDesign){if(printProgress.value!==null)return;printDesign.value={...d};savePrintLab();}
-function openPrintLab(){journey?.cancel();look?.stop();releaseDockPointer();printOpen.value=true;}
+function openPrintLab(){if(activityActive.value!=='print-lab')return;journey?.cancel();look?.stop();releaseDockPointer();printOpen.value=true;}
 function closePrintLab(){printOpen.value=false;nextTick(()=>renderer?.domElement.focus());}
 function startPrint(){if(printProgress.value!==null||printCollection.value.length>=12)return;printNotice.value='Printing! You can close this panel to watch the printer.';printElapsed=0;printProgress.value=0;printLab?.preview(printDesign.value);needsRender=true;}
+
+function activityEntranceName(id:string){return ({'creation-yard':{en:'Creation Studio',de:'Kreativstudio',ru:'Студия творчества'},'print-lab':{en:'Print Atelier',de:'Druckatelier',ru:'Печатная мастерская'},'living-lagoon':{en:'Living Lagoon',de:'Lebendige Lagune',ru:'Живая лагуна'}} as Record<string,Record<string,string>>)[id]?.[locale.value==='de'||locale.value==='ru'?locale.value:'en']||id;}
+function activityEnterLabel(){return locale.value==='de'?'Eintreten':locale.value==='ru'?'Войти':'Enter';}
+function activityReturnLabel(){return locale.value==='de'?'Zur Insel zurück':locale.value==='ru'?'Вернуться на остров':'Return to island';}
+function activityCarryRule(){return locale.value==='de'?'Figuren bleiben im Atelier. Beim Verlassen wird eine getragene Figur zurückgelegt.':locale.value==='ru'?'Фигурки остаются в мастерской. При выходе фигурка в руках возвращается на место.':'Figurines stay in the atelier. Leaving returns a held figurine to its pickup position.';}
+function updateActivityFrame(now:number,dt:number){
+ const id=activityWorlds!.active!;
+ if(!activityTransition.value&&!printOpen.value&&!mapOpen.value&&!controlsOpen.value){
+  look.update(dt,reduced.value);const movement=look.movement(dt,false),old=camera.position.clone();
+  if(id==='living-lagoon'){
+   const wet=['surface','underwater'].includes(waterState(old));
+   if(wet)swimming.update(dt,camera.position,movement.delta,look.swimAxis());
+   else {activityWorlds!.move(camera.position,movement.delta);if(!onLagoonTerrace(camera.position.x,camera.position.z))camera.position.copy(old);if(inTunnel(old.x,old.y,old.z)&&old.z>32&&old.z<98&&Math.abs(camera.position.x+180)>2.05)camera.position.x=old.x;camera.position.y=(inTunnel(old.x,old.y,old.z)||inTunnel(camera.position.x,old.y,camera.position.z)?tunnelFloor(camera.position.z):expansionGround(camera.position.x,camera.position.z))+1.65;}
+   const aquatic=['surface','underwater'].includes(waterState(camera.position));swimmingActive.value=aquatic;look.setSwimming(aquatic);
+  }else {activityWorlds!.move(camera.position,movement.delta);if(id==='creation-yard'){const floor=(builder?.constrain(old,camera.position)||0)+1.65;camera.position.y=old.y;jumping?.update(dt,camera.position,floor,true);}}
+ }
+ if(buildOpen.value)refreshBuild();
+ if(id==='print-lab'){
+  if(carry?.update(camera,freeInput.value,dt))carryRevision.value++;
+  if(printProgress.value!==null){printElapsed+=dt;printProgress.value=Math.min(1,printElapsed/6);printLab?.update(printProgress.value,reduced.value);if(printProgress.value>=1){printCollection.value.push({...printDesign.value});printLab?.setCollection(printCollection.value);printLab?.finish();printProgress.value=null;savePrintLab();renderer.shadowMap.needsUpdate=true;}}
+ }
+ if(id==='living-lagoon')lagoonWorld?.update(dt,reduced.value,camera,true,'FULL');
+ activityWorlds!.enforce();worldActivity.evaluate(camera,dt,true);
+ inputReady.value=true;if(freeInput.value)candidate.value=pick(0,0,true);else candidate.value=false;
+ renderer.domElement.dataset.environment=id;renderer.domElement.dataset.position=camera.position.toArray().map(n=>n.toFixed(4)).join(',');
+ renderer.render(scene,camera);needsRender=false;diagnostics?.endFrame(now,id,family?.assetStatus.state);
+}
 
 import IslandMap from './IslandMap.vue';
 const mapOpen=ref(false),mapPosition=ref({x:0,y:1.65,z:0,yaw:0}),mapEnvironment=ref('hall'),mapNotice=ref(''),mapTrip=ref('');
 const mapTravel=createMapTravel();let mapQueued='',mapReadyAt=0,mapSampleAt=0,mapReturning=false;
 const mapTurn=new T.Quaternion(),mapAngles=new T.Euler(),mapPrevious=new T.Vector3();
-function currentMapEnvironment(){return skyTower?.contains(camera.position)?'sky-tower':onHorizon(camera.position.x,camera.position.z)?'horizon':horizon?.transit.ownsPassenger?'horizon-express':secrets?.active?'secret':threshold?.active?threshold.environment:district?.active?'vault':district?.contains(camera.position)?'loop':'hall';}
+function currentMapEnvironment(){if(activityWorlds?.active)return 'secret';return skyTower?.contains(camera.position)?'sky-tower':onHorizon(camera.position.x,camera.position.z)?'horizon':horizon?.transit.ownsPassenger?'horizon-express':secrets?.active?'secret':threshold?.active?threshold.environment:district?.active?'vault':district?.contains(camera.position)?'loop':'hall';}
 function mapSnapshot(){if(flight)deviceLocation.value={x:flight.devicePosition.x,z:flight.devicePosition.z};mapPosition.value={x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw:look.yaw};mapEnvironment.value=currentMapEnvironment();}
 
 function mapMove(p:T.Vector3,d:T.Vector3){
@@ -118,7 +153,7 @@ function stopMapTravel(message=''){
  mapTravel.cancel();mapReturning=false;mapQueued='';mapTrip.value='';guided=false;mapNotice.value=message;look?.stop();jumping?.reset();journey?.locate();if(camera&&look){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);look.setEnabled(freeInput.value);}nextTick(()=>renderer?.domElement.focus());needsRender=true;
 }
 function travelFromMap(id:string){
- if(!selectMapDestination(id)||!camera)return;if(skyTower?.ownsPassenger||skyTower?.contains(camera.position)&&camera.position.y>3){mapNotice.value=towerText.value.return;return;}
+ if(!selectMapDestination(id)||!camera)return;if(activityWorlds?.active){mapNotice.value=navCopy.value.unavailable;return;}if(skyTower?.ownsPassenger||skyTower?.contains(camera.position)&&camera.position.y>3){mapNotice.value=towerText.value.return;return;}
  if(id.startsWith('horizon-')||onHorizon(camera.position.x,camera.position.z)){
   const remote=onHorizon(camera.position.x,camera.position.z);
   if(remote){if(!horizonAvailable()){mapNotice.value=horizonText.value.unavailable;return;}closeMap();const target=horizonExits[1].clone();const path=[camera.position.clone(),target];if(!walkingRouteClear(path,mapMove,p=>onHorizon(p.x,p.z))||!mapTravel.start(path)){mapNotice.value=navCopy.value.blocked;mapOpen.value=true;return;}guided=true;mapTrip.value='horizon-return';mapQueued='';look.stop();look.setEnabled(false);return;}
@@ -186,7 +221,7 @@ const secretPassenger=ref(false),secretBusy=ref(false);
 let jumping:ReturnType<typeof createJump>|undefined;
 let coaster:ReturnType<typeof createSkyCoaster>|undefined;
 const coasterPassenger=ref(false);
-function requestJump(){if(flight?.equipped){if(freeInput.value&&!skyTower?.inside(camera.position)&&!swimmingActive.value)flight.takeoff();return;}if(swimmingActive.value)return;if(freeInput.value&&!skyTower?.contains(camera.position)&&!guided&&!journey?.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion)jumping?.request();}
+function requestJump(){if(activityWorlds?.active){if(activityWorlds.active==='creation-yard'&&freeInput.value)jumping?.request();return;}if(flight?.equipped){if(freeInput.value&&!skyTower?.inside(camera.position)&&!swimmingActive.value)flight.takeoff();return;}if(swimmingActive.value)return;if(freeInput.value&&!skyTower?.contains(camera.position)&&!guided&&!journey?.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion)jumping?.request();}
 import TouchControls from './TouchControls.vue';
 import { createSkyNetwork, skyCopy, skyStations, type TransitPhase, type StationId } from './skytube';
 let skytube:ReturnType<typeof createSkyNetwork>|undefined;
@@ -202,9 +237,9 @@ import { interactionCopy } from './interaction-copy';
 const ic=computed(()=>interactionCopy[locale.value as keyof typeof interactionCopy]||interactionCopy.en);
 const touchMode=ref(false), inputReady=ref(false), candidate=ref<string|false>(false), actionable=ref(false);
 let interactables:ReturnType<typeof createInteractables>|undefined;
-const freeInput=computed(()=>inputReady.value&&!skyfallBusy.value&&!buildOpen.value&&!printOpen.value&&!mapOpen.value&&!mapTrip.value&&!activeEntity.value&&!failed.value&&!textMode.value&&!portalBusy.value&&!worksUI.value&&!worksTrip.value&&!controlsOpen.value);
+const freeInput=computed(()=>!activityTransition.value&&inputReady.value&&!skyfallBusy.value&&!buildOpen.value&&!printOpen.value&&!mapOpen.value&&!mapTrip.value&&!activeEntity.value&&!failed.value&&!textMode.value&&!portalBusy.value&&!worksUI.value&&!worksTrip.value&&!controlsOpen.value);
 const touchVisible=computed(()=>touchMode.value&&(freeInput.value||buildOpen.value)&&!transitPassenger.value&&!coasterPassenger.value&&!horizonPassenger.value&&!secretPassenger.value&&!guided);
-const hint=computed(()=>{voyagePhase.value;voyageRemote.value;carryRevision.value;observatoryStatus.value;const cc=carryCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];if(carry?.held)return carry.valid?cc.place:cc.blocked;if(candidate.value==='carryable')return cc.pick;const id=candidate.value;if(id&&id.startsWith('tower:'))return id.includes('secret')?towerText.value.secret:id.includes('exhibit')?towerText.value.exhibit:towerText.value.elevator+' · '+towerText.value.select;if(id==='horizon:observe')return horizonText.value.observe;if(id&&id.startsWith('horizon:'))return actionable.value?(id==='horizon:cancel'?horizonText.value.cancel:id==='horizon:1'?horizonText.value.return:horizonText.value.depart)+' · '+horizonText.value.express:horizonText.value.unavailable;if(id==='sky-explorer')return flightText.value.name+' · '+flightText.value.equip;if(id==='sculpture')return ringStatus.value;if(id==='creation-yard')return aquaticCopy.value.build;if(!id)return '';if(id.startsWith('atmosphere:')){const c=atmosphereCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];return c.select+' · '+c.states[Number(id.split(':')[1])];}if(id.startsWith('works:openme'))return actionable.value?getRoomCopy(locale.value).action:ic.value.approach;if(id.startsWith('secret:'))return secrets?.hint(id.slice(7),locale.value)||'';if(id==='print-lab')return actionable.value?'Print Lab · Choose / make / print':'Approach the Print Lab station';if(id.startsWith('entity:'))return encounterCopy.value.names[entityOrder.indexOf(id.slice(7) as EntityId)]+' · '+encounterCopy.value.talk;if(id.startsWith('npc:'))return (family?.people.find(p=>p.spec.id===id.slice(4))?.spec.name||'')+' · '+encounterCopy.value.talk;if(id==='coaster')return coasterPassenger.value?(({de:'Aussteigen',ru:'Выйти'} as Record<string,string>)[locale.value]||'Exit carriage'):(({de:'Sky Coaster · Einsteigen',ru:'Небесные горки · Сесть'} as Record<string,string>)[locale.value]||'Cloudbreaker · Ride coaster');if(id.startsWith('skytube:'))return !actionable.value?(skytube?.phase==='docked'?skyText.value.approach:skyText.value.unavailable):id==='skytube:exit'?skyText.value.exit:id.includes('scenic:')?'Grand Scenic Loop · '+skyText.value.board:id==='skytube:board'?'Loop District · '+skyText.value.board:skyText.value.call;if(id.startsWith('loop:'))return ({de:'Tür öffnen · hindurchgehen',ru:'Открыть дверь · пройти'} as Record<string,string>)[locale.value]||'Open door · walk through';if(!actionable.value)return (id==='key'||id==='facet')&&['activated','propagating','opening','closing'].includes(wallState.value)?ic.value.busy:ic.value.approach;return id.startsWith('explorer:')?(({de:'Berühren',ru:'Коснуться'} as Record<string,string>)[locale.value]||'Touch')+' · '+explorerCountryName(id.slice(9),locale.value):id==='origin-door'?ic.value.originDoor:id==='threshold'?ic.value.threshold:id==='key'||id==='facet'?wallState.value==='open'?ic.value.passage:ic.value.wall:id==='passage'?ic.value.passage:id==='terminal'?ic.value.terminal:id.startsWith('atmosphere:')?ic.value.atmosphere:id==='sculpture'?ic.value.sculpture:id==='works:archive'?ic.value.archive:id==='works:matrix-details'?ic.value.details:id.startsWith('works:matrix:')?ic.value.criterion:id==='works:gallery'?ic.value.gallery:ic.value.matrix;});
+const hint=computed(()=>{voyagePhase.value;voyageRemote.value;carryRevision.value;observatoryStatus.value;const cc=carryCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];if(carry?.held)return carry.valid?cc.place:cc.blocked;if(candidate.value==='carryable')return cc.pick;const id=candidate.value;if(id&&id.startsWith('tower:'))return id.includes('secret')?towerText.value.secret:id.includes('exhibit')?towerText.value.exhibit:towerText.value.elevator+' · '+towerText.value.select;if(id==='horizon:observe')return horizonText.value.observe;if(id&&id.startsWith('horizon:'))return actionable.value?(id==='horizon:cancel'?horizonText.value.cancel:id==='horizon:1'?horizonText.value.return:horizonText.value.depart)+' · '+horizonText.value.express:horizonText.value.unavailable;if(id==='sky-explorer')return flightText.value.name+' · '+flightText.value.equip;if(id==='sculpture')return ringStatus.value;if(id&&id.startsWith('activity:'))return activityEntranceName(id.slice(9))+' · '+activityEnterLabel();if(id==='creation-yard')return aquaticCopy.value.build;if(!id)return '';if(id.startsWith('atmosphere:')){const c=atmosphereCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];return c.select+' · '+c.states[Number(id.split(':')[1])];}if(id.startsWith('works:openme'))return actionable.value?getRoomCopy(locale.value).action:ic.value.approach;if(id.startsWith('secret:'))return secrets?.hint(id.slice(7),locale.value)||'';if(id==='print-lab')return actionable.value?'Print Lab · Choose / make / print':'Approach the Print Lab station';if(id.startsWith('entity:'))return encounterCopy.value.names[entityOrder.indexOf(id.slice(7) as EntityId)]+' · '+encounterCopy.value.talk;if(id.startsWith('npc:'))return (family?.people.find(p=>p.spec.id===id.slice(4))?.spec.name||'')+' · '+encounterCopy.value.talk;if(id==='coaster')return coasterPassenger.value?(({de:'Aussteigen',ru:'Выйти'} as Record<string,string>)[locale.value]||'Exit carriage'):(({de:'Sky Coaster · Einsteigen',ru:'Небесные горки · Сесть'} as Record<string,string>)[locale.value]||'Cloudbreaker · Ride coaster');if(id.startsWith('skytube:'))return !actionable.value?(skytube?.phase==='docked'?skyText.value.approach:skyText.value.unavailable):id==='skytube:exit'?skyText.value.exit:id.includes('scenic:')?'Grand Scenic Loop · '+skyText.value.board:id==='skytube:board'?'Loop District · '+skyText.value.board:skyText.value.call;if(id.startsWith('loop:'))return ({de:'Tür öffnen · hindurchgehen',ru:'Открыть дверь · пройти'} as Record<string,string>)[locale.value]||'Open door · walk through';if(!actionable.value)return (id==='key'||id==='facet')&&['activated','propagating','opening','closing'].includes(wallState.value)?ic.value.busy:ic.value.approach;return id.startsWith('explorer:')?(({de:'Berühren',ru:'Коснуться'} as Record<string,string>)[locale.value]||'Touch')+' · '+explorerCountryName(id.slice(9),locale.value):id==='origin-door'?ic.value.originDoor:id==='threshold'?ic.value.threshold:id==='key'||id==='facet'?wallState.value==='open'?ic.value.passage:ic.value.wall:id==='passage'?ic.value.passage:id==='terminal'?ic.value.terminal:id.startsWith('atmosphere:')?ic.value.atmosphere:id==='sculpture'?ic.value.sculpture:id==='works:archive'?ic.value.archive:id==='works:matrix-details'?ic.value.details:id.startsWith('works:matrix:')?ic.value.criterion:id==='works:gallery'?ic.value.gallery:ic.value.matrix;});
 function mobileMove(x:number,z:number,sprint:boolean){if(freeInput.value||buildOpen.value)look?.analog(x,z,sprint);else look?.stop();}
 
 import { buildEnvironment, spawn } from './environment';
@@ -272,7 +307,7 @@ function changeWeight(index:number,value:number){selectedCriterion.value=index;w
 function resetMatrix(){weights.value=[...initialWeights];selectedCriterion.value=0;works?.setWeights(weights.value,0);needsRender=true;}
 function selectCriterion(index:number){selectedCriterion.value=index;works?.setWeights(weights.value,index);needsRender=true;}
 function closeWorks(){worksUI.value=null;look?.setEnabled(!portalBusy.value);nextTick(()=>{if(failed.value||textMode.value)document.querySelector<HTMLButtonElement>('[data-action=map]')?.focus();else renderer?.domElement.focus();});}
-function goWorks(id:string){if(flight?.equipped)return;if(skyTower?.ownsPassenger||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
+function goWorks(id:string){if(activityWorlds?.active)return;if(flight?.equipped)return;if(skyTower?.ownsPassenger||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
  if(threshold?.active&&camera){threshold.returnToHall(camera);const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);}
  if(portalBusy.value||guided)return;
  worksUI.value=null;controlsOpen.value=false;
@@ -433,9 +468,11 @@ function pick(x: number, y: number, center = false) {
   if (!center && (x < rect.left || y < rect.top || x > rect.right || y > rect.bottom)) return false;
   pointer.set(center ? 0 : (x - rect.left) / rect.width * 2 - 1, center ? 0 : -(y - rect.top) / rect.height * 2 + 1);
   ray.setFromCamera(pointer, camera);
-  const secretHit=secrets?.pick(ray);
+  const entranceHit=!activityWorlds?.active?ray.intersectObjects(activityWorlds?.targets||[],false)[0]:undefined;
+  if(entranceHit&&entranceHit.distance<6){actionable.value=true;return 'activity:'+entranceHit.object.userData.activityEntrance;}
+  const secretHit=activityWorlds?.active?undefined:secrets?.pick(ray);
   pickHits.length=0;
-  const first = secrets?.active?undefined:ray.intersectObjects(threshold?.active?remotePickSolids:hallPickSolids, false,pickHits).find(hit=>{let node:T.Object3D|null=hit.object;while(node){if(!node.visible)return false;node=node.parent;}return true;});
+  const first = secrets?.active?undefined:ray.intersectObjects(activityWorlds?.active==='creation-yard'?activityBuildSolids:activityWorlds?.active==='print-lab'?activityPrintSolids:activityWorlds?.active==='living-lagoon'?activityLagoonSolids:threshold?.active?remotePickSolids:hallPickSolids, false,pickHits).find(hit=>{let node:T.Object3D|null=hit.object;while(node){if(!node.visible)return false;node=node.parent;}return true;});
   if(secretHit&&(!first||secretHit.distance<=first.distance+.001)){const action=String(secretHit.object.userData.secret);actionable.value=secretHit.distance<6&&!!secrets?.canActivate(action,camera.position);return 'secret:'+action;}
   const prop=!threshold?.active&&!district?.active?carry?.pick(ray):undefined;if(prop&&(!first||prop.distance<first.distance)){actionable.value=true;return 'carryable';}
   const data = first?.object.userData;
@@ -469,6 +506,7 @@ function activateWorld(x:number,y:number,center:boolean,direct=false) {if(skyTow
  let hit=pick(x,y,center);
         if(!center&&touchMode.value&&!hit){for(const [dx,dy] of [[-10,0],[10,0],[0,-10],[0,10]]){hit=pick(x+dx!,y+dy!,false);if(hit&&actionable.value)break;}}
         if (!hit || !freeInput.value) return;
+        if(hit.startsWith('activity:')){if(actionable.value)enterActivity(hit.slice(9) as ActivityEnvironment);return;}
         if(hit.startsWith('tower:')){if(!actionable.value||!canStartWorldTraversal()||flight?.equipped)return;const action=hit.slice(6);if(action!=='panel')skyTower?.activate(action,camera.position);jumping?.reset();journey.cancel();look.stop();needsRender=true;return;}
         if(hit==='carryable'){if(!canStartWorldTraversal())return;const prop=carry?.pick(ray);if(prop)carry?.pickup(prop.object);needsRender=true;return;}
         const intent=interactionIntent(hit,actionable.value,direct);
@@ -518,7 +556,7 @@ function enter() {if(flight?.equipped)return;if(skyTower?.ownsPassenger||(horizo
     const returning=journey.state==='secondary'; look.stop(); journey.activate(); look.orient(returning ? Math.PI : 0,.02);
   } else mechanism.activate(performance.now());
 }
-function back() {if(horizon?.transit.ownsPassenger){cancelHorizon();return;}if(flight?.equipped)return;if(threshold?.active||district?.active){travelFromMap('arrival');return;}if(skyfallBusy.value){cancelSkyfall();return;}if(secrets?.active){if(secrets.returnHome(camera)){jumping?.reset();look?.stop();}return;}if(skyTower?.ownsPassenger||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function back() {if(activityWorlds?.active){leaveActivity();return;}if(horizon?.transit.ownsPassenger){cancelHorizon();return;}if(flight?.equipped)return;if(threshold?.active||district?.active){travelFromMap('arrival');return;}if(skyfallBusy.value){cancelSkyfall();return;}if(secrets?.active){if(secrets.returnHome(camera)){jumping?.reset();look?.stop();}return;}if(skyTower?.ownsPassenger||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
   if(camera?.position.y>7)return;
   if(threshold?.active){enter();return;}
   if(worksTrip.value){cancelWorks();return;}
@@ -548,11 +586,13 @@ function showText() {flight?.pause();if(skyTower?.ownsPassenger||(horizon?.trans
 }
 function animate(now: number) {
   if (failed.value || textMode.value || document.hidden) return;
+  if(activityTransition.value&&now>=activityTransitionUntil)activityTransition.value=false;
   diagnostics?.beginFrame(now);
   frame = requestAnimationFrame(animate);
   const rawDt=Math.max(0,(now-lastTime)/1000),dt=Math.min(rawDt,.2);lastTime=now;
   if(now-mapSampleAt>125){if(mapOpen.value)mapSnapshot();else mapEnvironment.value=currentMapEnvironment();mapSampleAt=now;}
   diagnostics?.phase('movement');
+  if(activityWorlds?.active){updateActivityFrame(now,dt);return;}
   updateMapTravel(now,dt);
   const movementStart=movementScratch.copy(camera.position);
   if(activeEntity.value)look.update(dt,reduced.value);
@@ -560,7 +600,7 @@ function animate(now: number) {
   if(skytube?.ownsPassenger&&!transitPassenger.value)look.stop();
   look.update(dt, reduced.value);
   const movement = look.movement(dt,!!jumping?.airborne);
-  const owner=motionOwner({otherWorld:!!threshold?.active||!!secrets?.active||!!district?.active,passenger:!!skyTower?.ownsPassenger||!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,guided:guided||journey.moving,ui:!freeInput.value&&!buildOpen.value,water:inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position))});
+  const owner=motionOwner({otherWorld:!!threshold?.active||!!secrets?.active||!!district?.active,passenger:!!skyTower?.ownsPassenger||!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,guided:guided||journey.moving,ui:!freeInput.value&&!buildOpen.value,water:false});
   if(owner!=='swimming')swimming.reset();
   if (movement.active && journey.moving) journey.cancel();
   if(flight?.equipped&&!skyTower?.inside(camera.position)&&!swimmingActive.value&&!flight.airborne&&look.flightIntent().vertical>0)flight.takeoff();
@@ -574,16 +614,7 @@ function animate(now: number) {
   else if (journey.moving) journey.update(now, dt);
   else if(owner==='swimming'){jumping?.reset();swimming.update(dt,camera.position,movement.delta,look.swimAxis());}
   else if(!threshold?.active&&inExpansion(camera.position.x,camera.position.z)){
-    const old=oldPositionScratch.copy(camera.position);const wasTunnel=inTunnel(old.x,old.y,old.z);const wasDry=wasTunnel||inDryMaze(old.x,old.y,old.z);
-    collide(camera.position,movement.delta);
-    if(!inExpansion(camera.position.x,camera.position.z)&&!onExpansionApproach(camera.position.x,camera.position.z)){camera.position.copy(old);}
-    // Dry passage walls are analytical, so they cannot disappear from collision broad phase.
-    if(wasTunnel&&!inMazeAccess(camera.position.x,camera.position.z)&&old.z>32&&old.z<98&&Math.abs(camera.position.x+180)>2.05)camera.position.x=old.x;
-    const constructionFloor=camera.position.z>=112?(builder?.constrain(old,camera.position)||0):0;
-    if(wasDry&&(mazeBlocked(camera.position.x,old.y,camera.position.z)||(!inDryMaze(camera.position.x,old.y,camera.position.z)&&!inTunnel(camera.position.x,old.y,camera.position.z)&&old.z>32&&old.z<98)))camera.position.copy(old);
-    const dry=wasDry||inTunnel(camera.position.x,old.y,camera.position.z)||inDryMaze(camera.position.x,old.y,camera.position.z);
-    const floor=(dry?dryFloor(camera.position.x,camera.position.z):Math.max(constructionFloor,expansionGround(camera.position.x,camera.position.z)))+1.65;
-    camera.position.y=!dry&&inBasin(camera.position.x,camera.position.z)&&floor<-.35?Math.max(old.y,floor):floor;
+    const old=oldPositionScratch.copy(camera.position);collide(camera.position,movement.delta);if(!inExpansion(camera.position.x,camera.position.z)&&!onExpansionApproach(camera.position.x,camera.position.z))camera.position.copy(old);camera.position.y=1.65;
     journey.locate();
   }
   else if(!threshold?.active&&district?.contains(camera.position)){scene.updateMatrixWorld();district.move(camera.position,movement.delta);journey.locate();}
@@ -622,7 +653,7 @@ function animate(now: number) {
   diagnostics?.phase('world');
   if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin'||(!!district?.contains(camera.position)&&!district.active),journey.moving||guided,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||camera.position.y>7||!!district?.contains(camera.position),!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;renderer.shadowMap.needsUpdate=true;}
   diagnostics?.enter('movement');
-  if(!secrets?.inAbyss&&!skyTower?.contains(camera.position)&&!skyTower?.ownsPassenger&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&!(inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position)))&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
+  if(!secrets?.inAbyss&&!skyTower?.contains(camera.position)&&!skyTower?.ownsPassenger&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
     const floorEye=camera.position.y;
     camera.position.y=movementStart.y;
     jumping.update(dt,camera.position,floorEye,true);
@@ -651,12 +682,12 @@ function animate(now: number) {
   if(workWing?.update(dt,camera.position,reduced.value,family?.root.visible?family.people.map(p=>p.person.position):[]))needsRender=true;
   if(explorer?.update(now,dt,reduced.value,camera.position,candidate.value))needsRender=true;
   diagnostics?.phase('world');
-  const aquatic= !!secrets?.inAbyss || !flight?.airborne&&!threshold?.active&&!district?.active&&!secrets?.active&&inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position));
+  const aquatic= !!secrets?.inAbyss;
   if(swimmingActive.value!==aquatic){swimmingActive.value=aquatic;look.setSwimming(aquatic);jumping?.reset();}
   if((!freeInput.value&&!buildOpen.value)||guided||journey.moving||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion||threshold?.active||district?.active)swimming.reset();
   if(buildOpen.value&&builder){if(!builderSessionActive({guided,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,otherWorld:!!threshold?.active||!!district?.active}))closeBuilder();else {const valid=builder.valid;refreshBuild();if(valid!==builder.valid)buildRevision.value++;needsRender=true;}}
   diagnostics?.phase('water');
-  if(lagoonWorld?.update(dt,reduced.value,camera,!threshold?.active&&!district?.active&&!secrets?.active,worldActivity.tier('lagoon')))needsRender=true;
+
   diagnostics?.phase('atmosphere');
   const plainWorld=!threshold?.active&&!district?.active&&!secrets?.active;
   nearbyExperience.value=freeInput.value&&!flight?.equipped&&!horizon?.transit.ownsPassenger&&!guided?(plainWorld&&onHorizon(camera.position.x,camera.position.z)?'weaver':threshold?.environment==='sun-world'&&Math.hypot(camera.position.x-35,camera.position.z-12.5)<4?'ice':threshold?.environment==='antipayuta'&&Math.hypot(camera.position.x+21,camera.position.z-46)<16?'north':plainWorld&&camera.position.x>79&&camera.position.x<95&&camera.position.z<-92&&camera.position.z>-110?'sunlit':''):'';
@@ -668,7 +699,7 @@ function animate(now: number) {
 
   if(atmosphere?.update(now,dt,reduced.value,camera.position,!threshold?.active&&!district?.active&&!secrets?.active))needsRender=true;
   diagnostics?.phase('installations');
-  if(printProgress.value!==null){printElapsed+=dt;printProgress.value=Math.min(1,printElapsed/6);printLab?.update(printProgress.value,reduced.value);needsRender=true;if(printProgress.value>=1){printCollection.value.push({...printDesign.value});printLab?.setCollection(printCollection.value);printLab?.finish();printProgress.value=null;printNotice.value='Print complete! Your creation is on the display wall.';savePrintLab();renderer.shadowMap.needsUpdate=true;}}
+
   if(livingQuarters?.update(dt,reduced.value))needsRender=true;
   if(works?.projectGallery.update(dt,reduced.value)){needsRender=true;}
   openMeReceived.value=works?.projectGallery.received??false;openMeRouting.value=works?.projectGallery.routing??false;
@@ -726,7 +757,7 @@ function applyTheme() {
 watch(flightText,value=>{flightScene?.setLocale(value.name);needsRender=true;});
 watch([freeInput,buildOpen,skyfallBusy],([value,building,falling])=>{look?.setEnabled(value||building||falling);if(!value){candidate.value=false;actionable.value=false;}},{flush:'sync'});
 watch(dark, applyTheme);
-watch(locale,value=>{skyTower?.setLocale(value);secrets?.setLocale(value);threshold?.setLocale(value);horizon?.setLocale(value);lagoonWorld?.setLocale(value);skytube?.setLocale(value);explorer?.setLocale(value);atmosphere?.setLocale(value);expansion?.setLocale(value);works?.setLocale(value);needsRender=true;});
+watch(locale,value=>{activityWorlds?.setLocale(value);skyTower?.setLocale(value);secrets?.setLocale(value);threshold?.setLocale(value);horizon?.setLocale(value);lagoonWorld?.setLocale(value);skytube?.setLocale(value);explorer?.setLocale(value);atmosphere?.setLocale(value);expansion?.setLocale(value);works?.setLocale(value);needsRender=true;});
 watch(reduced, value => {journey?.setReduced(value);if(value && travel)travel.duration=0;});
 onMounted(() => {
   try {
@@ -740,9 +771,11 @@ onMounted(() => {
     const canvas = renderer.domElement; canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', c.value.canvas);
     host.value!.appendChild(canvas);
     camera = new T.PerspectiveCamera(innerWidth < 650 ? 72 : 65, 1, .08, 4000); camera.position.copy(spawn);
-    architecture = buildEnvironment(scene);lagoonWorld=createLagoon(scene,architecture.solids);lagoonWorld.setLocale(locale.value);builder=createCreationYard(scene); carry=createCarryables(architecture.solids);printLab=createPrintLab(scene,architecture.solids,carry);try{const stored=readPrints(localStorage.getItem(storageKey));printDesign.value=stored.selected;printCollection.value=stored.collection.slice(0,12);}catch{}printLab.setCollection(printCollection.value); expansion=createExpansion(scene,architecture.solids);expansion.setLocale(locale.value);atmosphere=createAtmosphere(scene,architecture.solids);atmosphere.setLocale(locale.value);sculpture=createOrbitalSculpture(scene,architecture.solids);hallGallery=createHallGallery(scene,architecture.solids,()=>{needsRender=true;});works=createWorks(scene,architecture.solids);works.setLocale(locale.value);mechanism=createMechanism(architecture.wall); lighting = illuminate(scene); terminal=createTerminal(scene,architecture.solids);origin=createOrigin(scene,architecture.solids);rooftop=createAscent(scene,architecture.solids);district=createLoopDistrict(scene,architecture.solids);skytube=createSkyNetwork(scene,architecture.solids);coaster=createSkyCoaster(scene,architecture.solids);lagoonWorld.registerSupports(coaster.root);swimming.setObstacles(lagoonWorld.supportBounds);skytube.setLocale(locale.value);explorer=createLittleExplorer(scene,architecture.solids);explorer.setLocale(locale.value);livingQuarters=createLivingQuarters(scene,architecture.solids);intelligence=createIntelligence(scene,architecture.solids);workWing=createWorkWing(scene,architecture.solids);family=createFamily(scene,architecture.solids,{52:coaster,54:skytube.scenic});horizon=createHorizonScene(scene,architecture.solids);horizon.setLocale(locale.value);richness=createArchitecturalRichness(scene);skyTower=createSkyTower(scene,architecture.solids);skyTower.setLocale(locale.value);outdoor=createOutdoorSky(scene,architecture.solids,lighting.sun,lighting.fill,lighting.bounce);threshold=createImpossibleThreshold(scene,architecture.solids);threshold.setLocale(locale.value);secrets=createTwoSecrets(scene,architecture.solids);secrets.setLocale(locale.value);scene.updateMatrixWorld(true);
+    architecture = buildEnvironment(scene);activityWorlds=createActivityEnvironments(scene);activityWorlds.setLocale(locale.value);lagoonWorld=createLagoon(scene,activityLagoonSolids);lagoonWorld.setLocale(locale.value);builder=createCreationYard(scene);creationStudio=buildCreationStudio(scene,activityBuildSolids);creationStudio.root.add(builder.root);carry=createCarryables(activityPrintSolids);printLab=createPrintLab(scene,activityPrintSolids,carry);activityWorlds.register('creation-yard',creationStudio.root,activityBuildSolids);activityWorlds.register('print-lab',printLab.root,activityPrintSolids);activityWorlds.register('living-lagoon',lagoonWorld.root,activityLagoonSolids);try{const stored=readPrints(localStorage.getItem(storageKey));printDesign.value=stored.selected;printCollection.value=stored.collection.slice(0,12);}catch{}printLab.setCollection(printCollection.value); expansion=createExpansion(scene,architecture.solids);expansion.setLocale(locale.value);atmosphere=createAtmosphere(scene,architecture.solids);atmosphere.setLocale(locale.value);sculpture=createOrbitalSculpture(scene,architecture.solids);hallGallery=createHallGallery(scene,architecture.solids,()=>{needsRender=true;});works=createWorks(scene,architecture.solids);works.setLocale(locale.value);mechanism=createMechanism(architecture.wall); lighting = illuminate(scene); terminal=createTerminal(scene,architecture.solids);origin=createOrigin(scene,architecture.solids);rooftop=createAscent(scene,architecture.solids);district=createLoopDistrict(scene,architecture.solids);skytube=createSkyNetwork(scene,architecture.solids);coaster=createSkyCoaster(scene,architecture.solids);skytube.setLocale(locale.value);explorer=createLittleExplorer(scene,architecture.solids);explorer.setLocale(locale.value);livingQuarters=createLivingQuarters(scene,architecture.solids);intelligence=createIntelligence(scene,architecture.solids);workWing=createWorkWing(scene,architecture.solids);family=createFamily(scene,architecture.solids,{52:coaster,54:skytube.scenic});horizon=createHorizonScene(scene,architecture.solids);horizon.setLocale(locale.value);richness=createArchitecturalRichness(scene);skyTower=createSkyTower(scene,architecture.solids);skyTower.setLocale(locale.value);outdoor=createOutdoorSky(scene,architecture.solids,lighting.sun,lighting.fill,lighting.bounce);threshold=createImpossibleThreshold(scene,architecture.solids);threshold.setLocale(locale.value);secrets=createTwoSecrets(scene,architecture.solids);secrets.setLocale(locale.value);scene.updateMatrixWorld(true);
     worldActivity.register({id:'sky-tower',bounds:new T.Box3().setFromObject(skyTower.root),roots:[skyTower.root],required:()=>!!skyTower?.ownsPassenger});
-    worldActivity.register({id:'lagoon',bounds:new T.Box3().setFromObject(lagoonWorld.root),roots:[lagoonWorld.root],persistent:true});
+    worldActivity.register({id:'creation-studio',isolatedActive:()=>activityWorlds?.active==='creation-yard',bounds:new T.Box3().setFromObject(creationStudio.root),roots:[creationStudio.root]});
+    worldActivity.register({id:'print-atelier',isolatedActive:()=>activityWorlds?.active==='print-lab',bounds:new T.Box3().setFromObject(printLab.root),roots:[printLab.root]});
+    worldActivity.register({id:'lagoon',isolatedActive:()=>activityWorlds?.active==='living-lagoon',bounds:new T.Box3().setFromObject(lagoonWorld.root),roots:[lagoonWorld.root],persistent:true});
     // The shared Horizon root includes the entire rail: use the destination's authored bounds.
     worldActivity.register({id:'horizon-outpost',bounds:new T.Box3(new T.Vector3(900,-35,-770),new T.Vector3(990,70,-680)),roots:[horizon.root],persistent:true,required:()=>!!horizon?.transit.ownsPassenger});
     flightScene=createFlightScene(scene,camera,architecture.solids);interactables=createInteractables(architecture.solids);flightScene.setLocale(flightText.value.name);
@@ -751,7 +784,7 @@ onMounted(() => {
       // Handoff uses the same terrain/roof heights as walking, with footprint and headroom validation below.
       if(onHorizon(x,z))return 0;
       const tower=towerRoof(x,z);if(tower!==undefined)return tower;const roof=roofHeight(x,z);if(roof!==undefined)return roof;
-      if(inExpansion(x,z)&&!inBasin(x,z))return expansionGround(x,z);
+      if(inExpansion(x,z))return 0;
       let inside=false;for(let i=0,j=originBoundary.length-1;i<originBoundary.length;j=i++){
         const a=originBoundary[i]!,b=originBoundary[j]!;
         if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
@@ -805,7 +838,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   worldActivity.dispose();flightScene?.dispose();diagnostics?.dispose();  clearTimeout(exitTimer); cancelAnimationFrame(frame); observer?.disconnect(); look?.dispose(); for (const cleanup of cleanups) cleanup();
-  skyTower?.dispose();skyTower=undefined;outdoor?.dispose();richness?.dispose();horizon?.dispose();horizon=undefined;carry?.dispose();builder?.dispose();lagoonWorld?.dispose();secrets?.dispose();printLab?.dispose();intelligence?.dispose();livingQuarters?.dispose();family?.dispose();workWing?.dispose();coaster?.dispose();skytube?.dispose();district?.dispose();rooftop?.dispose();explorer?.dispose();interactables?.dispose();threshold?.dispose();origin?.dispose();atmosphere?.dispose();sculpture?.dispose();hallGallery?.dispose();expansion?.dispose();works?.dispose();terminal?.dispose(); architecture?.dispose(); lighting?.dispose(); renderer?.dispose(); renderer?.domElement.remove();
+  activityWorlds?.dispose();creationStudio?.dispose();skyTower?.dispose();skyTower=undefined;outdoor?.dispose();richness?.dispose();horizon?.dispose();horizon=undefined;carry?.dispose();builder?.dispose();lagoonWorld?.dispose();secrets?.dispose();printLab?.dispose();intelligence?.dispose();livingQuarters?.dispose();family?.dispose();workWing?.dispose();coaster?.dispose();skytube?.dispose();district?.dispose();rooftop?.dispose();explorer?.dispose();interactables?.dispose();threshold?.dispose();origin?.dispose();atmosphere?.dispose();sculpture?.dispose();hallGallery?.dispose();expansion?.dispose();works?.dispose();terminal?.dispose(); architecture?.dispose(); lighting?.dispose(); renderer?.dispose(); renderer?.domElement.remove();
 });
 </script>
 <template>
@@ -844,6 +877,8 @@ onBeforeUnmount(() => {
     <section v-if="flightEquipped" :inert="mapOpen || controlsOpen || !!activeEntity || printOpen || buildOpen" class="flight-status" role="status"><strong>{{flightText.name}} · {{flightText.states[flightPhase]}}</strong><p>{{flightAltitude}} m · {{flightSpeed}} m/s</p><p>{{flightText.controls}}</p><p v-if="flightUnsafe">{{flightText.unsafe}}</p><p v-if="flightNotice">{{flightNotice}}</p><button v-if="flightPhase==='equipped'" @click="requestJump();renderer.domElement.focus()">{{flightText.takeoff}}</button><button v-if="flightPhase==='equipped'" @click="flightAction">{{navCopy.drop}}</button><button @click="recoverFlight">{{flightText.recover}}</button></section>
     <div v-if="ringPhase==='launching'||ringPhase==='reveal'" class="skyfall-flash" :class="{'is-reveal':ringPhase==='reveal'}" aria-hidden="true"/>
     <section v-if="skyfallBusy || ringNearby && ringPhase!=='idle'" class="ring-status" role="status" aria-live="polite"><p>{{ringStatus}}</p><button v-if="skyfallBusy" @pointerdown.stop @click.stop="cancelSkyfall">{{ringText.rescue}}</button></section>
+    <div v-if="activityTransition" class="activity-transition" aria-hidden="true"/>
+    <div v-if="activityActive && freeInput" class="lagoon-hint"><p>{{activityEntranceName(activityActive)}} · {{activityActive==='print-lab'?activityCarryRule():''}}</p><button v-if="activityActive==='creation-yard'" @click="openBuilder">{{aquaticCopy.build}}</button><button v-if="activityActive==='print-lab'" @click="openPrintLab">{{activityEntranceName('print-lab')}}</button><button @click="leaveActivity">{{activityReturnLabel()}}</button></div>
     <div v-if="abyssActive && freeInput" class="lagoon-hint"><p>The Abyssal Labyrinth · WASD swim · Look to steer · Space up · C / Ctrl down · Shift faster. Touch: joystick + up/down.</p><button @click="back">Return to island</button></div>
     <div v-if="swimmingActive && !abyssActive && freeInput" class="lagoon-hint"><p>{{aquaticCopy.swim}}</p><button @click="recoverBeach">{{aquaticCopy.recover}}</button></div>
     <PrintLabPanel v-if="printOpen" :design="printDesign" :progress="printProgress" :count="printCollection.length" :notice="printNotice" @close="closePrintLab" @change="changePrintDesign" @print="startPrint"/>

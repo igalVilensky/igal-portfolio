@@ -10,6 +10,8 @@ export interface WorldZone {
   exitMargin?: number;
   persistent?: boolean;
   required?: () => boolean;
+  /** Retained isolated interiors are dormant outdoors; only their owner runs inside. */
+  isolatedActive?: () => boolean;
 }
 
 /** Retained zones; no construction, disposal, collision or scene-root visibility writes.
@@ -45,7 +47,7 @@ export function createWorldActivity() {
       const distance = Math.min(zone.bounds.distanceToPoint(camera.position), zone.bounds.distanceToPoint(predicted));
       const full = (zone.fullDistance ?? 45) + (old === 'FULL' ? zone.exitMargin ?? 18 : 0);
       const visible = frustum.intersectsBox(zone.bounds);
-      const next: ActivityTier = exclusive ? 'ISOLATED' : zone.required?.() || distance <= full ? 'FULL'
+      const next: ActivityTier = exclusive ? zone.isolatedActive?.() ? 'FULL' : 'ISOLATED' : zone.isolatedActive ? 'DORMANT' : zone.required?.() || distance <= full ? 'FULL'
         : visible || distance <= full + 80 + (old === 'REDUCED' ? 25 : 0) ? 'REDUCED' : 'DORMANT';
       if (old !== next) { tiers.set(zone.id, next);changed = true; }
     }

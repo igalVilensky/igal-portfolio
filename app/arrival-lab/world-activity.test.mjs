@@ -45,3 +45,11 @@ test('registration and reentry retain resources; duplicate identifiers rejected'
  for(let i=0;i<20;i++){move(manager,camera,600,900);move(manager,camera,0);}
  assert.equal(manager.snapshot().FULL,1);manager.dispose();assert.equal(manager.snapshot().FULL,0);
 });
+
+test('isolated activities stay dormant outdoors and only the active owner receives FULL',()=>{
+ const manager=createWorldActivity(),camera=new T.PerspectiveCamera();let active=false;
+ manager.register({id:'studio',bounds:bounds(),isolatedActive:()=>active});manager.register({id:'island',bounds:bounds()});
+ manager.evaluate(camera,.016,false);assert.equal(manager.tier('studio'),'DORMANT');assert.equal(manager.tier('island'),'FULL');
+ active=true;manager.evaluate(camera,.016,true);assert.equal(manager.tier('studio'),'FULL');assert.equal(manager.tier('island'),'ISOLATED');
+ active=false;manager.evaluate(camera,.016,false);assert.equal(manager.tier('studio'),'DORMANT');assert.equal(manager.tier('island'),'FULL');manager.dispose();
+});

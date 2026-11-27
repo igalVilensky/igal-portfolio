@@ -17,14 +17,14 @@ export const expansionSpaces:readonly WorldSpace[]=[
 ];
 export const intelligenceSpace:WorldSpace={id:'intelligence-chamber',names:{en:'Journey · quiet bay',de:'Lebenswege · Ruhebereich',ru:'Путь · тихая зона'},bounds:[-110,-88,-2,8],position:[-99,0,3],rotation:0,height:7,connections:['journey'],entry:[-92,1.65,8],anchor:[-98,1.65,0],lookAt:[-103,2,2],identity:'compact mineral rest bay',status:'active',mounts:[]};
 export const lagoonSpaces:readonly WorldSpace[]=[
- {id:'living-lagoon',names:{en:'The Living Lagoon',de:'Die lebendige Lagune',ru:'Живая лагуна'},bounds:[-235,-129,22,108],position:[-182,0,65],rotation:0,height:10,connections:['origin','creation-yard'],anchor:[-134,1.65,62],entry:[-130,1.65,62],lookAt:[-175,-3,65],identity:'turquoise sanctuary, coral gardens and dry observation passage',status:'active',mounts:[]},
- {id:'creation-yard',names:{en:'The Creation Yard',de:'Der Kreativhof',ru:'Двор творчества'},bounds:[-190,-142,104,152],position:[-166,0,132],rotation:0,height:9,connections:['living-lagoon'],anchor:[-166,1.65,113],entry:[-166,1.65,110],lookAt:[-166,2,132],identity:'mint architectural workshop and modular building playground',status:'active',mounts:[]}
+ {id:'living-lagoon',names:{en:'Living Lagoon',de:'Lebendige Lagune',ru:'Живая лагуна'},bounds:[-123,-117,59,65],position:[-120,0,62],rotation:0,height:4,connections:['origin'],anchor:[-120,1.65,62],entry:[-120,1.65,62],lookAt:[-123,2,62],identity:'compact aquarium entrance to the isolated reef sanctuary',status:'active',mounts:[]},
+ {id:'creation-yard',names:{en:'Creation Studio',de:'Kreativstudio',ru:'Студия творчества'},bounds:[-85,-79,59,65],position:[-82,0,62],rotation:0,height:4,connections:['origin'],anchor:[-82,1.65,62],entry:[-82,1.65,62],lookAt:[-82,2,59],identity:'discreet entrance to the subterranean architectural workshop',status:'active',mounts:[]}
 ];
 export const worldSpaces:readonly WorldSpace[]=[
  {id:'sky-tower',names:{en:towerCopy.en.name,de:towerCopy.de.name,ru:towerCopy.ru.name},bounds:[46,74,-241,-204],position:[60,0,-225],rotation:0,height:108,connections:['origin'],anchor:towerEntrance,entry:towerEntrance,lookAt:[65,5,-225],identity:'vertical stone, bronze and glass landmark',status:'active',mounts:[]},
  ...lagoonSpaces,
  intelligenceSpace,
- {id:'print-lab',names:{en:'Print Lab',de:'Drucklabor',ru:'Лаборатория печати'},bounds:[-76,-56,48,68],position:[-66,0,58],rotation:0,height:6,connections:['origin'],anchor:[-60,1.65,61],entry:[-56,1.65,61],lookAt:[-66,2,52],identity:'playful mint and lilac maker pavilion',status:'active',mounts:[]},
+ {id:'print-lab',names:{en:'Print Atelier',de:'Druckatelier',ru:'Печатная мастерская'},bounds:[264,270,62,68],position:[267,0,65],rotation:0,height:4,connections:['loop-district'],anchor:[267,1.65,65],entry:[267,1.65,65],lookAt:[267,2,62],identity:'adjoining atelier entrance on the Loop District island',status:'active',mounts:[]},
  {id:'living-quarters',names:{en:'The Living Quarters',de:'Die Wohnräume',ru:'Жилое крыло'},bounds:[60,103,0,38],position:[84,0,19],rotation:0,height:6,connections:['little-explorer'],anchor:[76,1.65,19],entry:[60,1.65,19],lookAt:[84,2,16],identity:'warm mineral atrium and five private rooms',status:'active',mounts:[]},
  {id:'little-explorer',names:{en:'Little Explorer',de:'Kleine Entdecker',ru:'Маленький исследователь'},bounds:[26,60,-2,24],position:[46,0,11],rotation:0,height:8,connections:['arrival','living-quarters'],anchor:[36,1.65,19],entry:[26,1.65,19],lookAt:[46,3,11],identity:'warm travel pavilion',status:'active',mounts:[]},
  {id:'arrival',names:{en:'Arrival',de:'Ankunft',ru:'Прибытие'},bounds:[-24,24,-72,24],position:[0,0,0],rotation:0,height:43,connections:['gallery','light-well','origin','little-explorer'],anchor:[5,1.65,17],entry:[-24,1.65,19],lookAt:[0,4,-65],identity:'monumental stone',status:'active',mounts:[]},
@@ -32,9 +32,9 @@ export const worldSpaces:readonly WorldSpace[]=[
  {id:'light-well',names:{en:'Light well',de:'Lichthof',ru:'Световой колодец'},bounds:[-10,10,-106,-72],position:[0,0,-90],rotation:0,height:46,connections:['arrival','living-works'],anchor:[0,1.65,-88],entry:[0,1.65,-72],lookAt:[0,20,-105],identity:'vertical light',status:'active',mounts:[]},
  {id:'living-works',names:{en:'Living Works',de:'Lebendige Werke',ru:'Живые проекты'},bounds:[15,54,-114,-74],position:[34,0,-94],rotation:0,height:24,connections:['light-well'],anchor:[22,1.65,-87],entry:[15,1.65,-94],lookAt:[32,5,-101],identity:'Sunlit Primaries',status:'active',mounts:[]},...expansionSpaces,
  {id:'loop-vault',names:{en:'Impossible House',de:'Unmögliches Haus',ru:'Невозможный дом'},bounds:[383,417,420,466],position:[400,0,443],rotation:0,height:23,connections:['loop-district'],anchor:[400,1.65,424],entry:[400,1.65,421],lookAt:[400,13,447],identity:'luminous oversized vault',status:'active',mounts:[]},
- {id:'loop-district',names:{en:'The Loop District',de:'Das Loop-Viertel',ru:'Квартал петель'},bounds:[210,274,25.5,80.5],position:[242,0,53],rotation:0,height:12,connections:['skybridge','journey','loop-vault'],anchor:[238,1.65,58],entry:[213,1.65,48],lookAt:[241,3,59],identity:'impossible mineral neighborhood',status:'active',mounts:[]},
+ {id:'loop-district',names:{en:'The Loop District',de:'Das Loop-Viertel',ru:'Квартал петель'},bounds:[210,274,25.5,80.5],position:[242,0,53],rotation:0,height:12,connections:['skybridge','journey','loop-vault','print-lab'],anchor:[238,1.65,58],entry:[213,1.65,48],lookAt:[241,3,59],identity:'impossible mineral neighborhood',status:'active',mounts:[]},
  {id:'skybridge',names:{en:'Skybridge',de:'Himmelsbrücke',ru:'Небесный мост'},bounds:[84,210,44.5,51.5],position:[147,0,48],rotation:0,height:2,connections:['origin','loop-district'],anchor:[147,1.65,48],entry:[84,1.65,48],lookAt:[228,3,43],identity:'open mineral and metal crossing',status:'active',mounts:[]},
- {id:'origin',names:{en:'The Origin',de:'Der Ursprung',ru:'Исток'},bounds:[-112,84,-125,132],position:[12,0,62],rotation:0,height:44,connections:['arrival','skybridge','print-lab','living-lagoon','sky-tower'],anchor:[12,1.65,62],entry:[12,1.65,24],lookAt:[12,1.65,132],identity:'suspended mineral plateau',status:'active',mounts:[]}];
+ {id:'origin',names:{en:'The Origin',de:'Der Ursprung',ru:'Исток'},bounds:[-112,84,-125,132],position:[12,0,62],rotation:0,height:44,connections:['arrival','skybridge','creation-yard','living-lagoon','sky-tower'],anchor:[12,1.65,62],entry:[12,1.65,24],lookAt:[12,1.65,132],identity:'suspended mineral plateau',status:'active',mounts:[]}];
 export function spaceAt(p:T.Vector3){return worldSpaces.find(s=>p.x>=s.bounds[0]&&p.x<=s.bounds[1]&&p.z>=s.bounds[2]&&p.z<=s.bounds[3]);}
 /** Route via the circulation centreline; works/light-well routing remains in its existing owner. */
 export function expansionLeg(p:T.Vector3):T.Vector3[]{
@@ -46,8 +46,8 @@ export function expansionLeg(p:T.Vector3):T.Vector3[]{
 
  if(spaceAt(p)?.id==='intelligence-chamber')return [p.clone(),new T.Vector3(-92,1.65,p.z),new T.Vector3(-92,1.65,19),new T.Vector3(-60,1.65,19),new T.Vector3(-20,1.65,19)];
  if(spaceAt(p)?.id==='skybridge')return [p.clone(),new T.Vector3(76,1.65,48),new T.Vector3(76,1.65,62),new T.Vector3(12,1.65,62),new T.Vector3(12,1.65,17)];
- if(spaceAt(p)?.id==='loop-district')return [p.clone(),new T.Vector3(p.x,1.65,58),new T.Vector3(215,1.65,58),new T.Vector3(215,1.65,48),new T.Vector3(76,1.65,48),new T.Vector3(76,1.65,62),new T.Vector3(12,1.65,62),new T.Vector3(12,1.65,17)];
- if(spaceAt(p)?.id==='print-lab')return [p.clone(),new T.Vector3(-60,1.65,61),new T.Vector3(-60,1.65,62),new T.Vector3(12,1.65,62),new T.Vector3(12,1.65,17)];
+ if(spaceAt(p)?.id==='loop-district'||spaceAt(p)?.id==='print-lab')return [p.clone(),new T.Vector3(p.x,1.65,58),new T.Vector3(215,1.65,58),new T.Vector3(215,1.65,48),new T.Vector3(76,1.65,48),new T.Vector3(76,1.65,62),new T.Vector3(12,1.65,62),new T.Vector3(12,1.65,17)];
+
  if(spaceAt(p)?.id==='origin'){
   const points=[p.clone()];
   // Return around the occupied annexes, then through the real main opening.

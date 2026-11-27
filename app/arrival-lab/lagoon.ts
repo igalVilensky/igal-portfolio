@@ -6,7 +6,7 @@ import { expansionCopy } from './lagoon-copy';
 
 /** Shared-scene aquatic sanctuary. Decorative instances never enter collision/pick lists. */
 export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
- const root=new T.Group();root.name='Living Lagoon & Creation Yard';scene.add(root);
+ const root=new T.Group();root.name='Living Lagoon';scene.add(root);root.add(new T.HemisphereLight('#defaff','#356274',3));const sanctuaryLight=new T.DirectionalLight('#fff1cc',2);sanctuaryLight.position.set(-160,30,80);root.add(sanctuaryLight);
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures:T.Texture[]=[];
  const own=<G extends T.BufferGeometry>(g:G)=>{geometries.add(g);return g;};
  const submersion={value:0};
@@ -52,17 +52,6 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  const beach=own(new T.BufferGeometry());beach.setAttribute('position',new T.Float32BufferAttribute(rampPositions,3));beach.computeVertexNormals();mesh(beach,stone,0,.015,0);
  // Two physical approaches, with protective rails and open portals.
  box(26,.5,6,-120,-.25,62);for(const z of [59,65])rail(new T.Vector3(-108,0,z),new T.Vector3(-132,0,z));
- box(24.8,.5,14,-164.4,-.25,107);for(const x of [-183.2,-152])rail(new T.Vector3(x,0,100),new T.Vector3(x,0,114));
- box(48,2,40,-166,-1,132);box(43,.08,35,-166,.04,132,dark);
- rail(new T.Vector3(-190,0,152),new T.Vector3(-142,0,152));
- rail(new T.Vector3(-190,0,112),new T.Vector3(-181,0,112));rail(new T.Vector3(-151,0,112),new T.Vector3(-142,0,112));
- for(const x of [-190,-142])rail(new T.Vector3(x,0,112),new T.Vector3(x,0,152));
- for(const x of [-187,-145]){box(.7,8,.7,x,4,132,mint,true);box(.7,8,.7,x,4,149,mint,true);}
- box(44,.6,2,-166,8,132,mint);box(44,.6,2,-166,8,149,mint);
- // Grid is one draw, raised away from the platform to avoid z fighting.
- const grid=new T.GridHelper(40,40,'#91d2c6','#587d82');grid.position.set(-166,.09,132);grid.scale.z=.8;root.add(grid);geometries.add(grid.geometry);(Array.isArray(grid.material)?grid.material:[grid.material]).forEach(m=>materials.add(m));
- const station=box(2,1.4,1,-166,.7,114,mint,true);station.userData.creationYard=true;
- box(2.5,.15,1.5,-166,1.5,114,gold);
  // Terrace gate and monumental split stone crown.
  for(const z of [54,70])box(1.5,9,1.5,-134,4.5,z,stone,true);
  box(3,.65,19,-134,9,62,gold);
@@ -175,8 +164,8 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
   const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;textures.push(texture);
   const m=mat('#ffffff',{map:texture});const o=mesh(new T.BoxGeometry(6,1,.12),m,x,y,z);o.rotation.y=rotation;o.userData.label={canvas,ctx,texture,key};signs.push(o);
  }
- sign(-107,3,62,Math.PI/2,'lagoon');sign(-166,2.5,102,0,'yard');sign(-180,5.7,100,0,'tunnel');
- sign(-134,7.5,62,Math.PI/2,'lagoon');sign(-166,6.5,132,0,'yard');sign(-180,5.7,30,0,'tunnel');sign(-166,2.8,114,0,'build');
+ sign(-107,3,62,Math.PI/2,'lagoon');sign(-180,5.7,100,0,'tunnel');
+ sign(-134,7.5,62,Math.PI/2,'lagoon');sign(-180,5.7,30,0,'tunnel');
  function setLocale(locale:string){const c=expansionCopy[locale==='de'||locale==='ru'?locale:'en'];for(const o of signs){const {canvas,ctx,texture,key}=o.userData.label;ctx.fillStyle='#244b50';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#eff8db';ctx.font='bold 46px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(c[key as keyof typeof c],384,64);texture.needsUpdate=true;}}
  const batches=new Map<string,{material:T.Material;parts:T.BufferGeometry[];objects:T.Mesh[]}>();
  root.updateMatrixWorld(true);

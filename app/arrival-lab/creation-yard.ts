@@ -37,7 +37,7 @@ export function createCreationYard(scene:T.Scene){
  function cast(camera:T.Camera,x=0,y=0){root.updateMatrixWorld(true);pointer.set(x,y);ray.setFromCamera(pointer,camera);return ray.intersectObjects([...meshes.values()].filter(m=>m.visible),false)[0];}
  function commandDone(){editBlocked=false;sync();}
  sync();
- const api={store,get editBlocked(){return editBlocked;},get draft(){return draft?{...draft}:null;},get selecting(){return selecting;},get selected(){return selected;},get type(){return type;},get color(){return color;},get valid(){return !selecting&&!!draft&&validPlacement(draft,store.pieces);},get moving(){return moving!==null;},
+ const api={root,store,get editBlocked(){return editBlocked;},get draft(){return draft?{...draft}:null;},get selecting(){return selecting;},get selected(){return selected;},get type(){return type;},get color(){return color;},get valid(){return !selecting&&!!draft&&validPlacement(draft,store.pieces);},get moving(){return moving!==null;},
  constrain(from:T.Vector3,to:T.Vector3){
   let floor=0;const feet=from.y-1.65,r=.32;
   const overlap=(x:number,z:number,b:ReturnType<typeof pieceBounds>)=>x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r;

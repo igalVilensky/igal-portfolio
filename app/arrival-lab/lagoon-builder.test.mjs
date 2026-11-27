@@ -76,9 +76,9 @@ test('physical bridge is open from Origin and dry passage has two continuous gro
  const {createCollision}=await import(join(temp,'collision.mjs'));
  const previous=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
  const scene=new T.Scene(),solids=[];let world,origin,printLab;
- try{world=createLagoon(scene,solids);origin=createOrigin(scene,solids);printLab=createPrintLab(scene,solids);world.setLocale('ru');scene.updateMatrixWorld(true);const collide=createCollision(solids);const p=new T.Vector3(-104,1.65,62);collide(p,new T.Vector3(-30,0,0));assert.ok(Math.abs(p.x+134)<.01);collide(p,new T.Vector3(30,0,0));assert.ok(Math.abs(p.x+104)<.01);assert.ok(a.onExpansionApproach(p.x,p.z));
+ try{world=createLagoon(scene,solids);origin=createOrigin(scene,solids);printLab=createPrintLab(scene,[]);world.setLocale('ru');scene.updateMatrixWorld(true);const collide=createCollision(solids);const p=new T.Vector3(-104,1.65,62);collide(p,new T.Vector3(-30,0,0));assert.ok(Math.abs(p.x+134)<.01);collide(p,new T.Vector3(30,0,0));assert.ok(Math.abs(p.x+104)<.01);assert.ok(a.onExpansionApproach(p.x,p.z));
  for(let z=30;z<=100;z+=.2){assert.ok(a.inExpansion(-180,z));assert.ok(Math.abs(a.tunnelFloor(z+.2)-a.tunnelFloor(z))<.1);}
- const path=expansionLeg(new T.Vector3(-134,1.65,62)),visitor=path[0].clone();for(const target of path.slice(1,-1)){collide(visitor,target.clone().sub(visitor));assert.ok(visitor.distanceTo(target)<.001,'New guided route clears Print Lab');}
+ const path=expansionLeg(new T.Vector3(-120,1.65,62)),visitor=path[0].clone();for(const target of path.slice(1,-1)){collide(visitor,target.clone().sub(visitor));assert.ok(visitor.distanceTo(target)<.001,'Lagoon entrance route clears the western promenade');}
  // Wall is still closed alongside the bridge portal.
  p.set(-108,1.65,70);collide(p,new T.Vector3(-8,0,0));assert.ok(p.x>-112);
  }finally{world?.dispose();origin?.dispose();printLab?.dispose();globalThis.document=previous;}

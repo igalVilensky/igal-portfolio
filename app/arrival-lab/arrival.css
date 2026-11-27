@@ -51,3 +51,5 @@
 .tower-floor-buttons { display:grid; grid-template-columns:1fr 1fr; gap:.4rem; }
 .tower-panel button { min-height:44px; font-size:.9rem; }
 .tower-panel button:disabled { opacity:.5; cursor:default; }
+
+.activity-transition{position:absolute;inset:0;z-index:80;background:#102632;pointer-events:auto;animation:activity-arrival .45s ease-out forwards}@keyframes activity-arrival{from{opacity:1}to{opacity:0}}
