@@ -1,7 +1,7 @@
 import * as T from 'three';
 import type {ActivityTier} from './world-activity';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { lagoon, reefMaze, mazeWalls, mazeCenter, mazePorts, inDryMaze, inBasin, inTunnel, tunnelFloor, lagoonFloor, inExpansion, marineRoute, marinePositionValid } from './lagoon-model';
+import { lagoon, inDryMaze, inBasin, inTunnel, tunnelFloor, lagoonFloor, inExpansion, marineRoute, marinePositionValid } from './lagoon-model';
 import { expansionCopy } from './lagoon-copy';
 
 /** Shared-scene aquatic sanctuary. Decorative instances never enter collision/pick lists. */
@@ -72,7 +72,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  const tubePositions:number[]=[];
  for(let z=30;z<100;z++)for(let i=0;i<24;i++){
  const a=i/24*Math.PI,b=(i+1)/24*Math.PI;
- if(i>=12&&mazePorts.some(port=>z>=port-3&&z<port+3))continue;
+
  const p=[[-180+2.6*Math.cos(a),tunnelFloor(z)+4.8*Math.sin(a),z],[-180+2.6*Math.cos(b),tunnelFloor(z)+4.8*Math.sin(b),z],[-180+2.6*Math.cos(a),tunnelFloor(z+1)+4.8*Math.sin(a),z+1],[-180+2.6*Math.cos(b),tunnelFloor(z+1)+4.8*Math.sin(b),z+1]];
  for(const v of [p[0],p[1],p[2],p[1],p[3],p[2]])tubePositions.push(...v!);
  }
@@ -81,7 +81,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  box(6.2,.25,4,-180,-.125,28);box(6.2,.25,4,-180,-.125,102);
  // Shared rib geometry; inexpensive opaque details, no lights per rib.
  const rib=own(new T.TorusGeometry(1,.045,5,24,Math.PI));
- for(let z=30;z<=100;z+=5){if(mazePorts.some(port=>Math.abs(z-port)<3))continue;const f=tunnelFloor(z);const o=mesh(rib,gold,-180,f,z);o.scale.set(2.65,4.9,1);for(const x of [-182.2,-177.8])box(.09,.07,4.5,x,f+.12,z,mint);}
+ for(let z=30;z<=100;z+=5){const f=tunnelFloor(z);const o=mesh(rib,gold,-180,f,z);o.scale.set(2.65,4.9,1);for(const x of [-182.2,-177.8])box(.09,.07,4.5,x,f+.12,z,mint);}
  // Continuous lower sills connect the viewing shell to the walking deck.
  for(const x of [-182.5,-177.5]){
   const path=new T.CurvePath<T.Vector3>();
@@ -114,54 +114,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
   dummy.position.set(c[0]!+Math.cos(a)*r,-10.95,c[1]!+Math.sin(a)*r);
   dummy.rotation.set(0,a,0);dummy.scale.setScalar(scale);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
  }inst.instanceMatrix.needsUpdate=true;});
- // A single sheet per pane: no glass boxes, coplanar duplicates or depth-writing transparency.
- const pane=mat('#a2dfdf',{transparent:true,opacity:.13,roughness:.22,metalness:.05,side:T.DoubleSide,depthWrite:false});
- const rim=mat('#91ddda',{emissive:'#277e8b',emissiveIntensity:.45});
- const accents=['#75d9f4','#d7a1f0','#ffcd85'].map(color=>mat(color,{emissive:color,emissiveIntensity:.65}));
- const height=reefMaze.top-reefMaze.bottom;
- function glassWall(x:number,z:number,length:number,east:boolean){
-  const panel=mesh(new T.PlaneGeometry(length-.18,height-.22),pane,x,(reefMaze.top+reefMaze.bottom)/2,z);
-  if(east)panel.rotation.y=Math.PI/2;
-  panel.name='Lagoon · single glass wall';
-  for(const y of [reefMaze.bottom+.12,reefMaze.top-.12])box(east?.18:length,.16,east?length:.18,x,y,z,rim);
-  for(const offset of [-length/2,length/2])if(x+offset!==-180||east)box(.18,height,.18,x+(east?0:offset),(reefMaze.top+reefMaze.bottom)/2,z+(east?offset:0),gold);
- }
- for(const w of mazeWalls)glassWall(w.x,w.z,Math.max(w.width,w.depth),w.depth>w.width);
- // One continuous roof sheet, separated from the wall tops by opaque framing.
- const roof=mesh(new T.PlaneGeometry(30,48),pane,-202,reefMaze.top,65);roof.rotation.x=-Math.PI/2;roof.name='Lagoon · continuous glass roof';
- box(30,.22,48,-202,-7.11,65,dark);
- for(let row=0;row<=8;row++)box(30,.18,.18,-202,reefMaze.top+.02,41+row*6,gold);
- for(let col=0;col<=5;col++)box(.18,.18,48,-217+col*6,reefMaze.top+.02,65,gold);
- // Two broad, genuinely open connections replace the western half of the tube shell.
- for(const z of mazePorts){
-  box(7,.22,6,-183.5,-7.11,z,dark);
-  const ceiling=mesh(new T.PlaneGeometry(7,6),pane,-183.5,-2.2,z);ceiling.rotation.x=-Math.PI/2;
-  for(const edge of [-3,3]){
-   glassWall(-184.8,z+edge,4.4,false);
-   // Above the old arch only: the tube walking lane remains visibly open.
-   const patch:number[]=[];
-   for(let i=0;i<12;i++){
-    const a=Math.PI/2+i*Math.PI/24,b=a+Math.PI/24;
-    const x0=-180+2.6*Math.cos(a),x1=-180+2.6*Math.cos(b);
-    const y0=-7+4.8*Math.sin(a),y1=-7+4.8*Math.sin(b);
-    patch.push(x0,y0,z+edge,x1,y1,z+edge,x0,-2.2,z+edge,x1,y1,z+edge,x1,-2.2,z+edge,x0,-2.2,z+edge);
-   }
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(patch,3));g.computeVertexNormals();mesh(g,pane,0,0,0);
-  }
-  // Keep the eastern curved tube shell; its apex meets this roof without overlapping faces.
-  for(const x of [-187,-180])box(.2,.2,6,x,-2.2,z,gold);
- }
- // Section identities live at floor level, leaving all lanes clear.
- for(const [col,row,tone] of [[0,1,0],[3,3,1],[1,6,2]]){
-  const p=mazeCenter(col!,row!);
-  const halo=mesh(new T.TorusGeometry(1.5,.06,5,24),accents[tone!]!,p.x,-6.96,p.z);halo.rotation.x=-Math.PI/2;
-  for(let i=0;i<3;i++){const coral=mesh(forms[i]!,accents[tone!]!,p.x-2.35,-6.98,p.z-1+i*.7);coral.scale.setScalar(.32);}
- }
- // Four connected cells form a twelve metre pearl grotto with a suspended focal pearl.
  const pearl=mesh(new T.IcosahedronGeometry(1.05,2),mat('#e0fff0',{emissive:'#65cdbd',emissiveIntensity:.85}),-205,-4.9,65);
- const shell=mesh(new T.TorusGeometry(1.6,.18,8,32),accents[2]!,-205,-6.7,65);shell.rotation.x=-Math.PI/2;
- const glow=new T.PointLight('#86eadb',16,14,2);glow.position.set(-205,-3.5,65);root.add(glow);
- for(let i=0;i<8;i++){const a=i*Math.PI/4;const coral=mesh(forms[i%forms.length]!,accents[1]!,-205+Math.cos(a)*1.8,-6.98,65+Math.sin(a)*1.8);coral.scale.setScalar(.4);}
  // Exterior reef gardens sit below the pavilion windows; kelp silhouettes frame the west side.
  for(let i=0;i<18;i++){
   const z=43+i*2.55,x=-220+Math.sin(i*1.7)*.65;

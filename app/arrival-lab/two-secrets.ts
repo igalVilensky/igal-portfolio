@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { createAbyssal, abyssalStation } from './abyssal';
 import { skyEase } from './skytube';
 import { createSubterranean, depthConnections } from './subterranean';
 import { createVoyageRoute, createVoyageScenery, voyageDock, voyageExit, voyageProgress, voyageDuration, moveOnVoyageIsland } from './whale-voyage';
@@ -12,7 +13,7 @@ export const secretPlaces = {
  chamber: new T.Vector3(0, -500, 0),
  dock: new T.Vector3(27, 4, 148),
 };
-export type SecretWorld = 'observatory' | 'moon' | 'crystal' | 'jungle' | 'undercroft';
+export type SecretWorld = 'observatory' | 'moon' | 'crystal' | 'jungle' | 'undercroft' | 'abyssal';
 /** Three indexed orbital planes resolve into a persistent observation state. */
 export function createCelestialAlignment(){
  const planes=[0,0,0];let phase:'tuning'|'revealing'|'observing'='tuning',progress=0;
@@ -26,7 +27,8 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
  const chamber=new T.Group();chamber.name="Nataniel's Universe · optical chamber";chamber.position.copy(secretPlaces.chamber);chamber.visible=false;scene.add(chamber);
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  const depth=createSubterranean(scene,allSolids);
- const targets:T.Mesh[]=[...depth.targets],ownedSolids:T.Mesh[]=[];
+ const abyss=createAbyssal(scene,allSolids);
+ const targets:T.Mesh[]=[...depth.targets,...abyss.targets],ownedSolids:T.Mesh[]=[];
  function solid(o:T.Mesh){o.userData.noCollision=false;o.userData.room='two-secrets';ownedSolids.push(o);allSolids.push(o);return o;}
  function mat(color:string,glow=0,opacity=1){const m=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:glow,roughness:.42,metalness:.25,transparent:opacity<1,opacity,depthWrite:opacity===1});materials.add(m);return m;}
  const ink=mat('#080d28'),metal=mat('#34486b'),gold=mat('#ffd697',1),cyan=mat('#7de9ff',1.6),violet=mat('#bb8eff',1.4),pink=mat('#ffb6df',1.1),white=mat('#d9f1ff',.25),green=mat('#73ffbb',1.1);
@@ -168,15 +170,17 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
  const savedPosition=new T.Vector3(),savedLook=new T.Quaternion(),rideStart=new T.Vector3(),dockExit=new T.Vector3(26,1.65,122);
  const visibility=new Map<T.Object3D,boolean>();let savedFog=scene.fog,savedBackground=scene.background;
  let transition:{time:number;switched:boolean;apply:()=>void}|null=null;
- function isolate(){const room=world==='undercroft'?depth.root:chamber;for(const o of scene.children)if(o!==room&&o!==veil)o.visible=false;room.visible=true;scene.fog=world==='undercroft'?depth.fog:null;scene.background=world==='undercroft'?depth.fog.color:undergroundBackground;}
+ function isolate(){const room=world==='abyssal'?abyss.root:world==='undercroft'?depth.root:chamber;for(const o of scene.children)if(o!==room&&o!==veil)o.visible=false;room.visible=true;scene.fog=world==='abyssal'?abyss.fog:world==='undercroft'?depth.fog:null;scene.background=world==='abyssal'?abyss.fog.color:world==='undercroft'?depth.fog.color:undergroundBackground;}
  const undergroundBackground=new T.Color('#020515');
- function restoreWorld(){visibility.forEach((v,o)=>o.visible=v);visibility.clear();chamber.visible=false;depth.root.visible=false;scene.fog=savedFog;scene.background=savedBackground;}
+ function restoreWorld(){visibility.forEach((v,o)=>o.visible=v);visibility.clear();chamber.visible=false;depth.root.visible=false;abyss.root.visible=false;abyss.reset();scene.fog=savedFog;scene.background=savedBackground;}
  function transform(next:SecretWorld,camera:T.PerspectiveCamera){world=next;installation.visible=next==='observatory';floor.visible=next==='observatory';for(const [name,g] of Object.entries(worlds))g.visible=name===next;camera.position.copy(secretPlaces.chamber).add(new T.Vector3(0,1.65,6));roomLight.color.set(next==='jungle'?'#75ffbd':next==='crystal'?'#c49cff':'#99c8ff');skyMaterial.color.set(next==='jungle'?'#061f20':next==='crystal'?'#110b2c':'#020515');}
  function begin(apply:()=>void){if(transition)return false;transition={time:0,switched:false,apply};return true;}
  function leave(camera:T.PerspectiveCamera){return begin(()=>{active=false;restoreWorld();camera.position.copy(savedPosition);camera.quaternion.copy(savedLook);});}
  function visible(o:T.Object3D){let node:T.Object3D|null=o;while(node){if(!node.visible)return false;node=node.parent;}return true;}
  return {
-  exterior,chamber,targets,whale,route,alignment,depth,
+  exterior,chamber,targets,whale,route,alignment,depth,abyss,
+  get inAbyss(){return active&&world==='abyssal';},
+  swim(dt:number,camera:T.PerspectiveCamera,intent:{x:number;z:number;vertical:number;boost:boolean}){abyss.swim(dt,camera,intent);},
   get active(){return active||remote;},get world(){return world;},get ownsPassenger(){return passenger;},get ownsMotion(){return passenger||!!transition;},get whalePhase(){return whalePhase;},get transitioning(){return !!transition;},
   setLocale(locale:string){depth.setLocale(locale);},
   get voyageProgress(){return whalePhase==='riding'?voyageProgress(whaleTime/voyageDuration):whalePhase==='landed'?1:0;},
@@ -186,6 +190,7 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
   get discoveries(){return {moon:moonDone.size,crystal:crystalDone.size,jungle:bloomProgress};},
   setExteriorVisible(value:boolean){exterior.visible=value&&!active;},
   hint(action:string,locale='en'){
+   if(action.startsWith('abyss:'))return action==='abyss:enter'?'Enter The Abyssal Labyrinth · flooded exploration':'Return to the island';
    const d=discoveryCopy[locale==='de'||locale==='ru'?locale:'en'];
    if(action.startsWith('depth:')){const i=Number(action.split(':')[2]);return (action.includes(':exit:')?d.ascend:d.descend)+' · '+(depthConnections[i]?.name[locale==='de'?1:locale==='ru'?2:0]||d.archive);}
    if(action==='call'||action==='ride')return passenger?d.disembark:whalePhase==='calling'?d.approaching:remote?d.return:d.depart;
@@ -193,9 +198,11 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
    if(action.startsWith('align:'))return action==='align:reset'?c.reset+' · '+c[alignment.phase]:c.turn+' '+(Number(action.slice(6))+1)+' · '+alignment.planes.join(' / ')+' · '+c[alignment.phase];
    return ({enter:'Enter the secret universe',wake:'Wake the universe',moon:'Enter the Moon',crystal:'Enter the Crystal Planet',jungle:'Enter the Jungle Planet',home:world==='observatory'?'Return to the rooftop':'Return to the observatory',call:whalePhase==='sleeping'?'Call the Cloud Whale':whalePhase==='calling'?'Watch the clouds…':'Ride with the Cloud Whale',ride:passenger?'Return to the garden':'Ride with the Cloud Whale'} as Record<string,string>)[action]||'Touch the resonating crystal';},
   pick(ray:T.Raycaster){return ray.intersectObjects(targets,false).find(h=>visible(h.object));},
-  canActivate(action:string,p:T.Vector3){if(transition)return false;if(action.startsWith('depth:')){const c=depthConnections[Number(action.split(':')[2])];if(!c)return false;return action.includes(':exit:')?active&&world==='undercroft'&&p.distanceTo(new T.Vector3(...c.below))<5:!active&&!remote&&!passenger&&p.distanceTo(new T.Vector3(...c.surface))<5;}if(action.startsWith('align:'))return !active&&!passenger&&p.distanceTo(secretPlaces.entrance)<6;if(action==='enter')return !active&&!passenger&&p.distanceTo(secretPlaces.entrance)<4.5;if(action==='home')return active&&world!=='undercroft';if(action==='call'||action==='ride')return !active&&(passenger?whalePhase==='landed':p.distanceTo(remote?voyageExit:secretPlaces.call)<7&&(whalePhase==='sleeping'||whalePhase==='ready'));return active&&(action==='wake'||awakening>.75);},
+  canActivate(action:string,p:T.Vector3){if(transition)return false;if(action==='abyss:enter')return !active&&!remote&&!passenger&&p.distanceTo(abyssalStation)<6;if(action==='abyss:exit')return active&&world==='abyssal'&&p.distanceTo(abyss.spawn.clone().add(new T.Vector3(0,0,2.85)))<6;if(action.startsWith('depth:')){const c=depthConnections[Number(action.split(':')[2])];if(!c)return false;return action.includes(':exit:')?active&&world==='undercroft'&&p.distanceTo(new T.Vector3(...c.below))<5:!active&&!remote&&!passenger&&p.distanceTo(new T.Vector3(...c.surface))<5;}if(action.startsWith('align:'))return !active&&!passenger&&p.distanceTo(secretPlaces.entrance)<6;if(action==='enter')return !active&&!passenger&&p.distanceTo(secretPlaces.entrance)<4.5;if(action==='home')return active&&world!=='undercroft';if(action==='call'||action==='ride')return !active&&(passenger?whalePhase==='landed':p.distanceTo(remote?voyageExit:secretPlaces.call)<7&&(whalePhase==='sleeping'||whalePhase==='ready'));return active&&(action==='wake'||awakening>.75);},
   activate(action:string,camera:T.PerspectiveCamera){
    if(!this.canActivate(action,camera.position))return false;
+   if(action==='abyss:exit')return leave(camera);
+   if(action==='abyss:enter')return begin(()=>{savedPosition.copy(camera.position);savedLook.copy(camera.quaternion);savedFog=scene.fog;savedBackground=scene.background;scene.children.forEach(o=>visibility.set(o,o.visible));active=true;world='abyssal';abyss.reset();camera.position.copy(abyss.spawn);camera.lookAt(abyss.spawn.clone().add(new T.Vector3(0,0,-10)));isolate();});
    if(action.startsWith('depth:')){const c=depthConnections[Number(action.split(':')[2])]!;if(action.includes(':exit:'))return begin(()=>{active=false;restoreWorld();camera.position.fromArray(c.surface);camera.lookAt(c.surface[0],c.surface[1],c.surface[2]+8);});return begin(()=>{savedPosition.copy(camera.position);savedLook.copy(camera.quaternion);savedFog=scene.fog;savedBackground=scene.background;scene.children.forEach(o=>visibility.set(o,o.visible));active=true;world='undercroft';camera.position.fromArray(c.below);camera.lookAt(2,-57,2);isolate();});}
    if(action.startsWith('align:')){if(action==='align:reset'){alignment.reset();return true;}return alignment.turn(Number(action.slice(6)));}
    if(action==='enter')return begin(()=>{savedPosition.copy(camera.position);savedLook.copy(camera.quaternion);savedFog=scene.fog;savedBackground=scene.background;scene.children.forEach(o=>visibility.set(o,o.visible));active=true;transform('observatory',camera);camera.lookAt(secretPlaces.chamber.clone().add(new T.Vector3(0,2,0)));isolate();});
@@ -210,8 +217,8 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
     return true;
    }return false;
   },
-  returnHome(camera:T.PerspectiveCamera){if(remote&&!passenger&&!transition){if(camera.position.distanceTo(voyageExit)>7)return false;return this.activate('call',camera);}if(active&&!transition)return world==='observatory'||world==='undercroft'?leave(camera):begin(()=>transform('observatory',camera));return false;},
-  move(p:T.Vector3,delta:T.Vector3){if(remote){moveOnVoyageIsland(p,delta);return;}if(world==='undercroft'){depth.move(p,delta);return;}p.add(delta);const local=p.clone().sub(secretPlaces.chamber),r=Math.hypot(local.x,local.z),limit=10.1;if(r>limit){p.x=local.x*limit/r;p.z=local.z*limit/r;}
+  returnHome(camera:T.PerspectiveCamera){if(remote&&!passenger&&!transition){if(camera.position.distanceTo(voyageExit)>7)return false;return this.activate('call',camera);}if(active&&!transition)return world==='observatory'||world==='undercroft'||world==='abyssal'?leave(camera):begin(()=>transform('observatory',camera));return false;},
+  move(p:T.Vector3,delta:T.Vector3){if(remote){moveOnVoyageIsland(p,delta);return;}if(world==='abyssal')return;if(world==='undercroft'){depth.move(p,delta);return;}p.add(delta);const local=p.clone().sub(secretPlaces.chamber),r=Math.hypot(local.x,local.z),limit=10.1;if(r>limit){p.x=local.x*limit/r;p.z=local.z*limit/r;}
    const obstacles: {x:number;z:number;r:number}[]=world==='observatory'?[{x:0,z:0,r:2.1}]:world==='crystal'?[...crystalObstacles,...crystalObjects.map(o=>({x:o.position.x,z:o.position.z,r:1.15}))]:world==='jungle'?jungleObstacles:[];
    for(const o of obstacles){const dx=p.x-o.x,dz=p.z-o.z,d=Math.hypot(dx,dz);if(d<o.r){p.x=o.x+(d?dx/d:1)*o.r;p.z=o.z+(d?dz/d:0)*o.r;}}
    p.y=secretPlaces.chamber.y+1.65;},
@@ -225,7 +232,8 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
    beacon.rotation.z=time*.2;callHalo.scale.setScalar(1+Math.sin(time*1.7)*.08);
    if(transition){transition.time+=dt;const t=Math.min(1,transition.time/(reduced?.65:1.6));veil.visible=true;veil.position.copy(camera.position);veilMat.opacity=Math.sin(Math.PI*t);if(t>=.5&&!transition.switched){transition.switched=true;transition.apply();restored=true;veil.position.copy(camera.position);}if(t>=1){transition=null;veil.visible=false;}}
    if(active&&world==='undercroft')depth.update(dt,reduced,camera.position);
-   if(active&&world!=='undercroft'){isolate();const local=camera.position.clone().sub(secretPlaces.chamber);
+   if(active&&world==='abyssal')abyss.update(dt,reduced);
+   if(active&&world!=='undercroft'&&world!=='abyssal'){isolate();const local=camera.position.clone().sub(secretPlaces.chamber);
     if(world==='observatory'){
      if(Math.hypot(local.x,local.z)<5.8||awakening>0)awakening=Math.min(1,awakening+dt*.3);
      engine.scale.setScalar(.35+awakening*.65);engine.rotation.y=time*.3;
@@ -272,6 +280,6 @@ export function createTwoSecrets(scene:T.Scene,allSolids:T.Mesh[]=[]) {
    if(whalePhase!=='riding')voyage.update(dt,reduced,false,time,0);
    return {changed:active||remote||whalePhase!=='sleeping'||!!transition||camera.position.distanceTo(secretPlaces.entrance)<20||camera.position.distanceTo(secretPlaces.call)<20,turn,restored};
   },
-  dispose(){if(active)restoreWorld();depth.dispose();voyage.dispose();exterior.removeFromParent();chamber.removeFromParent();veil.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());targets.length=0;for(const o of ownedSolids){const i=allSolids.indexOf(o);if(i>=0)allSolids.splice(i,1);}},
+  dispose(){if(active)restoreWorld();depth.dispose();abyss.dispose();voyage.dispose();exterior.removeFromParent();chamber.removeFromParent();veil.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());targets.length=0;for(const o of ownedSolids){const i=allSolids.indexOf(o);if(i>=0)allSolids.splice(i,1);}},
  };
 }

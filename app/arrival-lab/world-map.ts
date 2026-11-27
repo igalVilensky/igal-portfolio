@@ -10,6 +10,7 @@ const named=(key:keyof typeof navigationCopy.en)=>Object.fromEntries(Object.entr
 export const mapRooms=worldSpaces.filter(s=>s.id!=='loop-vault');
 const horizonNames=(key:'outpost'|'express'|'return')=>Object.fromEntries(Object.entries(horizonCopy).map(([l,c])=>[l,c[key]])) as Record<NavigationLocale,string>;
 export const mapDestinations:MapDestination[]=[
+ {id:'abyssal-labyrinth',names:{en:'The Abyssal Labyrinth',de:'Das Abyssale Labyrinth',ru:'Лабиринт глубин'},point:[76,1.65,-148],lookAt:[76,2,-151],kind:'station'},
  {id:'horizon-terminal',names:horizonNames('express'),point:[-4,1.65,140],lookAt:[0,2,140],kind:'station'},
  {id:'horizon-outpost',names:horizonNames('outpost'),point:[950,1.65,-720],arrival:[-4,1.65,140],lookAt:[0,2,140],kind:'station'},
  {id:'horizon-return',names:horizonNames('return'),point:[926,1.65,-716],lookAt:[930,2,-720],kind:'station'},

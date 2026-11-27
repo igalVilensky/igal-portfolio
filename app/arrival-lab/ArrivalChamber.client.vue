@@ -72,7 +72,7 @@ const buildPointer={x:0,y:0};
 function updateBuildPointer(x:number,y:number,center:boolean){if(center){buildPointer.x=buildPointer.y=0;}else if(x>=0&&y>=0){const r=renderer.domElement.getBoundingClientRect();Object.assign(buildPointer,builderPointer(x,y,r,false));}}
 function refreshBuild(){if(builder&&camera){builder.update(camera,document.pointerLockElement===renderer.domElement?0:buildPointer.x,document.pointerLockElement===renderer.domElement?0:buildPointer.y);}}
 function cancelBuildAction(){if(builder?.cancel()){buildRevision.value++;return;}closeBuilder();}
-const swimming=createSwimming(),buildOpen=ref(false),swimmingActive=ref(false),buildRevision=ref(0);
+const swimming=createSwimming(),buildOpen=ref(false),swimmingActive=ref(false),abyssActive=ref(false),buildRevision=ref(0);
 const aquaticCopy=computed(()=>expansionCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
 const buildUI=computed(()=>{buildRevision.value;return {editBlocked:builder?.editBlocked||false,count:builder?.store.pieces.length||0,saved:builder?.store.saved??true,valid:builder?.valid??false,selected:builder?.selected!==null,type:builder?.type||'cube',color:builder?.color||'#ed896a',canUndo:builder?.store.canUndo||false,selecting:builder?.selecting||false,moving:builder?.moving||false};});
 function openBuilder(){if(!canStartWorldTraversal())return;journey?.cancel();look?.stop();releaseDockPointer();buildPointer.x=buildPointer.y=0;buildOpen.value=true;refreshBuild();nextTick(()=>renderer?.domElement.focus());}
@@ -567,6 +567,7 @@ function animate(now: number) {
   if(flight?.airborne){scene.updateMatrixWorld();jumping?.reset();swimming.reset();flight.update(dt,camera.position,look.flightIntent(),freeInput.value);needsRender=true;journey.locate();}
   else if(skyTower?.ownsPassenger){ /* physical lift owns translation until doors finish opening */ }
   else if(sculpture?.ownsMotion||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion) { /* capsule owns position; the existing look controller stays active */ }
+  else if(secrets?.inAbyss)secrets.swim(dt,camera,look.flightIntent());
   else if(secrets?.active)secrets.move(camera.position,movement.delta);
   else if(!threshold?.active&&!district?.active&&skyTower?.contains(camera.position)&&!guided&&!journey.moving){skyTower.move(camera.position,movement.delta);journey.locate();}
   else if(onHorizon(camera.position.x,camera.position.z)){const old=oldPositionScratch.copy(camera.position);collide(camera.position,movement.delta);if(!onHorizon(camera.position.x,camera.position.z))camera.position.copy(old);journey.locate();}
@@ -621,7 +622,7 @@ function animate(now: number) {
   diagnostics?.phase('world');
   if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin'||(!!district?.contains(camera.position)&&!district.active),journey.moving||guided,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||camera.position.y>7||!!district?.contains(camera.position),!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;renderer.shadowMap.needsUpdate=true;}
   diagnostics?.enter('movement');
-  if(!skyTower?.contains(camera.position)&&!skyTower?.ownsPassenger&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&!(inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position)))&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
+  if(!secrets?.inAbyss&&!skyTower?.contains(camera.position)&&!skyTower?.ownsPassenger&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&!(inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position)))&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
     const floorEye=camera.position.y;
     camera.position.y=movementStart.y;
     jumping.update(dt,camera.position,floorEye,true);
@@ -650,7 +651,7 @@ function animate(now: number) {
   if(workWing?.update(dt,camera.position,reduced.value,family?.root.visible?family.people.map(p=>p.person.position):[]))needsRender=true;
   if(explorer?.update(now,dt,reduced.value,camera.position,candidate.value))needsRender=true;
   diagnostics?.phase('world');
-  const aquatic= !flight?.airborne&&!threshold?.active&&!district?.active&&!secrets?.active&&inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position));
+  const aquatic= !!secrets?.inAbyss || !flight?.airborne&&!threshold?.active&&!district?.active&&!secrets?.active&&inExpansion(camera.position.x,camera.position.z)&&['surface','underwater'].includes(waterState(camera.position));
   if(swimmingActive.value!==aquatic){swimmingActive.value=aquatic;look.setSwimming(aquatic);jumping?.reset();}
   if((!freeInput.value&&!buildOpen.value)||guided||journey.moving||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion||threshold?.active||district?.active)swimming.reset();
   if(buildOpen.value&&builder){if(!builderSessionActive({guided,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,otherWorld:!!threshold?.active||!!district?.active}))closeBuilder();else {const valid=builder.valid;refreshBuild();if(valid!==builder.valid)buildRevision.value++;needsRender=true;}}
@@ -681,7 +682,7 @@ function animate(now: number) {
   if(portalState.value==='entering'||portalState.value==='exiting'||guided)needsRender=true;
   secrets?.setExteriorVisible(!threshold?.active&&!district?.active);
   const secretUpdate=secrets?.update(dt,reduced.value,camera,document.hidden||!freeInput.value||!!threshold?.active||!!district?.active);
-  if(secrets){voyagePhase.value=secrets.whalePhase;voyageRemote.value=secrets.onRemoteIsland;voyageReturning.value=secrets.returning;voyagePercent.value=Math.round(secrets.voyageProgress*100);depthActive.value=secrets.inDepth;}
+  if(secrets){voyagePhase.value=secrets.whalePhase;voyageRemote.value=secrets.onRemoteIsland;voyageReturning.value=secrets.returning;voyagePercent.value=Math.round(secrets.voyageProgress*100);depthActive.value=secrets.inDepth;abyssActive.value=secrets.inAbyss;}
   if(secrets)observatoryStatus.value=secrets.alignment.phase+secrets.alignment.planes.join('/');
   if(secretUpdate?.turn)look.rotateFrame(secretUpdate.turn);
   if(secretUpdate?.restored){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);jumping?.reset();}
@@ -843,7 +844,8 @@ onBeforeUnmount(() => {
     <section v-if="flightEquipped" :inert="mapOpen || controlsOpen || !!activeEntity || printOpen || buildOpen" class="flight-status" role="status"><strong>{{flightText.name}} · {{flightText.states[flightPhase]}}</strong><p>{{flightAltitude}} m · {{flightSpeed}} m/s</p><p>{{flightText.controls}}</p><p v-if="flightUnsafe">{{flightText.unsafe}}</p><p v-if="flightNotice">{{flightNotice}}</p><button v-if="flightPhase==='equipped'" @click="requestJump();renderer.domElement.focus()">{{flightText.takeoff}}</button><button v-if="flightPhase==='equipped'" @click="flightAction">{{navCopy.drop}}</button><button @click="recoverFlight">{{flightText.recover}}</button></section>
     <div v-if="ringPhase==='launching'||ringPhase==='reveal'" class="skyfall-flash" :class="{'is-reveal':ringPhase==='reveal'}" aria-hidden="true"/>
     <section v-if="skyfallBusy || ringNearby && ringPhase!=='idle'" class="ring-status" role="status" aria-live="polite"><p>{{ringStatus}}</p><button v-if="skyfallBusy" @pointerdown.stop @click.stop="cancelSkyfall">{{ringText.rescue}}</button></section>
-    <div v-if="swimmingActive && freeInput" class="lagoon-hint"><p>{{aquaticCopy.swim}}</p><button @click="recoverBeach">{{aquaticCopy.recover}}</button></div>
+    <div v-if="abyssActive && freeInput" class="lagoon-hint"><p>The Abyssal Labyrinth · WASD swim · Look to steer · Space up · C / Ctrl down · Shift faster. Touch: joystick + up/down.</p><button @click="back">Return to island</button></div>
+    <div v-if="swimmingActive && !abyssActive && freeInput" class="lagoon-hint"><p>{{aquaticCopy.swim}}</p><button @click="recoverBeach">{{aquaticCopy.recover}}</button></div>
     <PrintLabPanel v-if="printOpen" :design="printDesign" :progress="printProgress" :count="printCollection.length" :notice="printNotice" @close="closePrintLab" @change="changePrintDesign" @print="startPrint"/>
     <IslandMap v-if="mapOpen" :position="mapPosition" :environment="mapEnvironment" :notice="mapNotice" :device="deviceLocation" @close="closeMap" @travel="travelFromMap"/>
     <p v-if="mapTrip" class="works-travel" role="status">{{mapQueued?navCopy.preparing:navCopy.moving}} · {{selectMapDestination(mapTrip)?.names[locale==='de'||locale==='ru'?locale:'en']}} <button @click="stopMapTravel()">{{navCopy.cancel}} · Esc</button></p>

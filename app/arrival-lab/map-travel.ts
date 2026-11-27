@@ -16,6 +16,7 @@ export function planMapRoute(from:T.Vector3,to:T.Vector3,clear:(path:T.Vector3[]
  const add=(x:number,z:number)=>{let index=nodes.findIndex(n=>n.x===x&&n.z===z);if(index<0){index=nodes.length;nodes.push(new T.Vector3(x,1.65,z));}return index;};
  // Additional entrances use the same authored circulation graph, following inspected aisles.
  const aisles=[
+ [[65,-125],[65,-148],[76,-148]],
  [[-104,62],[-116,40],[-116,-10],[-70,-20],[-70,-125],[65,-125],[65,-170],[65,-206]],
  [[12,62],[12,115],[0,140],[-4,140]],
  [[-57,19],[-62,19],[-62,21.8],[-90.5,21.8],[-90.5,11],[-92,11],[-92,6]],
@@ -25,7 +26,7 @@ export function planMapRoute(from:T.Vector3,to:T.Vector3,clear:(path:T.Vector3[]
  [[35,50],[74,50],[74,63]],
  [[74,50],[76,48],[215,48],[215,58],[238,58],[249,58],[249,43]],
  [[-35,90],[-45,87],[-58,87],[-58,88]],
- [[-104,72],[-104,62],[-134,62],[-136.5,62],[-136.5,73],[-141,83],[-151,94],[-166,99],[-166,110]],
+ [[-104,72],[-104,62],[-134,62],[-132.7,62],[-132.7,74],[-137,85],[-145,94],[-155,98],[-166,110]],
  [[-35,62],[-48,62],[-48,72],[-104,72]],
  ];
  for(const aisle of aisles)for(let i=1;i<aisle.length;i++)edges.push([add(...aisle[i-1] as [number,number]),add(...aisle[i] as [number,number])]);

@@ -1,40 +1,12 @@
 /** All aquatic and approach dimensions are world metres. No camera or DOM ownership. */
 export const lagoon = { x:-182, z:65, rx:47, rz:38, water:-.8, floor:-11, eye:1.65 } as const;
 
-/** Forty chambers, six metre lanes, and two dry connections to the viewing tube. */
-export const reefMaze = { x:-214, z:44, step:6, columns:5, rows:8, bottom:-7, top:-2.2 } as const;
-export const mazeCenter=(column:number,row:number)=>({x:reefMaze.x+column*reefMaze.step,z:reefMaze.z+row*reefMaze.step});
-export const mazeOpenings = [[4,2,'east'],[4,5,'east']] as const;
-export const mazePorts=[56,74] as const;
-// Deterministic depth-first maze, with a few deliberate loops and a 2x2 pearl hall.
-const mazeLinks:number[][]=[],visited=new Set<number>();
-function carve(id:number){
- visited.add(id);
- const c=id%5,r=Math.floor(id/5);
- const options=[c<4?id+1:-1,r<7?id+5:-1,c>0?id-1:-1,r>0?id-5:-1];
- const shift=(id*7+Math.floor(id/5))%4;
- for(let i=0;i<4;i++){const next=options[(i+shift)%4]!;if(next>=0&&!visited.has(next)){mazeLinks.push([id,next]);carve(next);}}
-}
-carve(0);
-mazeLinks.push([16,17],[16,21],[17,22],[21,22],[8,13],[26,27]);
-export const mazePassages=new Set(mazeLinks.map(([a,b])=>`${Math.min(a!,b!)}:${Math.max(a!,b!)}`));
-export const mazeWalls:{x:number;z:number;width:number;depth:number}[]=[];
-for(let row=0;row<reefMaze.rows;row++)for(let column=0;column<reefMaze.columns;column++){
- const p=mazeCenter(column,row),id=row*reefMaze.columns+column;
- const linked=(other:number)=>mazePassages.has(`${Math.min(id,other)}:${Math.max(id,other)}`);
- const wall=(x:number,z:number,width:number,depth:number)=>mazeWalls.push({x,z,width,depth});
- if(row===0)wall(p.x,p.z-3,6,.16);
- if(column===0)wall(p.x-3,p.z,.16,6);
- if(column===4?!mazePorts.some(z=>z===p.z):!linked(id+1))wall(p.x+3,p.z,.16,6);
- if(row===7||!linked(id+5))wall(p.x,p.z+3,6,.16);
-}
-export function inMazeFootprint(x:number,z:number){return x>-217&&x<-187&&z>41&&z<89;}
-export function inMazeAccess(x:number,z:number){return x>=-187&&x<=-180&&mazePorts.some(port=>Math.abs(z-port)<3);}
-export function inDryMaze(x:number,y:number,z:number){return (inMazeFootprint(x,z)||inMazeAccess(x,z))&&y>=-6.8&&y<reefMaze.top-.3;}
-export function mazeBlocked(x:number,y:number,z:number){
- return y+.3>reefMaze.bottom&&y-lagoon.eye<reefMaze.top&&mazeWalls.some(w=>Math.abs(x-w.x)<w.width/2+.4&&Math.abs(z-w.z)<w.depth/2+.4);
-}
-export function dryFloor(x:number,z:number){return inMazeFootprint(x,z)||inMazeAccess(x,z)?reefMaze.bottom:tunnelFloor(z);}
+/** The original dry observation tube is independent of the isolated labyrinth. */
+export function inDryMaze(_x:number,_y:number,_z:number){return false;}
+export function inMazeAccess(_x:number,_z:number){return false;}
+export function inMazeFootprint(_x:number,_z:number){return false;}
+export function mazeBlocked(_x:number,_y:number,_z:number){return false;}
+export function dryFloor(_x:number,z:number){return tunnelFloor(z);}
 
 export const yard = { x:-166,z:132,minX:-190,maxX:-142,minZ:112,maxZ:152 } as const;
 export type MotionOwner='walking'|'swimming'|'guided'|'passenger'|'ui'|'other-world';
@@ -82,7 +54,7 @@ export function createSwimming(){
   const ceiling=lagoon.water+.45;
   const target=p.y>ceiling?(ceiling-p.y)*2-.4:vertical?vertical*3.5:p.y>lagoon.water-.25?(ceiling-p.y)*2:0;
   vy+=(target-vy)*(1-Math.exp(-5*dt));const next=p.y+vy*dt;const previousY=p.y;p.y=Math.max(floor,p.y>ceiling?Math.max(ceiling,next):Math.min(ceiling,next));
-  if(mazeBlocked(p.x,p.y,p.z)||((inMazeFootprint(p.x,p.z)||inMazeAccess(p.x,p.z))&&p.y-lagoon.eye<reefMaze.top+.1)){p.y=previousY;vy=0;}
+
   if(Math.abs(p.x+180)<2.8&&p.z>34&&p.z<96){const roof=tunnelRoof(p.x,p.z)+.3;if(p.y<roof){p.y=roof;vy=Math.max(0,vy);}}
   // Only the large landmark masses block swimmers; tiny reef branches stay decorative.
   const pearlDistance=Math.hypot(p.x+205,p.y+5,p.z-65);

@@ -7,7 +7,7 @@ import ts from 'typescript';
 import * as T from 'three';
 const dir=await mkdtemp(join(tmpdir(),'arrival-secrets-'));
 await symlink(new URL('../../node_modules',import.meta.url).pathname,join(dir,'node_modules'),'dir');
-for(const name of ['environment','wall-geometry','connectivity','subterranean','whale-voyage','discovery-copy','npc-passenger','two-secrets','skytube','collision','geography'])await writeFile(join(dir,name+'.mjs'),ts.transpileModule(await readFile(new URL(name+'.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/(from ['"])(\.\/[^'"]+)(['"])/g,'$1$2.mjs$3'));
+for(const name of ['abyssal','environment','wall-geometry','connectivity','subterranean','whale-voyage','discovery-copy','npc-passenger','two-secrets','skytube','collision','geography'])await writeFile(join(dir,name+'.mjs'),ts.transpileModule(await readFile(new URL(name+'.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/(from ['"])(\.\/[^'"]+)(['"])/g,'$1$2.mjs$3'));
 const {createTwoSecrets,secretPlaces}=await import(join(dir,'two-secrets.mjs'));
 after(()=>rm(dir,{recursive:true,force:true}));
 const advance=(s,c,t)=>{for(let elapsed=0;elapsed<t;elapsed+=.05)s.update(.05,false,c);};
@@ -74,4 +74,30 @@ test('the marked hall approach is walkable and the entrance is not hidden behind
  const target=s.targets.find(o=>o.userData.secret==='depth:enter:0'),center=new T.Box3().setFromObject(target).getCenter(new T.Vector3()),ray=new T.Raycaster(p,center.sub(p).normalize());
  const first=ray.intersectObjects(architecture.solids,false)[0];assert.equal(first?.object.userData.secret,'depth:enter:0');assert.ok(s.canActivate('depth:enter:0',p));
  s.dispose();architecture.dispose();
+});
+
+test('abyssal graph is connected, layered, cyclic and offers branching dead ends',async()=>{
+ const {abyssalCells}=await import(join(dir,'abyssal.mjs'));
+ const ids=new Set(abyssalCells.map(c=>c.join(','))),seen=new Set(['0,0,0']),queue=[[0,0,0]];let branches=0,deadEnds=0,edges=0;
+ for(const c of abyssalCells){let degree=0;for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){const n=[...c];n[axis]+=sign;if(ids.has(n.join(',')))degree++;}edges+=degree;if(degree>=3)branches++;if(degree===1)deadEnds++;}
+ for(let i=0;i<queue.length;i++)for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){const n=[...queue[i]];n[axis]+=sign;const id=n.join(',');if(ids.has(id)&&!seen.has(id)){seen.add(id);queue.push(n);}}
+ assert.equal(seen.size,ids.size);assert.ok(ids.size>70);assert.ok(edges/2>ids.size);assert.ok(branches>5);assert.ok(deadEnds>=3);assert.ok(seen.has('0,1,-4'));assert.ok(seen.has('-5,0,-8'));assert.ok(seen.has('5,0,0'));
+});
+
+test('abyssal swimming follows pitch, has drag, blocks roof escape, and restores exact surface state',()=>{
+ const scene=new T.Scene(),outside=new T.Group(),hidden=new T.Group();hidden.visible=false;scene.add(outside,hidden);scene.fog=new T.FogExp2('#abcdef',.002);const fog=scene.fog;const background=new T.Color('#123456');scene.background=background;
+ const s=createTwoSecrets(scene),camera=new T.PerspectiveCamera();camera.position.set(76,1.65,-148);camera.rotation.set(.1,.3,0);const pose=camera.position.clone(),rotation=camera.quaternion.clone();
+ assert.ok(s.activate('abyss:enter',camera));advance(s,camera,2);assert.ok(s.inAbyss);assert.equal(outside.visible,false);assert.equal(s.depth.root.visible,false);assert.equal(s.abyss.root.visible,true);
+ const origin=camera.position.clone();camera.rotation.set(.5,0,0,'YXZ');for(let i=0;i<20;i++)s.swim(.016,camera,{x:0,z:-1,vertical:0,boost:false});assert.ok(camera.position.y>origin.y);assert.ok(camera.position.z<origin.z);
+ const before=camera.position.clone();s.swim(.016,camera,{x:0,z:0,vertical:0,boost:false});assert.ok(camera.position.distanceTo(before)>0,'momentum decays gradually');
+ for(let i=0;i<500;i++)s.swim(.05,camera,{x:0,z:0,vertical:1,boost:true});assert.ok(camera.position.y<=origin.y+2.56,'closed roof contains swimming');
+ assert.ok(s.returnHome(camera));advance(s,camera,2);assert.equal(s.active,false);assert.ok(camera.position.equals(pose));assert.ok(camera.quaternion.angleTo(rotation)<1e-7);assert.equal(scene.fog,fog);assert.equal(scene.background,background);assert.equal(outside.visible,true);assert.equal(hidden.visible,false);assert.equal(s.abyss.root.visible,false);
+ s.dispose();assert.equal(s.abyss.root.parent,null);assert.equal(s.abyss.surface.parent,null);
+});
+
+test('abyssal airlock can be picked from its mapped surface approach',()=>{
+ const scene=new T.Scene(),solids=[],s=createTwoSecrets(scene,solids);scene.updateMatrixWorld(true);
+ const p=new T.Vector3(76,1.65,-148),target=new T.Vector3(76,1.5,-151),ray=new T.Raycaster(p,target.sub(p).normalize());
+ assert.equal(s.pick(ray)?.object.userData.secret,'abyss:enter');assert.ok(s.canActivate('abyss:enter',p));
+ assert.equal(ray.intersectObjects(solids,false).some(h=>h.distance<3),false,'opaque posts leave the approach clear');s.dispose();assert.equal(solids.length,0);
 });
