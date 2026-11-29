@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['home','plan']){
+for(const name of ['home','plan','activities','garland']){
  const source=await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./plan'","'./plan.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
@@ -146,3 +146,4 @@ test('the shared hall, stair approaches and upper landing retain full visitor cl
  }
  const valid=new Set([...h.rooms.map(r=>r.id),'hall','bath-hall','outside','garden']);for(const d of h.doorways){assert.ok(d.width>2*playerRadius+.8);assert.ok(d.connects.every(id=>valid.has(id)));}h.dispose();
 });
+test('basketball preserves the six-cube activity, photo references and all room identities',()=>{const h=make(),before=h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),rooms=h.rooms.map(r=>[r.id,r.level,r.owners]);const cubes=h.targets.filter(t=>t.id==='play-blocks');assert.equal(cubes.length,1);const first=cubes[0].mesh,p=first.position.clone();h.activate('play-blocks');assert.ok(first.position.distanceTo(p)>0);assert.deepEqual(h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),before);assert.deepEqual(h.rooms.map(r=>[r.id,r.level,r.owners]),rooms);const camera=new T.PerspectiveCamera();camera.position.set(-8,1.65,8);h.activities.update(0,camera,true,true);assert.ok(h.activities.pickup(),'pedestal is reachable with rendered furniture');h.activities.reset();h.activate('play-blocks');assert.equal(h.targets.filter(t=>t.id==='play-blocks').length,1);h.dispose();});

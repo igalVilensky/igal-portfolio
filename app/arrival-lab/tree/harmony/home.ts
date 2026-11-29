@@ -1,3 +1,4 @@
+import {createActivities} from './activities';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {homeRooms,homeCopy,photoAssets,personNames,upperHeight,stair,localSupport,insideRect,type PersonId,type Rect,homeDoorways,doorwayClearance,playerRadius,upperOutline} from './plan';
@@ -210,6 +211,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
  for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
 
+ const activities=createActivities(interior,obstacles);
  const loader:PhotoLoader|undefined=options.photoLoader||(typeof document!=='undefined'?{load(url,onLoad,onError){new T.TextureLoader().load(url,onLoad,undefined,onError);}}:undefined);
  function loadPhotos(){if(loaded||!loader||disposed)return;loaded=true;
   for(const [person,frames] of photoFrames){loader.load(photoAssets[person],texture=>{
@@ -247,6 +249,6 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function activate(id:string){if(id!=='play-blocks')return;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=q.y>upperHeight+1?1:0;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
- function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;activities.dispose();root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ return {activities,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

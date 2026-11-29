@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['harmony-home','harmony-plan','architecture','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
+for(const name of ['harmony-activities','harmony-home','harmony-plan','architecture','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream|architecture)\1/g,"'./$2.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
 const {islands,routes,islandById,onGround,progress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
