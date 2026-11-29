@@ -1,0 +1,158 @@
+TIFERET — ARCHITECTURAL QUALITY AND SPATIAL INTEGRITY PASS
+Local corrective milestone, 2026-11-29
+
+This report supersedes the room assignments and technical descriptions in the
+initial arrival-11.28A-house-of-harmony.txt handoff. The existing house footprint,
+courtyard wings, entrance, terrace, staircase and Tree Preview ownership remain.
+No original Arrival Lab/Living Quarters, portrait asset, NPC system or navigation
+graph was migrated or changed. No Git operations, publication, deployment or
+browser automation were performed.
+
+CONFIRMED SOURCE / GEOMETRY CAUSES
+1. Room ownership was incomplete: the children shared one unassigned upper room,
+   while Anastasia's studio was upstairs and a bathroom counted as a principal room.
+2. Portrait positions were specified independently of their backing surfaces.
+   South-facing images sat against glazing; children's images were in circulation.
+3. The kitchen run and media/focal wall were outside the nominal doorway planes
+   but inside their practical approaches. Previous center-point accessibility
+   tests did not enforce adequate clearance on both sides of each opening.
+4. The 240 mm upper slab ended at y=3.96 m. The decorative slab at y=4.12 m with
+   160 mm thickness also ended at y=3.96 m, producing a duplicate underside.
+   Intersecting roof cap panels also shared y=8.42 m. The island landmark pad,
+   approach and promenade could pass underneath the home ground floor.
+5. Coarse 64 px repeating grain maps and timber material on both faces of the
+   floor slabs exaggerated patterning and made ceilings dark.
+6. World portals used radius 3.4 m, center height 3.4 m and yaw-only orientation;
+   the tube used radius 3.25 m, endpoint eye height 1.65 m and sloped curve tangents.
+   These independently authored attachments could never coincide.
+
+FINAL PRINCIPAL ROOMS (EXACTLY FOUR PER FLOOR)
+Ground floor:
+- family: shared living, open kitchen and dining, southeast wing.
+- reflection: Anastasia's individual reflection studio, northwest wing.
+- play: shared children's playroom, southwest wing; no bed.
+- shared-bedroom: Anastasia, Nataniel and Adriel, northeast wing, three rest places.
+Upper floor:
+- igal: Igal's individual office and bedroom, northwest wing.
+- nataniel: Nataniel's individual bedroom, northeast wing.
+- amelia: Amelia's individual bedroom, southwest wing.
+- adriel: Adriel's individual bedroom, southeast wing.
+Both bathrooms are ancillary spaces reached through their own short hall.
+HomeRoom metadata explicitly supplies ID, floor, function, personal/shared status,
+owners, verified portrait URLs, interior bounds, and connected doorway definitions.
+No personal ownership depends on mesh indices. Every member has one personal room.
+
+PORTRAITS
+Unmodified /arrival-lab/family/{igal,anastasia,amelia,nataniel,adriel}.jpg, exactly
+the approved public images already used by Living Quarters. Private originals are
+not loaded. These retain their existing public-portfolio exposure and conventions.
+- Each personal room contains its owner's portrait on an opaque, solid wall panel.
+- The playroom contains both sons' portraits on its solid south wall section.
+- The shared bedroom contains Anastasia and both sons on its solid north wall.
+- Family living contains all five in a coordinated gallery on its solid west wall.
+There are no corridor-only portraits, images on glazing, fake images or empty
+memory frames. Each frame records its room, identity and URL and is mounted with
+4 mm clearance behind its own frame thickness. Orientation follows its backing
+wall. Tests check in-room bounds, mounting height, opaque backing, facing, and a
+clear standing position 1.2 m in front of every image. Five shared sRGB photo
+textures are loaded on first home activation, fitted without cropping or stretching.
+
+CIRCULATION AND FURNITURE
+One 0.32 m player radius is used by house collision and doorway clearance data.
+Each doorway protects its full width plus a body radius to either side and
+1.5 m plus a body radius on BOTH approaches. Visible furniture geometry, including
+worktops, storage, seating and portrait panels, is tested against those zones.
+The kitchen and fridge are grouped beyond the family entrance's protected zone.
+The media divider is beyond the entrance approach, with a clear side passage.
+Room furniture is grouped around actual activities: reflection seating and board;
+three beds in the shared bedroom; low playroom table and open floor play; Igal's
+workspace and sleeping nook; Amelia's desk/reading/storage grouping; Nataniel's
+bed/books/construction desk; Adriel's low bed, low storage and soft seating.
+Beds are 2.25 m long. Solid furniture and mattresses retain full rendered collider
+bounds, including rotated panels, and join the existing jump support resolver.
+There are no collision-shrinking or collision-disabling accessibility fixes.
+The 24-tread stair, upper floor, gallery and terrace remain physically connected.
+
+CEILINGS / MATERIALS
+The upper floor is one H-shaped slab, derived from upperOutline, with oak only on
+its upper cap and pale plaster on its underside and edges. There is no second
+ceiling skin. The roof is one rounded slab with courtyard and skylight holes,
+rather than intersecting caps. Sparse soffit battens and edge trim retain warmth
+without a dark continuous wood sheet. Exterior paving abuts the floor, the radial
+approach ends at the forecourt, and the Tiferet promenade omits the house footprint.
+The coarse grain maps were removed. Privacy wall sections now support portraits;
+bathrooms have opaque standing-height walls with high clerestories.
+The camera near plane is 0.2 m and far plane 8000 m, sufficient for the existing
+5000 m firmament and overview. This is secondary to removing actual overlaps;
+no structural depth testing was disabled and no polygon offset masks were added.
+
+GLOBAL LIGHTSTREAM ALIGNMENT
+lightstreamSection() and portalAttachment() derive center, radius, normal,
+binormal, quaternion and platform placement from the existing authoritative route
+curve. The tube, decorative rings, luminous strands and all 22 world portal rings
+share that coordinate frame. Tube and ribbons use 128 longitudinal sections and
+the portal/tube circles use 32 radial sections. The physical passage radius is
+3.25 m; luminous strands remain inset at 2.96 m. Platforms retain their ground
+support relationship to the endpoint. The passenger curve, destinations, timing,
+controls and ownership were not changed. No per-island portal patches were added.
+
+VALIDATION
+- Home suite: 13 deterministic tests.
+- Tree Preview suite: 20 deterministic tests.
+- Both suites pass. Tests include swept accessibility on both levels, three
+  body-sized parallel paths through every room doorway, protected furniture
+  approaches, clear hall/landing zones, exact collider/rendered bounds, physical
+  stair ascent/descent, a real jump onto a mattress, every owner's in-room portrait,
+  photo aspect ratio and loading ownership, opaque bathroom privacy, actual ceiling
+  ray intersections, duplicate horizontal triangles, activation and disposal.
+- Lightstream tests inspect actual torus centerlines against actual TubeGeometry
+  vertices at all 22 endpoints, plus strand planes, decorative ring frames,
+  synthetic raised/lowered endpoints and bidirectional passenger trajectories.
+- Focused strict TypeScript passes for plan/home/architecture/world/lightstream
+  and the extracted Vue script with typed composable declarations.
+- Vue SFC script/template compilation passes.
+- npm run build exits 0 and produces client/server/Nitro output. The build retains
+  unrelated CSS/i18n diagnostics from existing project code.
+- Full repository TypeScript still reports 18 diagnostics in untouched
+  sky-coaster.ts, sky-tower.ts, skytube.ts and server/api/portfolioAgent.post.ts.
+  No unrelated fixes were made.
+
+Commands:
+node --test app/arrival-lab/tree/harmony/home.test.mjs app/arrival-lab/tree/tree.test.mjs
+npx tsc --noEmit --strict --noUncheckedIndexedAccess --noImplicitOverride
+  --skipLibCheck --moduleResolution bundler --module esnext --target es2022
+  app/arrival-lab/tree/harmony/plan.ts app/arrival-lab/tree/harmony/home.ts
+  app/arrival-lab/tree/architecture.ts app/arrival-lab/tree/world.ts
+  app/arrival-lab/tree/lightstream.ts
+npx tsc --noEmit -p .nuxt/tsconfig.app.json
+npm run build
+
+CHANGED FILES
+app/arrival-lab/tree/harmony/plan.ts
+app/arrival-lab/tree/harmony/home.ts
+app/arrival-lab/tree/harmony/home.test.mjs
+app/arrival-lab/tree/architecture.ts
+app/arrival-lab/tree/world.ts
+app/arrival-lab/tree/lightstream.ts
+app/arrival-lab/tree/TreePreview.client.vue
+app/arrival-lab/tree/tree.test.mjs
+docs/tiferet-architectural-quality-pass.txt
+
+MANUAL ACCEPTANCE REVIEW STILL REQUIRED
+No browser or visual inspection was performed in this pass. Deterministic geometric
+validation does not establish the final visual appearance or camera comfort.
+1. Ride to Tiferet and inspect sloped Lightstream openings from both directions.
+   Sample Yesod junctions, side islands and Keter approaches as well.
+2. Enter the home and visit all four ground rooms, both bathrooms and every named
+   upstairs room. Walk diagonally through doors and around furniture groups.
+3. Ascend/descend the stair repeatedly; test the landing, gallery and mattress jump.
+4. Inspect all personal portraits, the five-person family gallery, and the shared
+   bedroom/playroom portraits. Check framing, readable captions and light/glare.
+5. Look up while moving through the family room and upper rooms, including oblique
+   views at slab edges, the roof and exterior paving. Check for remaining flicker.
+6. Assess furnishing scale, warmth, ceiling brightness, privacy and daylight.
+7. Use the garden exit, return to Lightstream and repeat entry/exit, map/overview,
+   reduced motion, EN/DE/RU, inspection focus and page unmount/re-entry.
+8. Confirm original /arrival-lab Living Quarters and NPC behavior are unchanged.
+NPC integration remains deferred. Furnishings remain procedural rather than
+photorealistic imported models; final architectural appearance is for your review.

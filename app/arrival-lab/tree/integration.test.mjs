@@ -1,0 +1,74 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+let assetStub;const cache=new Map();
+function load(path,parent=import.meta.url){const url=new URL(path,parent);if(!/\.(ts|js)$/.test(url.pathname))url.pathname+='.ts';if(cache.has(url.href))return cache.get(url.href);const exports={};cache.set(url.href,exports);const source=readFileSync(url,'utf8');new Function('require','exports',ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(id=>id==='./character-assets'&&assetStub?assetStub:id==='three'?T:id.includes('RoundedBoxGeometry')?{RoundedBoxGeometry}:id.includes('BufferGeometryUtils')?{mergeGeometries}:load(id,url),exports);return exports;}
+const discovery=load('./discovery.ts'),{islands}=load('./topology.ts');
+test('one discovery model tolerates corrupt/old storage, merges progress and rejects undiscovered or busy travel',()=>{
+ for(const raw of [null,'bad','{}','null'])assert.deepEqual([...discovery.readDiscovery(raw)],['malkhut']);
+ const visited=discovery.readDiscovery(JSON.stringify({visited:['yesod','fake','yesod']}));assert.deepEqual([...visited],['malkhut','yesod']);
+ const merged=discovery.mergeDiscovery(visited,['hod']);const reloaded=discovery.readDiscovery(JSON.stringify([...merged]));assert.deepEqual([...reloaded],[...merged]);
+ assert.equal(discovery.fastTravelDestination('tiferet',reloaded,false),undefined);assert.equal(discovery.fastTravelDestination('hod',reloaded,true),undefined);
+ for(const i of islands){assert.equal(discovery.fastTravelDestination(i.id,new Set(islands.map(i=>i.id)),false).distanceTo(new T.Vector3(...i.spawn)),0);}
+});
+const {createHarmonyHome}=load('./harmony/home.ts'),{createInhabitantNavigation}=load('./inhabitant-navigation.ts'),{createFamily}=load('../family.ts'),{createMango}=load('./mango.ts');
+const scene=new T.Scene(),home=createHarmonyHome(scene,{photoLoader:{load(){}}});scene.updateMatrixWorld(true);const nav=createInhabitantNavigation(home);
+test('Tiferet graph has connected activity anchors, safe bidirectional edges, rooms and outdoor access',()=>{
+ const connected=new Set([0]);for(let n=0;n<nav.nodes.length;n++){let changed=false;for(const [a,b] of nav.edges){if(connected.has(a)&&!connected.has(b)){connected.add(b);changed=true;}if(connected.has(b)&&!connected.has(a)){connected.add(a);changed=true;}}if(!changed)break;}assert.equal(connected.size,nav.nodes.length);assert.ok(nav.nodes.length>100);assert.ok(nav.spots.some(s=>s.room==='outdoors'));assert.ok(nav.spots.some(s=>s.room==='family'));assert.ok(nav.spots.some(s=>s.activity==='sitting'));
+ for(let i=0;i<5;i++)for(const s of nav.spots)if(i!==s.node)assert.ok(nav.route(i,s.node).length,`${i} -> ${s.room}`);
+ const upper=nav.spots.filter(s=>['igal','amelia','nataniel','adriel'].includes(s.room));assert.equal(upper.length,4);for(const s of upper)assert.ok(nav.nodes[s.node][2]>4,'personal room is upstairs');
+ for(const [a,b] of nav.edges){for(const [from,to] of [[a,b],[b,a]]){const p=nav.points[from].clone().add(new T.Vector3(0,1.65,0)),end=nav.points[to].clone().add(new T.Vector3(0,1.65,0)),d=end.clone().sub(p).setY(0);nav.move(p,d);assert.ok(p.distanceTo(end)<.15,`${from} -> ${to}`);assert.ok(home.canWalk(p));}}
+});
+test('family reuses identities, owns instances, pauses outside Tiferet and cleans up exactly once',()=>{
+ const family=createFamily(scene,[],{},nav),other=createFamily(new T.Scene());assert.deepEqual(family.people.map(p=>p.spec.id),['igal','anastasia','amelia','nataniel','adriel']);assert.notEqual(family.people[0].person,other.people[0].person);const before=family.people.map(p=>p.person.position.clone());
+ family.update(1000,.1,false,new T.Vector3(),false);family.people.forEach((p,i)=>assert.equal(p.person.position.distanceTo(before[i]),0));
+ const moved=new Set();for(let i=0;i<1200;i++){const previous=family.people.map(p=>p.person.position.clone());family.update(i*100,.1,true,new T.Vector3(500,1.65,500),true);family.people.forEach((p,n)=>{assert.ok(p.person.position.distanceTo(previous[n])<.5,'no movement teleport');const eye=p.person.position.clone().add(new T.Vector3(0,1.65,0));assert.ok(home.canWalk(eye));assert.ok(Math.abs(home.floorEye(eye)-eye.y)<.2,'floor support');if(p.person.position.distanceTo(before[n])>2)moved.add(n);});}assert.equal(moved.size,5);
+ assert.equal(family.root.children.length,5);for(const p of family.people){const eye=p.person.position.clone().add(new T.Vector3(0,1.65,0));assert.ok(home.canWalk(eye));assert.ok(Number.isFinite(p.person.position.y));}
+ let disposals=0;const g=family.people[0].target.geometry;g.addEventListener('dispose',()=>disposals++);family.dispose();family.dispose();assert.equal(disposals,1);assert.equal(family.root.parent,null);other.dispose();
+});
+test('Mango has feline anatomy, traverses safe graph, rests, observes, pauses and disposes resources',()=>{
+ const cat=createMango(scene,nav);const anatomy=[];cat.root.traverse(o=>anatomy.push(o.name));assert.equal(anatomy.filter(n=>n==='Mango leg').length,4);assert.equal(anatomy.filter(n=>n==='Mango eye').length,2);assert.ok(anatomy.includes('Mango tail'));const states=new Set(),player=nav.points[nav.gather[0]].clone();let disposed=0;cat.root.traverse(o=>{if(o.geometry)o.geometry.addEventListener('dispose',()=>disposed++);});
+ for(let i=0;i<5000;i++){cat.update(.1,false,player,[player],true);states.add(cat.state);const eye=cat.root.position.clone().add(new T.Vector3(0,1.65,0));assert.ok(home.canWalk(eye));}
+ for(const state of ['walking','sitting','resting','observing'])assert.ok(states.has(state),state);
+ const p=cat.root.position.clone();cat.update(1,false,player,[player],false);assert.equal(p.distanceTo(cat.root.position),0);assert.equal(cat.root.visible,false);
+ cat.dispose();const count=disposed;cat.dispose();assert.ok(count>15);assert.equal(disposed,count);assert.equal(cat.root.parent,null);
+});
+test('integration uses original dock, touch, conversation and controller while menu ownership gates movement',()=>{
+ const source=readFileSync(new URL('./TreePreview.client.vue',import.meta.url),'utf8');assert.match(source,/class="arrival-tools"/);assert.match(source,/import '..\/arrival.css'/);assert.match(source,/<TouchControls/);assert.match(source,/createLook\(camera,canvas/);assert.match(source,/useWorldConversation/);assert.match(source,/Escape'&&map.value\)\{e.preventDefault\(\);e.stopImmediatePropagation\(\)/);assert.match(source,/escape:\(\)=>look\?\.stop\(\)/);assert.match(source,/busy:riding.value\|\|passenger.active/);assert.match(source,/world!\.update\(elapsed,id,camera.position/);assert.doesNotMatch(source,/class="onboarding"|class="touch"|class="eyebrow"/);
+});
+
+const {performFastTravel}=load('./fast-travel.ts');
+test('fast travel commits all lifecycle state before input resumes and leaves Lightstream ownership intact',()=>{
+ const camera=new T.PerspectiveCamera(),events=[],visited=new Set(['malkhut','tiferet']);let current='malkhut';
+ const context={ready:true,busy:false,camera,canWalk:()=>true,begin:()=>events.push('close-menu-and-suspend'),reset:()=>events.push('reset-support'),setCurrent:id=>{current=id;events.push('island');},activate:id=>{assert.equal(current,id);assert.equal(camera.position.distanceTo(new T.Vector3(...islands.find(i=>i.id===id).spawn)),0);events.push('world-and-inhabitants');},sync:()=>events.push('look'),resume:()=>events.push('input')};
+ assert.equal(performFastTravel('yesod',visited,context),false);assert.equal(events.length,0);
+ context.busy=true;assert.equal(performFastTravel('tiferet',visited,context),false);assert.equal(events.length,0);
+ context.busy=false;context.canWalk=()=>false;assert.equal(performFastTravel('tiferet',visited,context),false);assert.equal(events.length,0);
+ context.canWalk=()=>true;assert.ok(performFastTravel('tiferet',visited,context));assert.deepEqual(events,['close-menu-and-suspend','reset-support','island','world-and-inhabitants','look','input']);
+ assert.deepEqual([...visited],['malkhut','tiferet']);assert.ok(camera.quaternion.toArray().every(Number.isFinite));
+});
+
+test('late family asset completion disposes its library without touching a removed scene',async()=>{
+ const previous=globalThis.window;globalThis.window={};let finish,disposed=0,created=0;const pending=new Promise(resolve=>{finish=resolve;});assetStub={loadCharacterAssets:()=>pending};
+ const scene=new T.Scene();let family;
+ try{family=createFamily(scene,[],{},nav);family.dispose();finish({dispose(){disposed++;},create(){created++;throw Error('disposed scene must not be modified');}});await family.ready;assert.equal(created,0);assert.equal(disposed,1);assert.equal(scene.children.length,0);}
+ finally{family?.dispose();assetStub=undefined;if(previous===undefined)delete globalThis.window;else globalThis.window=previous;}
+});
+test('navigation derives coordinates from the actual rotated Tiferet house and stays on its island',()=>{
+ const {createTreeWorld}=load('./world.ts'),{onGround,islandById}=load('./topology.ts');const scene=new T.Scene(),world=createTreeWorld(scene),graph=createInhabitantNavigation(world.home);
+ try{for(const p of graph.points){assert.ok(onGround(islandById('tiferet'),p,2));assert.ok(world.home.canWalk(p.clone().add(new T.Vector3(0,1.65,0))));}for(let i=0;i<5;i++)for(const spot of graph.spots)if(i!==spot.node)assert.ok(graph.route(i,spot.node).length);assert.equal(graph.spots.filter(s=>s.activity==='sitting').length,1);}
+ finally{world.dispose();assert.equal(scene.children.length,0);}
+});
+
+test('original camera controller releases capture for every modal and resumes without held movement',()=>{
+ const oldWindow=globalThis.window,oldDocument=globalThis.document;globalThis.window=new EventTarget();globalThis.document=new EventTarget();
+ const canvas=new EventTarget();canvas.focus=()=>{};const doc=globalThis.document;doc.exitPointerLock=()=>{doc.pointerLockElement=null;doc.dispatchEvent(new Event('pointerlockchange'));};
+ const {createLook}=load('../camera.ts'),look=createLook(new T.PerspectiveCamera(),canvas,{activate(){},hover(){},escape(){},manual(){},jump(){}});
+ function walk(){const e=new Event('keydown',{cancelable:true});Object.defineProperties(e,{key:{value:'w'},code:{value:'KeyW'},target:{value:canvas}});window.dispatchEvent(e);}
+ try{for(const menu of ['map','settings','inspection','conversation']){walk();assert.ok(look.movement(.1).active,menu);doc.pointerLockElement=canvas;look.setEnabled(false);assert.equal(doc.pointerLockElement,null);walk();assert.equal(look.movement(.1).active,false);look.setEnabled(true);assert.equal(look.movement(.1).active,false);walk();assert.ok(look.movement(.1).active);}}
+ finally{look.dispose();if(oldWindow===undefined)delete globalThis.window;else globalThis.window=oldWindow;if(oldDocument===undefined)delete globalThis.document;else globalThis.document=oldDocument;}
+});

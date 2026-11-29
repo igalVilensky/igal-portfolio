@@ -1,0 +1,139 @@
+ARRIVAL 11.28A — HOUSE OF HARMONY
+Local implementation handoff — 2026-11-29
+
+Scope
+The home is authored only in the existing Tree Preview Tiferet scene. Original
+Arrival Lab, Living Quarters, character assets, portraits, NPC navigation, and all
+other attractions are preserved. There is no new page, route, endpoint, renderer,
+RAF loop, external service, or NPC migration. No Git operations or deployment.
+
+Architecture
+Two residential wings embrace an open-air planted courtyard. Soft-edged layered
+stone roofs have bronze drip edges and timber soffits. The recessed main entrance
+faces the existing island plaza and approach. Large divided windows, an entry
+canopy, timber screens, an east garden doorway, a pergola terrace and planting
+provide depth. Shared deterministic grain maps add subtle wood and stone texture.
+The island landmark positioning and all Lightstream stations remain unchanged.
+
+Ground floor — four principal rooms
+1. Connected family living, dining and kitchen. Sofas, a recessed warm focal wall,
+   books, a dining table, open kitchen joinery, appliances and a kitchen island.
+2. Parents' suite: shared bed, storage, seating, Igal and Anastasia portraits.
+3. Dedicated playroom: low table, books, soft seating and rearrangeable blocks.
+4. Family bathroom: bath, vanity and toilet with an open entrance and circulation.
+The hall connects to the courtyard and the family space opens to the east terrace.
+
+Upper floor — four principal rooms, plus an ancillary bathroom
+1. Igal's study and bedroom: two monitors, desk, books, storage and a separate bed.
+2. Anastasia's reflection studio: conversation seating, books and a reflection
+   board grounded in the existing room's psychological-game presentation.
+3. Amelia's bedroom: bed, desk, shelves and storage in a neutral material palette.
+4. Flexible children's bedroom: two rest alcoves, storage, books and a low desk.
+   It has no default individual ownership. Enrique has not been mapped or renamed.
+A smaller bathroom is reached from the reflection studio. The central gallery
+looks into the courtyard and over the stair/living void, without a hotel corridor.
+
+Identity and configuration
+harmony/plan.ts separates room geometry from defaultOwnership. The children room
+has owners: []. It can later receive confirmed existing IDs via the constructor's
+ownership option. Geometry and the verified image manifest do not depend on that
+choice. Room ownership is metadata only; no legacy NPC destinations were moved.
+
+Verified photographs
+Unmodified public/arrival-lab/family/{igal,anastasia,amelia,nataniel,adriel}.jpg.
+These are precisely the URL references already used by Living Quarters.
+- Living room: a compact five-person portrait gallery.
+- Parents' suite: Igal and Anastasia.
+- Corresponding upstairs rooms: Igal, Anastasia, Amelia.
+- Shared upstairs gallery: Nataniel and Adriel; no inferred bedroom assignments.
+There are no invented photographs, private originals, empty memory frames or new
+identities. One sRGB GPU photo texture per person is shared between frames. Full
+images fit their mounts without cropping or distortion. Native inspection images
+use the same URLs and browser cache. Loading failure is explicit and retry uses a
+page reload. Existing approval documentation describes these as public portraits;
+they remain publicly accessible on a public portfolio under existing conventions.
+
+Movement and interactions
+Existing WASD/drag/arrows/touch controls remain. E/Enter or the contextual button
+inspects a nearby photo, the developer desk, reflection board, or courtyard. E on
+the playroom blocks rearranges them immediately. Existing Lightstream eligibility
+has priority. Inspection suspends movement, owns focus, closes with Escape and
+returns focus to the same canvas. All new visible copy supports EN/DE/RU.
+
+The staircase has 24 physical oak treads, 175 mm rises and 380 mm goings, joining a
+real upper slab at 4.2 m. Its support resolver uses the same treads as the visible
+geometry; it never teleports the visitor. Local swept body collision covers walls,
+glazing, substantial furniture and visible balustrades, and transforms with the
+Tiferet landmark. Gallery drop prevention matches the visible rails. Ground-floor
+visitors beneath the upper flight cannot snap upstairs. Tree Preview feeds this
+floor height into the existing shared jump resolver, retaining gravity/ceiling
+behavior. A deliberate recovery button returns to the Tiferet entrance if needed.
+
+Lifecycle
+Exterior shell remains visible. Furnishings and the two local non-shadow lights
+activate on proximity with an exit margin. Photo requests start only on first
+activation. Other islands' optional detail becomes dormant during home exploration;
+landmark silhouettes and the Lightstream network remain owned by their existing
+modules. Normal island detail returns on exit, and home detail yields to transit.
+The home owns all its geometry, materials and textures, detaches before generic
+world disposal and rejects late image callbacks after unmount. No renderer or
+camera ownership is transferred.
+
+Files
+app/arrival-lab/tree/harmony/plan.ts — layout, ownership, elevations, copy, assets.
+app/arrival-lab/tree/harmony/home.ts — architecture, furniture, photos, movement,
+                                    interactions, activation and disposal.
+app/arrival-lab/tree/harmony/home.test.mjs — focused deterministic house tests.
+app/arrival-lab/tree/architecture.ts — Tiferet home construction at its landmark.
+app/arrival-lab/tree/world.ts — movement, activation and lifecycle integration.
+app/arrival-lab/tree/TreePreview.client.vue — floor support, inspection and recovery.
+app/arrival-lab/tree/copy.ts — localized interaction help and home map label.
+app/arrival-lab/tree/tree.test.mjs — home module compilation and integration tests.
+This handoff file.
+
+Validation commands
+node --test app/arrival-lab/tree/tree.test.mjs app/arrival-lab/tree/harmony/home.test.mjs
+npx tsc --noEmit --strict --noUncheckedIndexedAccess --noImplicitOverride
+  --skipLibCheck --moduleResolution bundler --module esnext --target es2022
+  app/arrival-lab/tree/harmony/plan.ts app/arrival-lab/tree/harmony/home.ts
+  app/arrival-lab/tree/architecture.ts app/arrival-lab/tree/world.ts
+npx tsc --noEmit -p .nuxt/tsconfig.app.json
+npm run build
+
+Limits
+NPC placement/behavior migration is deliberately deferred. Children's bedroom
+ownership is unresolved and configurable. Materials and furnishings are authored
+procedural assets, not photorealistic imported furniture. No browser automation,
+screenshots, visual approval or performance measurements were performed. The
+repository-wide type check reports errors in untouched sky-coaster.ts,
+sky-tower.ts, skytube.ts and server/api/portfolioAgent.post.ts; focused new-module
+checking is separate. Build results are reported in the conversation handoff.
+
+Manual review
+1. Open /arrival-lab/tree-preview. Ride Malkhut → Yesod → Hod → Tiferet
+   (or use Netzach in place of Hod). Check normal transport arrival and exit.
+2. Follow the pale approach from the plaza to the recessed timber entrance.
+3. Walk through the living/dining/kitchen, parents' suite, playroom and bathroom.
+4. Ascend the central oak staircase. Enter all four upper rooms and the smaller
+   bathroom. Check walking, diagonal movement, jumping and stair descent.
+5. Inspect portraits with E/Enter and the contextual button. Confirm likeness,
+   orientation, fitted image proportions, readable prompts and focus restoration.
+6. Inspect the desk, reflection board and courtyard; rearrange the playroom blocks.
+7. Exit through the east garden doorway, review the terrace, and return to a
+   Lightstream station. Repeat entry/exit and check reduced-motion and EN/DE/RU.
+8. Check the entrance recovery control, map/overview while upstairs, and returning
+   from them. Leave/re-enter the page to check cleanup and reinitialization.
+9. Review exterior proportions, roof/window intersections, daylight, planting,
+   furnishing scale and camera comfort; these require your visual judgment.
+10. Open original /arrival-lab and confirm its Living Quarters and NPC activities.
+
+Final verification results
+- Home suite: 7/7 passed. Tree Preview suite: 16/16 passed (23 checks total).
+- Focused strict TypeScript: passed for home/plan/architecture/world and the
+  extracted preview script with Vue imports and typed Nuxt composable declarations.
+- Vue SFC script and template compilation: passed.
+- npm run build: exited 0; client, server and Nitro output generated. The build
+  emitted unrelated existing CSS syntax and Nuxt i18n prerender diagnostics.
+- Full-repository TypeScript: failed in the untouched files listed above. No
+  unrelated fixes were made to conceal or expand the scope of these diagnostics.
+- No browser-based, screenshot, video or performance verification was performed.

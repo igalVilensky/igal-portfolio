@@ -1,0 +1,148 @@
+import {test,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,readFile,writeFile,symlink,rm,access} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import ts from 'typescript';
+import * as T from 'three';
+const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
+await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
+for(const name of ['home','plan']){
+ const source=await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8');
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./plan'","'./plan.mjs'"));
+}
+const {createHarmonyHome}=await import(join(temp,'home.mjs'));
+const {homeRooms,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
+function make(options){const scene=new T.Scene(),h=createHarmonyHome(scene,options);h.root.updateMatrixWorld(true);return h;}
+function advance(h,p,delta,offset=0){const y=h.move(p,delta,offset);p.y=y+offset;return p;}
+test('eight principal rooms, all five personal owners, explicit door metadata and localized labels',()=>{
+ const h=make(),rooms=h.rooms;assert.equal(rooms.filter(r=>r.principal&&r.level===0).length,4);assert.equal(rooms.filter(r=>r.principal&&r.level===1).length,4);assert.equal(new Set(rooms.map(r=>r.id)).size,rooms.length);
+ for(const person of Object.keys(photoAssets)){const personal=rooms.filter(r=>r.personal&&r.owners.includes(person));assert.equal(personal.length,1,`${person} personal room`);assert.ok(personal[0].portraits.some(p=>p.owner===person&&p.asset===photoAssets[person]));}
+ assert.deepEqual(defaultOwnership['shared-bedroom'],['anastasia','nataniel','adriel']);
+ for(const r of rooms){assert.equal(r.floor,r.level);assert.ok(r.function);assert.ok(r.doorways.length);for(const d of r.doorways)assert.ok(d.connects.includes(r.id));}
+ for(const r of rooms){assert.ok(['en','de','ru'].every(l=>r.names[l]));assert.ok(h.canWalk(new T.Vector3(r.entry[0],r.level*upperHeight+1.65,r.entry[1])),`${r.id} doorway open`);assert.ok(r.bounds[1]-r.bounds[0]>=5);}
+ for(const lang of ['en','de','ru'])assert.ok(Object.values(homeCopy[lang]).every(Boolean));h.dispose();
+});
+test('physical staircase ascends and descends all 24 supported treads with no teleport',()=>{
+ const h=make(),x=stair.x+stair.width/2,p=new T.Vector3(x,1.65,12.5);let previous=p.y,max=0;
+ for(let n=0;n<205;n++){advance(h,p,new T.Vector3(0,0,-.05));assert.ok(Math.abs(p.y-previous)<=stair.rise+.0001);previous=p.y;max=Math.max(max,p.y);}
+ assert.ok(p.z<stair.endZ);assert.equal(p.y,upperHeight+1.65);assert.equal(max,upperHeight+1.65);
+ for(let n=0;n<205;n++){advance(h,p,new T.Vector3(0,0,.05));assert.ok(Math.abs(p.y-previous)<=stair.rise+.0001);previous=p.y;}
+ assert.ok(p.z>stair.startZ);assert.equal(p.y,1.65);h.dispose();
+});
+test('actual collision graph reaches every room, courtyard, entrance and terrace on both floors',()=>{
+ const h=make();
+ // Half-metre swept edges test furniture and walls, not merely room connection metadata.
+ for(const level of [0,1]){
+  const y=level*upperHeight+1.65,start=[0,0],queue=[start],seen=new Set(['0,0']);
+  for(let i=0;i<queue.length;i++){
+   const [x,z]=queue[i];for(const [dx,dz] of [[.5,0],[-.5,0],[0,.5],[0,-.5]]){
+    const nx=x+dx,nz=z+dz,key=`${nx},${nz}`;
+    if(nx< -19||nx>24||nz< -15||nz>19||seen.has(key))continue;
+    if(level===1&&localSupport(nx,nz,upperHeight)!==upperHeight)continue;
+    const p=new T.Vector3(x,y,z);advance(h,p,new T.Vector3(dx,0,dz));
+    if(Math.hypot(p.x-nx,p.z-nz)>.001||Math.abs(p.y-y)>.001)continue;
+    seen.add(key);queue.push([nx,nz]);
+   }
+  }
+  for(const r of h.rooms.filter(r=>r.level===level)){
+   assert.ok(seen.has(`${r.entry[0]},${r.entry[1]}`),`${r.id} reachable doorway`);
+   const points=queue.filter(([x,z])=>x>r.bounds[0]+.5&&x<r.bounds[1]-.5&&z>r.bounds[2]+.5&&z<r.bounds[3]-.5);
+   assert.ok(points.length>8,`${r.id} usable interior`);
+  }
+  if(level===0){assert.ok(seen.has('0,-6'),'courtyard');assert.ok(seen.has('0,18'),'front entrance');assert.ok(seen.has('20,5'),'garden terrace');}
+ }
+ h.dispose();
+});
+test('walls, window glazing, furniture and gallery rails block bodies at the correct height',()=>{
+ const h=make();
+ for(const [x,y,z,dx,dz] of [[-17,1.65,0,-3,0],[8.3,1.65,10.5,0,2],[-5,5.85,8,2,0],[0,5.85,2,0,3]]){
+  const p=new T.Vector3(x,y,z),destination=p.clone().add(new T.Vector3(dx,0,dz));advance(h,p,new T.Vector3(dx,0,dz));assert.ok(p.distanceTo(destination)>.3);
+ }
+ const under=new T.Vector3(2,1.65,4);advance(h,under,new T.Vector3(0,0,-.1));assert.equal(under.y,1.65,'no snapping from beneath upper stair flight');
+ h.dispose();
+});
+test('only the five verified public images are used; each texture loads once and fits without cropping',async()=>{
+ for(const url of Object.values(photoAssets))await access(new URL(`../../../../public${url}`,import.meta.url));
+ const requests=[],pending=[],h=make({photoLoader:{load(url,ok,error){requests.push(url);pending.push({url,ok,error});}}});
+ assert.equal(requests.length,0,'no distant photo requests');h.update(new T.Vector3(0,1.65,0));assert.equal(requests.length,5);h.update(new T.Vector3(0,1.65,0));assert.equal(requests.length,5);
+ for(const request of pending){const t=new T.Texture({width:400,height:900});request.ok(t);}
+ for(const t of h.targets.filter(t=>t.kind==='photo')){assert.equal(t.status,'ready');const photo=t.mesh.children.find(o=>o.geometry?.type==='PlaneGeometry');assert.ok(photo);assert.ok(Math.abs(photo.geometry.parameters.width/photo.geometry.parameters.height-4/9)<1e-9);assert.ok(photo.geometry.parameters.width<=1.2&&photo.geometry.parameters.height<=1.58);}
+ const textures=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map instanceof T.Texture)textures.add(m.map);});assert.equal(textures.size,5);let releases=0;for(const t of textures)t.addEventListener('dispose',()=>releases++);h.dispose();assert.equal(releases,5);h.dispose();assert.equal(releases,5);
+});
+test('activation restores on exit, image failure is explicit, and disposal handles late async results',()=>{
+ const pending=[],h=make({photoLoader:{load(url,ok,error){pending.push({ok,error});}}});
+ const exterior=h.exterior;assert.equal(h.interior.visible,false);h.update(new T.Vector3(0,1.65,0));assert.equal(h.active,true);pending[0].error();assert.ok(h.targets.some(t=>t.status==='unavailable'));
+ h.update(new T.Vector3(100,1.65,0));assert.equal(h.active,false);assert.equal(h.interior.visible,false);assert.equal(exterior.visible,true);
+ h.update(new T.Vector3(0,1.65,0));assert.equal(h.active,true);h.update(new T.Vector3(0,1.65,0),false);assert.equal(h.active,false);
+ const parent=h.root.parent,assets=new Set();h.root.traverse(o=>{if(o.geometry)assets.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])assets.add(m);});let disposed=0;for(const a of assets)a.addEventListener('dispose',()=>disposed++);h.dispose();assert.equal(disposed,assets.size);assert.equal(parent.children.length,0);assert.equal(h.active,false);assert.equal(h.update(new T.Vector3(0,1.65,0)),false);
+ const texture=new T.Texture({width:300,height:400});let late=0;texture.addEventListener('dispose',()=>late++);pending[1].ok(texture);assert.equal(late,1);h.dispose();assert.equal(disposed,assets.size);
+});
+test('translated and rotated Tiferet placement preserves stairs, entrance and collision',()=>{
+ const h=make();h.root.position.set(30,0,-410);h.root.rotation.y=.8;h.root.updateMatrixWorld(true);
+ const p=h.root.localToWorld(new T.Vector3(1.9,1.65,12.5)),d=new T.Vector3(0,0,-.05).transformDirection(h.root.matrixWorld).multiplyScalar(.05);
+ for(let n=0;n<205;n++)advance(h,p,d);assert.equal(p.y,5.85);assert.ok(h.nearby(p));assert.ok(h.canWalk(h.entrance()));h.dispose();
+});
+
+test('all visible furniture stays outside both sides of every player-sized doorway approach',()=>{
+ const h=make();assert.equal(playerRadius,.32);
+ const violations=[];
+ for(const d of homeDoorways){const r=doorwayClearance(d),zone=new T.Box3(new T.Vector3(r[0],d.level*upperHeight,r[2]),new T.Vector3(r[1],d.level*upperHeight+2.9,r[3]));
+  for(const mesh of h.furniture){const b=new T.Box3().setFromObject(mesh);if(zone.intersectsBox(b))violations.push(`${d.id}: furniture at ${mesh.position.toArray()} bounds ${b.min.toArray()} / ${b.max.toArray()}`);}
+ }
+ assert.deepEqual(violations,[]);h.dispose();
+});
+test('every portrait is inside its declared room, correctly facing an opaque solid backing',()=>{
+ const h=make();h.root.updateMatrixWorld(true);
+ for(const m of h.mounts){
+  const r=h.rooms.find(r=>r.id===m.roomId);assert.ok(r);assert.ok(r.owners.includes(m.person));assert.ok(r.portraits.some(p=>p.owner===m.person&&p.asset===photoAssets[m.person]));
+  const f=new T.Box3().setFromObject(m.frame),panel=new T.Box3().setFromObject(m.wall);
+  assert.ok(f.min.x>=r.bounds[0]&&f.max.x<=r.bounds[1]&&f.min.z>=r.bounds[2]&&f.max.z<=r.bounds[3],`${m.roomId} frame inside room`);
+  assert.ok(f.min.y>=r.level*upperHeight+.8&&f.max.y<=r.level*upperHeight+2.8);
+  assert.equal(m.wall.material.transparent,false);assert.ok(h.obstacles.some(o=>o.mesh===m.wall),'backing is solid collision geometry');
+  const normal=new T.Vector3(0,0,1).applyQuaternion(m.frame.quaternion),ray=new T.Ray(m.frame.position.clone(),normal.clone().negate()),hit=new T.Vector3();assert.ok(ray.intersectBox(panel,hit));
+  assert.ok(hit.distanceTo(m.frame.position)<.15,'frame attached within its own half thickness and a 4 mm mount');
+  const view=m.frame.position.clone().addScaledVector(normal,1.2);assert.ok(h.canWalk(new T.Vector3(view.x,r.level*upperHeight+1.65,view.z)),`${m.roomId} portrait viewing position is not behind furniture`);
+ }
+ for(const room of h.rooms.filter(r=>r.personal))for(const person of room.owners)assert.ok(h.mounts.some(m=>m.roomId===room.id&&m.person===person));
+ assert.deepEqual(h.mounts.filter(m=>m.roomId==='family').map(m=>m.person).sort(),Object.keys(photoAssets).sort());
+ assert.ok(!h.mounts.some(m=>m.roomId==='hall'));h.dispose();
+});
+test('corrected ceilings and roof have no duplicate horizontal triangles or intersecting caps',()=>{
+ const h=make(),seen=new Map(),layers=[];h.root.updateMatrixWorld(true);
+ h.root.traverse(mesh=>{if(!mesh.userData.structuralLayer)return;layers.push(mesh.userData.structuralLayer);
+  const positions=mesh.geometry.getAttribute('position'),indices=mesh.geometry.index;
+  for(let j=0;j<(indices?indices.count:positions.count);j+=3){const tri=[0,1,2].map(k=>new T.Vector3().fromBufferAttribute(positions,indices?indices.getX(j+k):j+k).applyMatrix4(mesh.matrixWorld));
+   if(Math.abs(tri[0].y-tri[1].y)>1e-5||Math.abs(tri[0].y-tri[2].y)>1e-5)continue;
+   const key=tri.map(p=>p.toArray().map(n=>n.toFixed(4)).join(',')).sort().join('|');assert.ok(!seen.has(key),`duplicate planar triangle ${key}`);seen.set(key,mesh.name);
+  }
+ });
+ assert.equal(layers.filter(l=>l==='upper-floor').length,1);assert.equal(layers.filter(l=>l==='roof').length,1);
+ const upper=h.supportMeshes.find(m=>m.userData.structuralLayer==='upper-floor'),b=new T.Box3().setFromObject(upper);assert.ok(Math.abs(b.min.y-3.96)<1e-5);assert.ok(Math.abs(b.max.y-4.2)<1e-6);
+ // Inspect actual horizontal cap planes over the living room: exactly one underside at 3.96 m.
+ const ray=new T.Raycaster(new T.Vector3(8,2,10),new T.Vector3(0,1,0)),hits=ray.intersectObjects(h.exterior.children,true).filter(hit=>hit.object instanceof T.Mesh&&hit.face&&Math.abs(hit.face.normal.y)>.9);
+ const ceiling=hits.filter(hit=>Math.abs(hit.point.y-3.96)<1e-5);assert.equal(ceiling.length,1);assert.equal(ceiling[0].object,upper);h.dispose();
+});
+test('bathroom external walls are opaque to a standing visitor',()=>{
+ const h=make();h.root.updateMatrixWorld(true);
+ for(const level of [0,1])for(const [origin,direction] of [[new T.Vector3(6.5,level*upperHeight+1.65,-11),new T.Vector3(0,0,-1)],[new T.Vector3(6.5,level*upperHeight+1.65,-11),new T.Vector3(-1,0,0)]]){
+  const ray=new T.Raycaster(origin,direction),hits=ray.intersectObjects(h.exterior.children,true).filter(hit=>hit.object instanceof T.Mesh);assert.ok(hits.length);assert.equal(hits[0].object.material.transparent,false);
+ }h.dispose();
+});
+test('body colliders use the full rendered bounds, including rotated gallery backing and mattresses',()=>{
+ const h=make();h.root.updateMatrixWorld(true);
+ for(const {bounds,mesh} of h.obstacles){const rendered=new T.Box3().setFromObject(mesh);assert.ok(bounds.min.distanceTo(rendered.min)<1e-6);assert.ok(bounds.max.distanceTo(rendered.max)<1e-6);assert.equal(mesh.userData.noCollision,false);}
+ for(const d of h.doorways){if(d.id==='terrace'||d.id==='entrance'||d.id==='courtyard')continue;
+  const [x,z]=d.center,y=d.level*upperHeight+1.65;
+  // Three swept, parallel routes through the visible opening and its approaches.
+  for(const side of [-.35,0,.35]){const p=new T.Vector3(x+side,y,z-1.5);for(let n=0;n<60;n++)advance(h,p,new T.Vector3(0,0,.05));assert.ok(Math.abs(p.z-(z+1.5))<1e-6,`${d.id}: full body passage`);}
+ }h.dispose();
+});
+test('the shared hall, stair approaches and upper landing retain full visitor clearance',()=>{
+ const h=make();
+ for(const level of [0,1])for(const [x1,x2,z1,z2] of [[-3.5,3.5,-4.5,14],[-17.5,17.5,-2.5,2.5]]){
+  const zone=new T.Box3(new T.Vector3(x1-playerRadius,level*upperHeight,z1-playerRadius),new T.Vector3(x2+playerRadius,level*upperHeight+2.9,z2+playerRadius));
+  for(const mesh of h.furniture)assert.ok(!zone.intersectsBox(new T.Box3().setFromObject(mesh)),`circulation must not contain furniture: ${mesh.position.toArray()}`);
+ }
+ const valid=new Set([...h.rooms.map(r=>r.id),'hall','bath-hall','outside','garden']);for(const d of h.doorways){assert.ok(d.width>2*playerRadius+.8);assert.ok(d.connects.every(id=>valid.has(id)));}h.dispose();
+});

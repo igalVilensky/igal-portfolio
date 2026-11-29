@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {type Island} from './topology';
+import {createHarmonyHome} from './harmony/home';
 
 /** Shared mineral / bronze vocabulary; all decoration is static and owned by the world root. */
 export function architecturalKit(){
@@ -30,9 +31,10 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
  const circle=(x:number,z:number,r:number,m:T.Material=k.stone,y=.035)=>object(k.disc,m,x,y,z,r,.07,r);
  const hoop=(x:number,y:number,z:number,r:number,m:T.Material=k.bronze,t=.12,arc=Math.PI*2)=>object(new T.TorusGeometry(r,t,6,64,arc),m,x,y,z);
  function path(x:number,z:number,width=4){const len=Math.hypot(x,z),o=object(k.block,k.stone,x/2,.025,z/2,width,.05,len);o.rotation.y=Math.atan2(x,z);}
- path(ax,az,5);circle(ax,az,Math.min(19,i.radius*.26));circle(0,0,i.id==='tiferet'?20:8);
+ const approach=i.id==='tiferet'?Math.max(0,1-18/Math.hypot(ax,az)):1;
+ path(ax*approach,az*approach,5);if(i.id!=='tiferet')circle(ax,az,Math.min(19,i.radius*.26));circle(0,0,i.id==='tiferet'?20:8);
  const promenadeRadius=i.id==='tiferet'?39:25;
- const promenade=object(new T.RingGeometry(promenadeRadius-1.2,promenadeRadius+1.2,64),k.stone,0,.095,0);promenade.rotation.x=-Math.PI/2;
+ const promenade=object(new T.RingGeometry(promenadeRadius-1.2,promenadeRadius+1.2,64,1,i.id==='tiferet'?Math.atan2(az,ax)+.65:0,i.id==='tiferet'?Math.PI*2-1.3:Math.PI*2),k.stone,0,.095,0);promenade.rotation.x=-Math.PI/2;
  // Reserved footprints are exterior courts, with metadata for future content rather than UI signage.
  const reserve=new T.Group();reserve.name=`Reserved · ${i.future}`;reserve.position.set(ax,.1,az+9);reserve.userData.future=i.future;reserve.userData.footprint={width:18,depth:12};group.add(reserve);
  const firstStructure=group.children.length;
@@ -62,12 +64,7 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
   for(const x of [-12,12]){const fin=block(x,6,-8,1,12,4,k.bronze);fin.rotation.z=-.3;}
   break;
  case 'tiferet':
-  // Future home: open loggia and a single gently vaulted roof, with a generous front court.
-  for(const x of [-19,-12,12,19])for(const z of [-12,0])column(x,z,13,.7);
-  block(0,13.6,-6,42,1.1,19);block(0,14.3,-6,44,.25,21,k.bronze,false);
-  const roof=object(new T.SphereGeometry(1,32,12,0,Math.PI*2,0,Math.PI/2),k.stone,ax,14.5,az-6,21,5,10);roof.material=k.stone;
-  circle(ax,az+10,12,k.mineral,.065);const heart=hoop(ax,.16,az+10,8,k.light,.12);heart.rotation.x=Math.PI/2;
-  reserve.userData.footprint={width:44,depth:28};
+  reserve.userData.footprint={width:48,depth:54};
   break;
  case 'gevurah':
   for(const x of [-12,12]){block(x,9,-7,4,18,7);block(x,18.5,-7,5,1,8,k.bronze,false);}
@@ -118,5 +115,6 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
   dummy.position.set(x+3,.45,z);dummy.scale.set(1.8,.5,1.2);dummy.updateMatrix();flowers.push(dummy.matrix.clone());
  }
  for(const [geometry,material,matrices] of [[k.leaf,k.foliage,plants],[k.disc,k.bronze,stems],[k.leaf,k.flower,flowers]] as const){if(!matrices.length)continue;const batch=new T.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,j)=>batch.setMatrixAt(j,m));batch.userData.noCollision=true;detail.add(batch);}
- return {solids,landmark:[ax,az] as const,reserve};
+ const home=i.id==='tiferet'?createHarmonyHome(landmark):undefined;
+ return {solids,landmark:[ax,az] as const,reserve,home};
 }

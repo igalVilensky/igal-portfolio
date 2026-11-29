@@ -42,9 +42,12 @@ export const familySpots:ActivitySpot[]=[
  ...[39,40,42,43,44,46,47].map((node,i)=>({node,room:'origin',activity:'observing' as const,facing:i*.8,stay:18+i*3,capacity:1})),
 ];
 /** Shared bounded breadth-first search for the established circulation graphs. */
+const circulationAdjacency=new WeakMap<object,Map<number,number[]>>();
 export function circulationRoute(from:number,to:number,edges:readonly (readonly number[])[]){
+ let adjacency=circulationAdjacency.get(edges);
+ if(!adjacency){adjacency=new Map();for(const [a,b] of edges){if(a===undefined||b===undefined)continue;if(!adjacency.has(a))adjacency.set(a,[]);if(!adjacency.has(b))adjacency.set(b,[]);adjacency.get(a)!.push(b);adjacency.get(b)!.push(a);}circulationAdjacency.set(edges,adjacency);}
  const queue=[from],previous=new Map<number,number>([[from,-1]]);
- for(let i=0;i<queue.length;i++){const current=queue[i]!;if(current===to)break;for(const [a,b] of edges){const next=a===current?b:b===current?a:undefined;if(next!==undefined&&!previous.has(next)){previous.set(next,current);queue.push(next);}}}
+ for(let i=0;i<queue.length;i++){const current=queue[i]!;if(current===to)break;for(const next of adjacency.get(current)||[]){if(!previous.has(next)){previous.set(next,current);queue.push(next);}}}
  if(!previous.has(to))return [];
  const route:number[]=[];for(let n=to;n!==from;n=previous.get(n)!){route.unshift(n);}return route;
 }

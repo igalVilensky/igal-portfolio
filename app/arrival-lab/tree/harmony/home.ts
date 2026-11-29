@@ -1,0 +1,252 @@
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {homeRooms,homeCopy,photoAssets,personNames,upperHeight,stair,localSupport,insideRect,type PersonId,type Rect,homeDoorways,doorwayClearance,playerRadius,upperOutline} from './plan';
+import type {Locale} from '../topology';
+
+type Obstacle={bounds:T.Box3;mesh:T.Mesh};
+export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|'blocks';position:T.Vector3;person?:PersonId;status?:'loading'|'ready'|'unavailable';mesh:T.Object3D;}
+export interface PhotoLoader {load:(url:string,onLoad:(texture:T.Texture)=>void,onError:()=>void)=>void;}
+export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoLoader}={}){
+ const root=new T.Group();root.name='Tiferet · House of Harmony';parent.add(root);
+ const exterior=new T.Group(),interior=new T.Group();exterior.name='Harmony · permanent residential shell';interior.name='Harmony · proximity interior';root.add(exterior,interior);interior.visible=false;
+ const rooms=homeRooms(),geometry=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
+ const furniture:T.Mesh[]=[],mounts:{person:PersonId;roomId:string;frame:T.Group;wall:T.Mesh}[]=[];
+ const obstacles:Obstacle[]=[],supportMeshes:T.Mesh[]=[],targets:HomeTarget[]=[],photoFrames=new Map<PersonId,T.Group[]>();
+ let disposed=false,active=false,loaded=false,blockState=0;
+ const ownGeometry=<G extends T.BufferGeometry>(g:G)=>{geometry.add(g);return g;};
+ const material=(color:string,roughness=.75,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.add(m);return m;};
+ const stone=material('#eee5d5'),oak=material('#bd9872'),endgrain=material('#795b42'),bronze=material('#8b7150',.36,.65),cream=material('#f1e8d8'),sage=material('#81968a'),blue=material('#738a9b'),clay=material('#ba8d75'),ink=material('#29383b'),leaf=material('#60795e'),soil=material('#485244');
+ const plaster=material('#f3eee4'),linen=material('#ddd5c5'),ochre=material('#c5a065');
+ const glow=new T.MeshBasicMaterial({color:'#ffe6b5',toneMapped:false});materials.add(glow);
+ const glass=new T.MeshStandardMaterial({color:'#b9d5d4',transparent:true,opacity:.16,roughness:.24,metalness:.05,depthWrite:false});materials.add(glass);
+ const unit=ownGeometry(new T.BoxGeometry(1,1,1)),sphere=ownGeometry(new T.SphereGeometry(1,12,8)),disc=ownGeometry(new T.CylinderGeometry(1,1,1,24));
+ function object(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1,p:T.Object3D=interior){const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.userData={home:true,noCollision:true};p.add(mesh);if(p===interior){mesh.userData.category='furniture';furniture.push(mesh);}return mesh;}
+ function collider(mesh:T.Mesh){mesh.userData.noCollision=false;mesh.userData.room='harmony';mesh.updateMatrix();mesh.geometry.computeBoundingBox();const bounds=mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrix);obstacles.push({bounds,mesh});return mesh;}
+ function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,solid=false,p:T.Object3D=interior){const mesh=object(unit,m,x,y,z,w,h,d,p);if(solid)collider(mesh);return mesh;}
+ const roundedCache=new Map<string,T.BufferGeometry>();
+ function round(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=oak,solid=false,p:T.Object3D=interior){const key=[w,h,d].join();let g=roundedCache.get(key);if(!g){g=ownGeometry(new RoundedBoxGeometry(w,h,d,2,Math.min(.16,w/5,h/3,d/5)));roundedCache.set(key,g);}const mesh=object(g,m,x,y,z,1,1,1,p);if(solid)collider(mesh);return mesh;}
+ function floor(w:number,d:number,x:number,z:number,y:number){const mesh=box(w,.24,d,x,y-.12,z,oak,false,exterior);mesh.userData.noCollision=false;mesh.userData.room='harmony';mesh.userData.structuralLayer=y===0?'ground-floor':'upper-floor';supportMeshes.push(mesh);return mesh;}
+ function rail(x:number,z:number,w:number,d:number,y:number){box(w,1.05,d,x,y+.525,z,glass,true,exterior);box(w,.055,d,x,y+1.07,z,bronze,false,exterior);}
+ function wall(w:number,d:number,x:number,z:number,y:number,h=3.96,m:T.Material=stone){return box(w,h,d,x,y+h/2,z,m,true,exterior);}
+ function doorWall(x1:number,x2:number,z:number,y:number,doorX:number,width=2.2){
+  const a=doorX-width/2,b=doorX+width/2;
+  if(a>x1)wall(a-x1,.24,(x1+a)/2,z,y);if(x2>b)wall(x2-b,.24,(x2+b)/2,z,y);
+  box(width,1.06,.24,doorX,y+3.43,z,stone,true,exterior);
+  for(const x of [a,b])box(.10,2.9,.34,x,y+1.45,z,oak,true,exterior);
+  box(width+.2,.10,.34,doorX,y+2.92,z,oak,false,exterior);
+ }
+ function windowWall(x:number,z:number,w:number,y:number,side=false,privateRoom=false){
+  const dims=(width:number,height:number,depth:number,yy:number,mat:T.Material,solid=true)=>box(side?depth:width,height,side?width:depth,x,y+yy,z,mat,solid,exterior);
+  const sill=privateRoom?2.25:.85,head=3.5;dims(w,sill,.3,sill/2,stone);dims(w,3.96-head,.3,(3.96+head)/2,stone);dims(w,head-sill,.075,(head+sill)/2,glass);
+  for(let j=0;j<=Math.ceil(w/3);j++){const offset=-w/2+j*w/Math.ceil(w/3);box(side?.13:.07,head-sill,side?.07:.13,x+(side?0:offset),y+(head+sill)/2,z+(side?offset:0),bronze,false,exterior);}
+  dims(w,.08,.37,sill+.01,oak,false);dims(w,.08,.37,head+.01,oak,false);
+ }
+ function roundedSlab(w:number,d:number,x:number,z:number,y:number,m:T.Material,h=.22,hole=false){
+  const s=new T.Shape(),r=2,x0=-w/2,x1=w/2,z0=-d/2,z1=d/2;
+  s.moveTo(x0+r,z0);s.lineTo(x1-r,z0);s.quadraticCurveTo(x1,z0,x1,z0+r);s.lineTo(x1,z1-r);s.quadraticCurveTo(x1,z1,x1-r,z1);s.lineTo(x0+r,z1);s.quadraticCurveTo(x0,z1,x0,z1-r);s.lineTo(x0,z0+r);s.quadraticCurveTo(x0,z0,x0+r,z0);
+  if(hole){const opening=new T.Path();opening.moveTo(-1.4,-3);opening.lineTo(-1.4,3);opening.lineTo(1.4,3);opening.lineTo(1.4,-3);opening.closePath();s.holes.push(opening);}
+  const g=ownGeometry(new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:10}));g.rotateX(Math.PI/2);const mesh=object(g,m,x,y,z,1,1,1,exterior);return mesh;
+ }
+ // Preserve the existing courtyard wings and sculptural stair; remove overlapping floor skins.
+ function slab(shape:T.Shape,y:number,depth:number,name:string){
+  const g=ownGeometry(new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false,curveSegments:12}));g.rotateX(Math.PI/2);
+  // Only the upward floor cap is oak; the underside and edges are calm pale plaster.
+  const normals=g.getAttribute('normal');g.clearGroups();let start=0,last=-1;
+  for(let n=0;n<normals.count;n+=3){const index=name==='upper-floor'&&normals.getY(n)>.9?0:1;if(index!==last){if(n>0)g.addGroup(start,n-start,last);start=n;last=index;}}g.addGroup(start,normals.count-start,last);
+  const mesh=new T.Mesh(g,[oak,plaster]);mesh.position.y=y;mesh.name=`Harmony · ${name}`;mesh.userData={home:true,noCollision:name!=='upper-floor',room:'harmony',structuralLayer:name};exterior.add(mesh);
+  if(name==='upper-floor')supportMeshes.push(mesh);return mesh;
+ }
+ floor(36,28,0,0,0);
+ const upperShape=new T.Shape();upperOutline.forEach(([x,z],j)=>j?upperShape.lineTo(x,z):upperShape.moveTo(x,z));upperShape.closePath();slab(upperShape,upperHeight,.24,'upper-floor');
+ // Exterior paving abuts the floor and terrace; none passes underneath the residence.
+ for(const [x,z,w,d] of [[-19.25,0,2.5,35],[0,15.75,36,3.5],[0,-15.75,36,3.5],[19.25,-9.75,2.5,15.5],[19.25,13.75,2.5,7.5]])box(w!,.12,d!,x!,-.06,z!,stone,false,exterior);
+ for(const y of [0,upperHeight]){
+  windowWall(-18,0,28,y,true);if(y>0)windowWall(18,0,28,y,true);
+  wall(14,.3,-11,-14,y);
+  // Bathrooms receive solid privacy walls and high clerestories, never full-height glass.
+  windowWall(6.5,-14,5,y,false,true);wall(9,.3,13.5,-14,y);
+  windowWall(-16,14,4,y);wall(5,.3,-11.5,14,y);windowWall(-6.5,14,5,y);wall(6,.3,7,14,y);windowWall(14,14,8,y);
+  windowWall(-4,-9,10,y,true,true);windowWall(4,-9,10,y,true,true);
+ }
+ doorWall(-4,4,14,0,0,3.2);windowWall(0,14,8,upperHeight);
+ doorWall(-4,4,-5,0,0,2.4);windowWall(0,-5,8,upperHeight);
+ // Door geometry and protected approaches are generated from the same room graph.
+ for(const d of homeDoorways){if(d.id==='entrance'||d.id==='courtyard'||d.id==='terrace')continue;const [x,z]=d.center,y=d.level*upperHeight;
+  const ends=d.id.startsWith('north-west')||d.id.startsWith('south-west')?[-18,-4]:d.id.startsWith('north-east')?[9,18]:d.id.startsWith('south-east')?[4,18]:[4,9];
+  doorWall(ends[0]!,ends[1]!,z,y,x,d.width);
+ }
+ for(const y of [0,upperHeight]){
+  wall(.24,11,9,-8.5,y); // bedrooms / independent bathroom corridor
+  wall(.24,11,-4,8.5,y);wall(.24,11,4,8.5,y);
+ }
+ // One continuous roof replaces four intersecting caps. Holes preserve the courtyard and skylight.
+ const roofShape=new T.Shape(),hw=19.6,hd=15.8,r=2;
+ roofShape.moveTo(-hw+r,-hd);roofShape.lineTo(hw-r,-hd);roofShape.quadraticCurveTo(hw,-hd,hw,-hd+r);roofShape.lineTo(hw,hd-r);roofShape.quadraticCurveTo(hw,hd,hw-r,hd);roofShape.lineTo(-hw+r,hd);roofShape.quadraticCurveTo(-hw,hd,-hw,hd-r);roofShape.lineTo(-hw,-hd+r);roofShape.quadraticCurveTo(-hw,-hd,-hw+r,-hd);
+ for(const [x1,x2,z1,z2] of [[-4,4,-14.5,-5],[-1.4,1.4,5,11]]){const hole=new T.Path();hole.moveTo(x1!,z1!);hole.lineTo(x1!,z2!);hole.lineTo(x2!,z2!);hole.lineTo(x2!,z1!);hole.closePath();roofShape.holes.push(hole);}
+ const roof=slab(roofShape,8.42,.26,'roof');
+ const edgeMaterial=new T.LineBasicMaterial({color:'#9e825d'});materials.add(edgeMaterial);const roofEdges=new T.LineSegments(ownGeometry(new T.EdgesGeometry(roof.geometry,25)),edgeMaterial);roofEdges.position.y=8.42;exterior.add(roofEdges);
+ box(2.8,.05,6,0,8.44,8,glass,false,exterior);
+ // Sparse oak soffit battens give warmth without a dark timber ceiling sheet.
+ for(const x of [-11,11])for(const z of [-13.3,13.3])box(11,.06,.18,x,8.10,z,oak,false,exterior);
+ // Entry canopy and timber screen make the address legible from the island plaza.
+ roundedSlab(11,5,0,15.5,3.35,oak,.16);
+ for(const x of [-4.6,4.6])box(.16,3.3,.16,x,1.65,17.2,bronze,true,exterior);
+ for(let j=0;j<9;j++)box(.12,3.1,.16,5+j*.3,1.55,15.8,oak,true,exterior);
+ // Thirty centimetre visual nosings, comfortable 175 mm rises and 380 mm goings.
+ for(let j=0;j<stair.steps;j++){
+  const top=(j+1)*stair.rise,z=stair.startZ-(j+.5)*stair.tread;
+  box(stair.width,.12,stair.tread,stair.x+stair.width/2,top-.06,z,oak,false,exterior);
+  box(stair.width,.055,.045,stair.x+stair.width/2,top-.025,z+stair.tread/2,bronze,false,exterior);
+  // Visible solid balustrades are also the stair's side collision; no invisible ramp walls.
+  for(const x of [stair.x-.12,stair.x+stair.width+.12]){
+   box(.09,1.02,stair.tread+.01,x,top+.51,z,glass,true,exterior);
+   box(.09,.065,stair.tread+.01,x,top+1.05,z,oak,false,exterior);
+  }
+ }
+ const stringer=box(.15,Math.hypot(upperHeight,stair.startZ-stair.endZ),.18,stair.x+stair.width/2,upperHeight/2,(stair.startZ+stair.endZ)/2,bronze,false,exterior);stringer.rotation.x=-Math.atan2(stair.startZ-stair.endZ,upperHeight);
+ rail(-4,8.5,.09,10.8,upperHeight);rail(4,8.5,.09,10.8,upperHeight);
+ rail(-1.7,3,4.6,.09,upperHeight);rail(3.6,3,.8,.09,upperHeight);
+ // A sheltered east terrace opens directly from the family room through a real side opening.
+ windowWall(18,-5.1,17.8,0,true);windowWall(18,10.1,7.8,0,true);
+ box(.3,1.06,2.4,18,3.43,5,stone,true,exterior);
+ for(const z of [3.8,6.2])box(.34,2.9,.10,18,1.45,z,oak,true,exterior);
+ // Planted courtyard, walkable perimeter and a single sculptural olive-like tree.
+ function plant(x:number,z:number,scale=1,p:T.Object3D=exterior,y=0){object(disc,cream,x,y+.28*scale,z,.5*scale,.56*scale,.5*scale,p);object(disc,endgrain,x,y+1.25*scale,z,.09*scale,1.7*scale,.09*scale,p);for(let j=0;j<3;j++)object(sphere,leaf,x+Math.sin(j*2)*.38*scale,y+(1.9+j*.2)*scale,z+Math.cos(j*2)*.3*scale,.75*scale,.75*scale,.6*scale,p);}
+ round(4,.48,4,0,.24,-10,stone,true,exterior);box(3.6,.035,3.6,0,.5,-10,soil,false,exterior);plant(0,-10,1.7);
+ for(const [x,z] of [[-21,-12],[-21,9],[21,-12],[22,12],[-11,18],[11,18]])plant(x!,z!,1);
+ for(const x of [-21.5,21.5])for(let j=0;j<8;j++)object(sphere,j%3?leaf:sage,x,.35,-13+j*3.6,1.2,.5,1.0,exterior);
+ // Garden seating and pergola sit outside the transport station fan.
+ round(5,.45,1.3,22,.225,4,oak,true,exterior);round(5,.65,.18,22,.75,3.4,sage,true,exterior);
+ for(const z of [-1,9])box(.16,3,.16,24,1.5,z,bronze,true,exterior);
+ for(let j=0;j<9;j++)box(6,.12,.16,21.5,3.05,-1+j*1.25,oak,false,exterior);
+ roundedSlab(8,12,22,4,0,stone,.12);
+ // A low, flush entrance walk joins the existing radial approach without relocating stations.
+ box(4,.04,19.5,0,-.02,27.25,stone,false,exterior);
+ for(const x of [-3.4,1.4])for(const z of [19,24,29])box(.08,.035,1.2,x,.045,z,bronze,false,exterior);
+
+ // Domestic furniture vocabulary. Every substantial piece has body-height collision.
+ function rug(x:number,z:number,w:number,d:number,y=0,m:T.Material=sage){round(w,.025,d,x,y+.018,z,m);}
+ function bed(x:number,z:number,w:number,y=0,m:T.Material=sage){round(w,.38,2.25,x,y+.19,z,oak,true);round(w-.1,.23,2.18,x,y+.49,z,cream,true);round(w-.12,.12,1.3,x,y+.65,z+.3,m);round(w-.3,.16,.55,x,y+.68,z-.7,cream);round(w,1.05,.15,x,y+.52,z-1.18,m,true);}
+ function table(x:number,z:number,w:number,d:number,y=0,h=.78){round(w,.12,d,x,y+h,z,oak,true);for(const dx of [-w/2+.18,w/2-.18])for(const dz of [-d/2+.18,d/2-.18])box(.07,h,.07,x+dx,y+h/2,z+dz,bronze);}
+ function chair(x:number,z:number,y=0,m:T.Material=sage){round(1,.25,.95,x,y+.48,z,m,true);round(1,.75,.16,x,y+.9,z+.44,m,true);for(const dx of [-.4,.4])box(.065,.4,.65,x+dx,y+.2,z,oak);}
+ function sofa(x:number,z:number,w:number,y=0,m:T.Material=sage){round(w,.4,1.45,x,y+.3,z,m,true);round(w,.8,.23,x,y+.85,z+.61,m,true);for(const dx of [-w/2+.15,w/2-.15])round(.28,.65,1.45,x+dx,y+.65,z,m,true);for(const dx of [-w*.22,w*.22])round(.65,.55,.2,x+dx,y+.8,z+.38,cream);}
+ function shelf(x:number,z:number,w:number,y=0,m:T.Material=oak){box(w,2.5,.45,x,y+1.25,z,m,true);for(const yy of [.3,.95,1.6,2.25]){box(w-.12,.065,.6,x,y+yy,z+.1,cream);for(let j=0;j<Math.floor(w*3);j++)box(.14,.38+(j%3)*.08,.23,x-w/2+.22+j*.27,y+yy+.25,z+.31,[sage,clay,blue,cream][j%4]!);}}
+ function lamp(x:number,z:number,y=0){object(disc,bronze,x,y+.04,z,.3,.08,.3);box(.045,1.65,.045,x,y+.87,z,bronze);object(disc,cream,x,y+1.78,z,.4,.38,.4);object(disc,glow,x,y+1.58,z,.35,.025,.35);}
+ function wardrobe(x:number,z:number,w:number,y=0){round(w,2.65,.7,x,y+1.325,z,oak,true);for(let j=0;j<3;j++){box(.025,2.5,.025,x-w/2+(j+1)*w/4,y+1.32,z+.36,bronze);box(.03,.35,.05,x-w/2+(j+1)*w/4+.1,y+1.25,z+.39,bronze);}}
+ function pendant(x:number,z:number,y=0){box(.025,.6,.025,x,y+3.65,z,bronze);object(disc,cream,x,y+3.3,z,.5,.16,.5);object(disc,glow,x,y+3.2,z,.42,.025,.42);}
+ function bath(x:number,z:number,y=0){round(2.5,.64,1.3,x,y+.32,z,cream,true);round(2.1,.055,.95,x,y+.65,z,blue);box(.05,.8,.05,x+1.4,y+.4,z,bronze);box(.4,.05,.05,x+1.22,y+.8,z,bronze);}
+ function basin(x:number,z:number,y=0){round(2,.7,.65,x,y+.45,z,oak,true);round(2.1,.12,.8,x,y+.87,z,cream);round(.85,.055,.5,x,y+.95,z,stone);box(.05,.35,.05,x,y+1.05,z-.22,bronze);box(1.65,1.15,.05,x,y+1.9,z-.4,bronze);box(1.5,1,.03,x,y+1.9,z-.36,glass);}
+ function toilet(x:number,z:number,y=0){round(.65,.48,.95,x,y+.24,z,cream,true);round(.7,.12,.8,x,y+.53,z,stone);round(.65,.8,.22,x,y+.4,z-.4,cream,true);}
+ function target(kind:HomeTarget['kind'],id:string,x:number,y:number,z:number,mesh:T.Object3D,person?:PersonId){const t:HomeTarget={kind,id,position:new T.Vector3(x,y,z),mesh,person};targets.push(t);return t;}
+ function portraitPanel(roomId:string,x:number,z:number,w:number,y:number,rotation=0){
+  const panel=box(w,2.8,.18,x,y+1.55,z,plaster,true);panel.rotation.y=rotation;
+  // Recompute the collider after the visible panel rotation; furniture and collision agree.
+  const old=obstacles.find(o=>o.mesh===panel);panel.updateMatrix();if(old){panel.geometry.computeBoundingBox();old.bounds.copy(panel.geometry.boundingBox!).applyMatrix4(panel.matrix);}
+  panel.name=`${roomId} · solid portrait wall`;panel.userData.portraitWall=roomId;return panel;
+ }
+ function photo(person:PersonId,roomId:string,panel:T.Mesh,offset=0,scale=.72){
+  const frame=new T.Group();frame.name=`${personNames[person]} · ${roomId} portrait`;frame.userData={roomId,person,asset:photoAssets[person]};frame.rotation.y=panel.rotation.y;frame.scale.setScalar(scale);
+  const normal=new T.Vector3(0,0,1).applyAxisAngle(T.Object3D.DEFAULT_UP,panel.rotation.y),side=new T.Vector3(1,0,0).applyAxisAngle(T.Object3D.DEFAULT_UP,panel.rotation.y);
+  frame.position.copy(panel.position).addScaledVector(normal,.094+.06*scale).addScaledVector(side,offset);frame.position.y=panel.position.y+.2;interior.add(frame);
+  box(1.55,1.95,.12,0,0,0,endgrain,false,frame);box(1.4,1.8,.035,0,0,.08,cream,false,frame);
+  const frames=photoFrames.get(person)||[];frames.push(frame);photoFrames.set(person,frames);mounts.push({person,roomId,frame,wall:panel});
+  const t=target('photo',`photo-${person}-${roomId}`,frame.position.x,frame.position.y,frame.position.z,frame,person);t.status='loading';
+ }
+ // Family room: a compact shared seating group, dining group and open kitchen.
+ rug(8,10,6,6,0,sage);sofa(8.3,12,3.8);table(8.3,9.8,1.6,.9,0,.42);chair(6.6,10.3,0,clay);lamp(10.5,12.7);
+ const media=box(2.8,2.4,.22,8.6,1.2,6.1,plaster,true);media.name='Family media wall · clear of the entrance';
+ box(2.1,1.1,.08,8.6,1.65,6.25,ink,true);round(2.8,.5,.5,8.6,.25,6.5,oak,true);
+ // Cabinets stay to the right of the protected hall approach, not in front of any doorway.
+ for(const x of [10,12,14]){box(1.85,.88,.7,x,.44,3.7,oak,true);box(1.9,.08,.76,x,.92,3.7,stone,true);box(1.8,.65,.35,x,2.25,3.6,linen,true);}
+ box(1.2,2.5,.8,15.55,1.25,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
+ round(3,.9,1.1,13.3,.45,6.8,oak,true);round(3.15,.08,1.2,13.3,.94,6.8,stone,true);
+ table(14,10.7,3.2,1.6);for(const x of [13,15]){chair(x,9.3,0,linen);chair(x,12.1,0,linen);}pendant(14,10.7);pendant(13.3,6.8);
+ plant(16.5,13,.8,interior);shelf(11.5,13.4,2.4);round(.8,.5,.8,6,.25,12.8,clay,true);
+ // A wall-integrated panel fronts the opaque west partition, never the glazing.
+ const gallery=portraitPanel('family',4.21,9,8.2,0,Math.PI/2);
+ (['igal','anastasia','amelia','nataniel','adriel'] as const).forEach((person,j)=>photo(person,'family',gallery,(j-2)*1.45,.65));
+
+ // Anastasia's personal reflection studio remains on the ground floor, with grouped seating.
+ rug(-11,-8.5,8.5,6.5,0,clay);chair(-13,-7,0,clay);chair(-10,-7,0,sage);table(-11.5,-9,1.8,1.6,0,.6);shelf(-15.5,-13.3,3.5);wardrobe(-6,-12.7,2.6);sofa(-7,-7.2,2.3,0,linen);lamp(-15.5,-8.8);plant(-16,-5,.7,interior);
+ const board=box(1.2,.03,1.2,-11.5,.69,-9,cream);for(let j=0;j<5;j++)for(let k=0;k<5;k++)box(.18,.015,.18,-11.94+j*.22,.72,-9.44+k*.22,(j+k)%2?clay:oak);
+ object(disc,bronze,-11.6,.77,-9,.07,.08,.07);target('game','reflection-board',-11.5,.8,-9,board);
+ photo('anastasia','reflection',portraitPanel('reflection',-10, -13.76,2.4,0));
+
+ // Shared bedroom: Anastasia and both sons have separate comfortable rest places.
+ rug(13.3,-9,7,7,0,linen);bed(11.2,-10,1.8,0,clay);bed(15.7,-11,1.25,0,sage);bed(15.7,-6.3,1.15,0,ochre);wardrobe(10.7,-5.4,2.6);lamp(10,-10);round(1.4,.5,.7,10.7,.25,-7,linen,true);
+ const shared=portraitPanel('shared-bedroom',13,-13.76,3.8,0);photo('anastasia','shared-bedroom',shared,-1,.55);photo('nataniel','shared-bedroom',shared,0,.55);photo('adriel','shared-bedroom',shared,1,.55);
+
+ // Dedicated shared playroom: no beds; low activity table and an open floor-play area.
+ rug(-11,9,9,7,0,sage);table(-12,9,2.6,1.6,0,.48);shelf(-15.5,13.4,3.5);round(2.3,.32,1.2,-7.5,.2,11.8,clay,true);wardrobe(-16,5,2.4);plant(-16.5,11,.65,interior);lamp(-6,12.5);
+ const blocks:T.Mesh[]=[];for(let j=0;j<6;j++)blocks.push(round(.3,.3,.3,-12.6+(j%3)*.5,.72+Math.floor(j/3)*.3,9,[oak,clay,sage][j%3]!));target('blocks','play-blocks',-12,1,9,blocks[0]!);
+ for(let j=0;j<4;j++)round(.5,.4,.5,-14+j*.65,.2,6.5,[sage,ochre,blue,clay][j]!);
+ const playPanel=portraitPanel('play',-11.5,13.76,3.8,0,Math.PI);photo('nataniel','play',playPanel,-.8);photo('adriel','play',playPanel,.8);
+
+ const u=upperHeight;
+ // Igal: an engineering work zone, reading seat and a distinct sleeping nook.
+ rug(-11.5,-8.8,9,6,u,blue);table(-13,-11.8,3.6,1.05,u);chair(-13,-10.4,u,blue);
+ for(const x of [-13.85,-12.2]){round(1.4,.82,.10,x,u+1.4,-12,ink);box(1.26,.68,.015,x,u+1.4,-11.935,blue);box(.07,.3,.08,x,u+.96,-12,bronze);for(let j=0;j<4;j++)box(.45+(j%2)*.2,.022,.02,x-.1,u+1.16+j*.12,-11.92,cream);}
+ box(1.1,.035,.35,-13,u+.87,-11.4,ink);shelf(-16.5,-5.5,2.3,u);bed(-7,-10.4,1.7,u,blue);wardrobe(-7,-13.3,3,u);chair(-15.5,-8,u,linen);table(-15.5,-6.9,.9,.7,u,.55);lamp(-16.5,-8,u);plant(-6,-5.5,.65,interior,u);
+ photo('igal','igal',portraitPanel('igal',-10,-13.76,2.3,u));target('workspace','developer-desk',-13,u+1.35,-11.6,interior);
+
+ // Nataniel: books, a school-height desk, construction shelf and an individual rest area.
+ rug(13,-8.5,6.5,6,u,sage);bed(11.2,-10,1.4,u,sage);table(16,-10.2,2.1,1,u,.68);chair(16,-8.9,u,sage);wardrobe(11,-13.3,2,u);shelf(15.7,-13.3,2.6,u);round(1.5,.3,1,15.7,u+.2,-5.8,sage,true);lamp(10,-7,u);
+ for(let j=0;j<4;j++)round(.25,.25,.25,15.4+j*.3,u+.87,-10.2,[oak,blue,ochre,sage][j]!);
+ photo('nataniel','nataniel',portraitPanel('nataniel',13,-13.76,1.8,u));
+
+ // Amelia: a calm bedroom with desk, wardrobe, shelving and a reading corner.
+ rug(-11,8.5,9,7,u,blue);bed(-15,9.5,1.6,u,blue);table(-7,11.5,2.8,1.05,u);chair(-7,10.1,u,blue);wardrobe(-16,4.2,3,u);shelf(-7,4.2,2.7,u);chair(-11,7,u,linen);table(-11,8.2,1,.7,u,.5);lamp(-16.5,12,u);plant(-6,6,.7,interior,u);
+ photo('amelia','amelia',portraitPanel('amelia',-11.5,13.76,2.4,u,Math.PI));
+
+ // Adriel: low storage, a low bed, soft textures and a small wooden play table.
+ rug(11,9,9,7,u,ochre);bed(15.5,10.3,1.2,u,clay);table(11.5,9,1.7,1.1,u,.42);round(1.8,.25,1.1,8.2,u+.16,11,sage,true);wardrobe(15.5,4.2,3,u);shelf(12,13.4,2.5,u);lamp(17,11.5,u);plant(16.8,7.5,.6,interior,u);
+ for(let j=0;j<4;j++)round(.3,.3,.3,11+j*.32,u+.64,9,[oak,sage,clay,ochre][j]!);
+ photo('adriel','adriel',portraitPanel('adriel',8,13.76,2.4,u,Math.PI));
+
+ // Independent bathrooms are reached through their own short hall on each floor.
+ for(const y of [0,u]){bath(6.5,-11.9,y);basin(6.5,-13.3,y);toilet(8.3,-10.5,y);box(.5,1.1,.05,4.2,y+1.5,-11,linen);}
+ target('garden','courtyard',0,1.8,-10,exterior);
+ // Restrained fill: shared daylight comes from Tree Preview; only two local non-shadow lights.
+ for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
+ for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
+
+ const loader:PhotoLoader|undefined=options.photoLoader||(typeof document!=='undefined'?{load(url,onLoad,onError){new T.TextureLoader().load(url,onLoad,undefined,onError);}}:undefined);
+ function loadPhotos(){if(loaded||!loader||disposed)return;loaded=true;
+  for(const [person,frames] of photoFrames){loader.load(photoAssets[person],texture=>{
+   if(disposed){texture.dispose();return;}textures.add(texture);texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
+   const image=texture.image as {width:number;height:number},ratio=image.width/image.height;
+   if(!Number.isFinite(ratio)||ratio<=0){texture.dispose();textures.delete(texture);for(const t of targets)if(t.person===person)t.status='unavailable';return;}
+   const h=Math.min(1.58,1.2/ratio),w=h*ratio,g=ownGeometry(new T.PlaneGeometry(w,h)),m=new T.MeshBasicMaterial({map:texture,toneMapped:false});materials.add(m);
+   for(const f of frames){const mesh=new T.Mesh(g,m);mesh.position.z=.11;f.add(mesh);}for(const t of targets)if(t.person===person)t.status='ready';
+  },()=>{if(disposed)return;for(const t of targets)if(t.person===person){t.status='unavailable';const frame=t.mesh;const slash=object(unit,clay,0,0,.11,.04,.8,.025,frame);slash.rotation.z=.65;}console.warn(`Harmony portrait unavailable: ${person}`);});}
+ }
+ const local=new T.Vector3(),inverse=new T.Matrix4(),worldPoint=new T.Vector3();
+ function toLocal(p:T.Vector3){root.updateWorldMatrix(true,false);inverse.copy(root.matrixWorld).invert();return local.copy(p).applyMatrix4(inverse);}
+ function nearby(p:T.Vector3,margin=0){const q=toLocal(p);return insideRect(q.x,q.z,[-24,27,-19,37],margin);}
+ function floorEye(p:T.Vector3,offset=0){const q=toLocal(p);return localSupport(q.x,q.z,q.y-1.65-offset)+1.65;}
+ function blocked(x:number,y:number,z:number){return obstacles.some(({bounds:b})=>x>b.min.x-playerRadius&&x<b.max.x+playerRadius&&z>b.min.z-playerRadius&&z<b.max.z+playerRadius&&y+1.92>b.min.y&&y+.18<b.max.y);}
+ function canWalk(p:T.Vector3){const q=toLocal(p);return !blocked(q.x,q.y-1.65,q.z);}
+ function move(p:T.Vector3,delta:T.Vector3,offset=0){
+  toLocal(p);const q=local.clone(),d=delta.clone().transformDirection(inverse).multiplyScalar(delta.length());d.y=0;
+  let feet=q.y-1.65-offset;const n=Math.max(1,Math.ceil(d.length()/.1));d.divideScalar(n);
+  for(let step=0;step<n;step++)for(const axis of ['x','z'] as const){
+   const x=q.x+(axis==='x'?d.x:0),z=q.z+(axis==='z'?d.z:0),h=localSupport(x,z,feet);
+   // Prevent stepping off the gallery or dropping through the stair void, including while jumping.
+   if(feet>1&&h<feet-.3)continue;
+   if(h>feet+.3)continue;
+   if(!blocked(x,h+offset,z)){q.x=x;q.z=z;feet=h;}
+  }
+  worldPoint.copy(q).applyMatrix4(root.matrixWorld);p.x=worldPoint.x;p.z=worldPoint.z;
+  return feet+1.65;
+ }
+ function update(p:T.Vector3,enabled=true){if(disposed)return false;const q=toLocal(p),enter=insideRect(q.x,q.z,[-22,24,-18,20],active?7:2);active=enabled&&enter;interior.visible=active;if(active)loadPhotos();return active;}
+ function nearest(p:T.Vector3,lang:Locale,aim?:T.Raycaster){if(!active||disposed)return undefined;toLocal(p);let best:HomeTarget|undefined,bestDistance=3.5;
+  for(const t of targets){if(aim&&!aim.intersectObject(t.mesh,true).length)continue;const distance=t.position.distanceTo(local);if(distance>=bestDistance)continue;const direction=t.position.clone().sub(local).normalize(),ray=new T.Ray(local.clone(),direction),hit=new T.Vector3();const occluded=obstacles.some(({bounds})=>ray.intersectBox(bounds,hit)&&hit.distanceTo(local)<distance-.25);if(!occluded){best=t;bestDistance=distance;}}
+  if(!best)return undefined;const c=homeCopy[lang];return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
+ }
+ function activate(id:string){if(id!=='play-blocks')return;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
+ function roomAt(p:T.Vector3){const q=toLocal(p),level=q.y>upperHeight+1?1:0;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
+ function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ return {root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+}

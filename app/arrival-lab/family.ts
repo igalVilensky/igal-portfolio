@@ -1,7 +1,7 @@
 import { familyKnowledge } from '../../shared/family-knowledge.js';
 import * as T from 'three';
 import { createChildCharacter } from './child-character';
-import { familyNodes, familyRoute, familySpots, familyGroundHeight } from './family-navigation';
+import { familyNodes as legacyNodes, familyRoute as legacyRoute, familySpots as legacySpots, familyGroundHeight as legacyHeight, type ActivitySpot } from './family-navigation';
 import { createFamilyLife, separatedStep } from './family-life';
 import { createCollision } from './collision';
 import type { CharacterVisual } from './character-assets';
@@ -14,12 +14,19 @@ export const familyMembers=[
  {id:'nataniel',name:'Nataniel',x:73,z:32,hair:'#ad9065',shirt:'#8c4154',pants:'#536578',style:'tousled',skin:'#f0c7ac'},
  {id:'adriel',name:'Adriel',x:94,z:32,hair:'#b99962',shirt:'#985359',pants:'#737e9a',style:'tousled',skin:'#f0c6ab'},
 ] .map(spec=>({...spec,age:familyKnowledge[spec.id]!.age,height:familyKnowledge[spec.id]!.height}));
-export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Record<number,{boardNpc:(person:T.Object3D)=>boolean;npcPassenger:boolean}>>={}){
+export interface FamilyNavigation {
+ nodes:readonly (readonly [number,number,number?])[]; route:(from:number,to:number)=>number[]; spots:ActivitySpot[];
+ height:(x:number,z:number)=>number; move:(position:T.Vector3,delta:T.Vector3)=>void;
+ gather:readonly [number,number]; play:number[]; childItinerary:number[]; adultItinerary:number[];
+}
+export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Record<number,{boardNpc:(person:T.Object3D)=>boolean;npcPassenger:boolean}>>={},navigation?:FamilyNavigation){
+ const familyNodes=navigation?.nodes||legacyNodes,familyRoute=navigation?.route||legacyRoute,familySpots=navigation?.spots||legacySpots,familyGroundHeight=navigation?.height||legacyHeight;
+ const gather=navigation?.gather||[48,6],playNodes=navigation?.play||[48,49,51,49,48,50];
  const root=new T.Group();root.name='Family · inhabitants';scene.add(root);
  const geometries:T.BufferGeometry[]=[],materials:T.Material[]=[];
  const childVisuals:ReturnType<typeof createChildCharacter>[]=[];
  const people=familyMembers.map((spec,index)=>{
-  const person=new T.Group();person.name=spec.name;person.userData={npc:spec.id,age:spec.age};person.position.set(spec.x,0,spec.z);root.add(person);
+  const person=new T.Group();person.name=spec.name;person.userData={npc:spec.id,age:spec.age};person.position.set(navigation?familyNodes[index]![0]!:spec.x,navigation?familyNodes[index]![2]||0:0,navigation?familyNodes[index]![1]!:spec.z);root.add(person);
   const body=new T.Group();person.add(body);
   const geometry=new T.BoxGeometry(.62,spec.height,.42);geometries.push(geometry);
   const material=new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false});materials.push(material);
@@ -35,7 +42,7 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
   for(const p of people){if(p.visual)continue;p.visual=assets.create(p.spec);p.body.add(p.visual.root);p.target.visible=true;}
   assetStatus.state='ready';
  }).catch(error=>{assetStatus.state='error';assetStatus.error=String(error);console.error('Family character loading failed',error);});
- const collision=createCollision(solids.filter(m=>!m.userData.npc),'family');
+ const collision=navigation?.move||createCollision(solids.filter(m=>!m.userData.npc),'family');
  let conversationId:string|null=null,conversationPhase='listening';
  const probe=new T.Vector3(),delta=new T.Vector3(),absentPlayer=new T.Vector3(1e6,1e6,1e6);
  const life=createFamilyLife();let decision=0;
@@ -45,23 +52,23 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
  const siblings=people.filter(p=>p.spec.age<10);
  function sendTo(p:typeof people[number],node:number){p.destination=node;p.wait=0;p.activity='observing';p.route=[p.node,...familyRoute(p.node,node)];}
 
- return {root,people,ready,assetStatus,life,converse(id:string|null,phase='listening'){conversationId=id;conversationPhase=phase;if(id)life.cancel(id);},activate(id:string){const p=people.find(p=>p.spec.id===id);if(p&&root.visible&&p.reaction<=0){p.greetTarget=null;p.reaction=2.4;p.state='reacting';}},update(now:number,dt:number,reduced:boolean,player:T.Vector3,enabled=true){root.visible=enabled;if(!enabled)player=absentPlayer;dt=Math.min(Math.max(dt,0),.2);clock+=dt;
+ return {root,people,ready,assetStatus,life,converse(id:string|null,phase='listening'){conversationId=id;conversationPhase=phase;if(id)life.cancel(id);},activate(id:string){const p=people.find(p=>p.spec.id===id);if(p&&root.visible&&p.reaction<=0){p.greetTarget=null;p.reaction=2.4;p.state='reacting';}},update(now:number,dt:number,reduced:boolean,player:T.Vector3,enabled=true){if(disposed)return false;root.visible=enabled;if(!enabled&&navigation)return false;if(!enabled)player=absentPlayer;dt=Math.min(Math.max(dt,0),.2);clock+=dt;
   decision-=dt;
-  life.update(dt,m=>{const a=people.find(p=>p.spec.id===m.a)!,b=people.find(p=>p.spec.id===m.b)!;return !a.route.length&&!b.route.length&&(m.kind==='play'?[48,6].includes(a.node)&&[48,6].includes(b.node):a.person.position.distanceTo(b.person.position)<4.5);});
+  life.update(dt,m=>{const a=people.find(p=>p.spec.id===m.a)!,b=people.find(p=>p.spec.id===m.b)!;return !a.route.length&&!b.route.length&&(m.kind==='play'?gather.includes(a.node)&&gather.includes(b.node):a.person.position.distanceTo(b.person.position)<4.5);});
   if(decision<=0){decision=.75;
    const available=people.filter(p=>!p.riding&&p.spec.id!==conversationId&&!life.owns(p.spec.id)&&p.seatBlend<.02&&p.wait>3&&p.activity!=='sitting');
    for(const a of available){const b=available.find(b=>b!==a&&a.person.position.distanceTo(b.person.position)<5);if(b){life.reserve(a.spec.id,b.spec.id,'conversation');break;}}
   }
   if(clock>=nextSocial){nextSocial=clock+100;const adults=people.slice(0,3),a=adults[socialPair++%3]!,b=adults[socialPair%3]!;
-   if([a,b].every(p=>!p.route.length&&p.wait>3&&!p.riding&&p.spec.id!==conversationId&&p.seatBlend<.02)&&life.reserve(a.spec.id,b.spec.id,'conversation')){sendTo(a,48);sendTo(b,6);}
+   if([a,b].every(p=>!p.route.length&&p.wait>3&&!p.riding&&p.spec.id!==conversationId&&p.seatBlend<.02)&&life.reserve(a.spec.id,b.spec.id,'conversation')){sendTo(a,gather[0]!);sendTo(b,gather[1]!);}
   }
   // A small deterministic family routine, sharing the same audited navigation graph.
   if(playPhase==='rest'&&clock>=nextPlay&&!siblings.some(p=>conversationId===p.spec.id)&&life.reserve('nataniel','adriel','play')){
-   playPhase='gathering';playUntil=clock+240;siblings.forEach((p,i)=>{p.playStep=0;sendTo(p,i?6:48);});
+   playPhase='gathering';playUntil=clock+240;siblings.forEach((p,i)=>{p.playStep=0;sendTo(p,i?gather[1]!:gather[0]!);});
   }
-  if(playPhase==='gathering'&&siblings.every(p=>!p.route.length&&[48,6].includes(p.node))){playPhase='playing';playUntil=clock+30.4;siblings.forEach(p=>{p.wait=2.4;p.reaction=2.4;p.greetTarget=siblings.find(q=>q!==p)!.person.position;});}
-  if(playPhase==='playing'&&clock>playUntil&&!siblings.some(p=>conversationId===p.spec.id)){playPhase='regrouping';playUntil=clock+120;siblings.forEach((p,i)=>{p.pace=1;sendTo(p,i?6:48);});}
-  if(playPhase!=='rest'&&((playPhase==='regrouping'&&siblings.every(p=>!p.route.length&&[48,6].includes(p.node)))||clock>playUntil||siblings.some(p=>conversationId===p.spec.id))){playPhase='rest';nextPlay=clock+260;life.cancel('nataniel');siblings.forEach((p,i)=>{p.pace=1;sendTo(p,i?42:28);p.wait=3;if(!conversationId){p.reaction=2.4;p.greetTarget=siblings.find(q=>q!==p)!.person.position;}});}
+  if(playPhase==='gathering'&&siblings.every(p=>!p.route.length&&gather.includes(p.node))){playPhase='playing';playUntil=clock+30.4;siblings.forEach(p=>{p.wait=2.4;p.reaction=2.4;p.greetTarget=siblings.find(q=>q!==p)!.person.position;});}
+  if(playPhase==='playing'&&clock>playUntil&&!siblings.some(p=>conversationId===p.spec.id)){playPhase='regrouping';playUntil=clock+120;siblings.forEach((p,i)=>{p.pace=1;sendTo(p,i?gather[1]!:gather[0]!);});}
+  if(playPhase!=='rest'&&((playPhase==='regrouping'&&siblings.every(p=>!p.route.length&&gather.includes(p.node)))||clock>playUntil||siblings.some(p=>conversationId===p.spec.id))){playPhase='rest';nextPlay=clock+260;life.cancel('nataniel');siblings.forEach((p,i)=>{p.pace=1;sendTo(p,i?gather[1]!:gather[0]!);p.wait=3;if(!conversationId){p.reaction=2.4;p.greetTarget=siblings.find(q=>q!==p)!.person.position;}});}
 
   for(const p of people){
    p.rideCooldown=Math.max(0,p.rideCooldown-dt);
@@ -70,7 +77,7 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
    const meeting=life.owns(p.spec.id);const partner=meeting?people.find(q=>q.spec.id===(meeting.a===p.spec.id?meeting.b:meeting.a)):undefined;
    if(p.spec.age<10&&playPhase==='regrouping'&&!p.route.length)p.wait=Math.max(p.wait,1);
    if(meeting?.kind==='conversation'&&meeting.stage==='approach'&&!p.route.length)p.wait=Math.max(p.wait,1);
-   const distance=p.person.position.distanceTo(player);p.near=distance<3.5&&player.y<4;
+   const distance=p.person.position.distanceTo(player);p.near=distance<3.5&&(navigation?Math.abs(player.y-1.65-p.person.position.y)<1:player.y<4);
    let walking=false;
    if(conversationId===p.spec.id){p.state=conversationPhase;p.reaction=0;}
    else if(meeting&&partner&&meeting.kind==='conversation'&&meeting.stage!=='approach'){
@@ -101,19 +108,18 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
      });
      const seat=p.cycle===1||(p.cycle+index)%3===1?nearbySeats[0]:undefined;
      const child=p.spec.age<10,playing=child&&playPhase==='playing';
-     const itinerary=child?[50,28,51,42,6,39]:[48,49,52,42,54,45,44,28];
+     const itinerary=child?(navigation?.childItinerary||[50,28,51,42,6,39]):(navigation?.adultItinerary||[48,49,52,42,54,45,44,28]);
      const preferred=itinerary[(Math.floor(p.cycle/2)+index)%itinerary.length]!;
-     const playNodes=[48,49,51,49,48,50];
      const leader=siblings[0]!;const following=playing&&p===siblings[1];
      const node=playNodes[(following?Math.max(0,leader.playStep-1):p.playStep++)%playNodes.length]!;
      const spot=(playing?familySpots.find(s=>s.node===node):undefined)||
-      (child&&playPhase==='gathering'?familySpots.find(s=>s.node===(index===3?48:6)):undefined)||
+      (child&&playPhase==='gathering'?familySpots.find(s=>s.node===(index===3?gather[0]:gather[1])):undefined)||
       (p.cycle%6===0?available.find(s=>s.node===index):undefined)||seat||available.find(s=>s.node===preferred)||available[(p.cycle*7+index*3)%available.length];
      if(spot){p.destination=spot.node;p.activity=spot.activity;p.facing=spot.facing;p.seatHeight=spot.seatHeight||0;p.seatAnchor=spot.seatAnchor;p.pace=playing?(p.spec.age<5?1.65:1.9):p.cycle%5===0?1.12:1;p.route=familyRoute(p.node,spot.node);if(!p.route.length)p.wait=playing?.5:spot.stay;}
 
     }
     const next=p.route[0];if(next!==undefined){const [x,z]=familyNodes[next]!;delta.set(x-p.person.position.x,0,z-p.person.position.z);const distance=delta.length();
-     if(distance<.005&&separatedStep(p.person.position.x,p.person.position.z,delta.x,delta.z,p.spec.age<10?.22:.32,people.filter(q=>q!==p&&!q.riding).map(q=>({x:q.person.position.x,z:q.person.position.z,radius:q.spec.age<10?.22:.32})))===1){p.person.position.set(x,familyGroundHeight(x,z),z);p.node=next;p.route.shift();p.blocked=0;if(!p.route.length)p.wait=p.spec.age<10&&playPhase==='playing'?.6:(familySpots.find(s=>s.node===p.destination)?.stay||12)*(.8+(p.cycle%5)*.1);}
+     if(distance<.005&&separatedStep(p.person.position.x,p.person.position.z,delta.x,delta.z,p.spec.age<10?.22:.32,people.filter(q=>q!==p&&!q.riding&&(!navigation||Math.abs(q.person.position.y-p.person.position.y)<1.9)).map(q=>({x:q.person.position.x,z:q.person.position.z,radius:q.spec.age<10?.22:.32})))===1){p.person.position.set(x,navigation?familyNodes[next]![2]||0:familyGroundHeight(x,z),z);p.node=next;p.route.shift();p.blocked=0;if(!p.route.length)p.wait=p.spec.age<10&&playPhase==='playing'?.6:(familySpots.find(s=>s.node===p.destination)?.stay||12)*(.8+(p.cycle%5)*.1);}
      else {
       const base=p.spec.age<5?.72:p.spec.age<10?.88:p.spec.id==='anastasia'?.86:p.spec.id==='amelia'?.96:.9;
       const targetSpeed=Math.min(base*p.pace,p.route.length===1?Math.sqrt(3.6*distance):Infinity);
@@ -124,14 +130,14 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
       const turnPace=Math.max(0,Math.cos(turn));
       delta.multiplyScalar(Math.min(distance,travelled*turnPace)/distance);
       // Shared swept collision prevents wall/furniture penetration; wait and retry a blocked edge.
-      probe.copy(p.person.position);probe.y=1.65;
-      const bodies=people.filter(q=>q!==p&&!q.riding).map(q=>({x:q.person.position.x,z:q.person.position.z,radius:q.spec.age<10?.22:.32}));
+      probe.copy(p.person.position);probe.y=navigation?p.person.position.y+1.65:1.65;
+      const bodies=people.filter(q=>q!==p&&!q.riding&&(!navigation||Math.abs(q.person.position.y-p.person.position.y)<1.9)).map(q=>({x:q.person.position.x,z:q.person.position.z,radius:q.spec.age<10?.22:.32}));
       let fraction=separatedStep(probe.x,probe.z,delta.x,delta.z,p.spec.age<10?.22:.32,bodies);
       // A stable right-hand sidestep frees head-on paths without accumulated forces.
       if(fraction<.1){const side=delta.clone().set(-delta.z,0,delta.x).normalize().multiplyScalar(Math.min(.035,dt*.35));fraction=separatedStep(probe.x,probe.z,side.x,side.z,p.spec.age<10?.22:.32,bodies);delta.copy(side);}
       delta.multiplyScalar(fraction);collision(probe,delta);
       if(Math.hypot(probe.x-p.person.position.x,probe.z-p.person.position.z)<.001){p.blocked+=dt;if(p.blocked>2){p.route=[p.node,...familyRoute(p.node,p.destination)];p.wait=1+people.indexOf(p)*.3;p.blocked=0;}}
-      else {p.visualPace=Math.hypot(probe.x-p.person.position.x,probe.z-p.person.position.z)/Math.max(.001,dt)/(p.spec.age<10?.75:.9);p.person.position.set(probe.x,familyGroundHeight(probe.x,probe.z),probe.z);walking=true;p.blocked=0;}
+      else {p.visualPace=Math.hypot(probe.x-p.person.position.x,probe.z-p.person.position.z)/Math.max(.001,dt)/(p.spec.age<10?.75:.9);p.person.position.set(probe.x,navigation?probe.y-1.65:familyGroundHeight(probe.x,probe.z),probe.z);walking=true;p.blocked=0;}
       const target=heading;p.person.rotation.y+=Math.atan2(Math.sin(target-p.person.rotation.y),Math.cos(target-p.person.rotation.y))*(1-Math.exp(-dt*5));
      }
     }p.state=walking?(p.destination===people.indexOf(p)?'returning-home':'walking'):'idle';
@@ -162,5 +168,5 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
    animationAge.set(p.spec.id,animationDt);
    if(enabled&&animationDt>=animationInterval){animationAge.set(p.spec.id,0);p.visual?.update(animationDt,walking,p.reaction>0||p.state==='greeting',reduced,p.seatBlend,p.seatHeight,walking?Math.max(.15,p.visualPace):0,conversationId===p.spec.id?conversationPhase:p.state==='chatting'?'responding':p.state);}
   }return enabled;
- },dispose(){disposed=true;life.clear();assets?.dispose();childVisuals.forEach(v=>v.dispose());for(const p of people){p.visual?.mixer.stopAllAction();if(p.visual)p.visual.mixer.uncacheRoot(p.visual.mixer.getRoot());}for(const p of people){const i=solids.indexOf(p.target);if(i>=0)solids.splice(i,1);}root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
+ },dispose(){if(disposed)return;disposed=true;life.clear();assets?.dispose();childVisuals.forEach(v=>v.dispose());for(const p of people){p.visual?.mixer.stopAllAction();if(p.visual)p.visual.mixer.uncacheRoot(p.visual.mixer.getRoot());}for(const p of people){const i=solids.indexOf(p.target);if(i>=0)solids.splice(i,1);}root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}};
 }

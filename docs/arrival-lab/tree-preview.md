@@ -1,8 +1,8 @@
 # Tree of Life foundation — review handoff
 
-Open `/arrival-lab/tree-preview` (also through the application's DE/RU locale prefixes). `/arrival-lab` retains the original experience. Nothing was migrated, removed, published, or committed.
+Open `/arrival-lab/tree-preview` (also through the application's DE/RU locale prefixes). `/arrival-lab` retains the original experience and independent scene state. The latest integration is documented below; older dated sections describe prior iterations. No Git operations or publication were performed.
 
-Controls: WASD walks, dragging or arrow keys looks, E boards within three units of a station when grounded and walking, M opens the map. On-screen movement controls support touch. Follow pale radial paths to gold circular gateways. All eleven routes work in both directions. Drag during a ride for bounded look-around; arrival restores the forward heading. The overview button provides an elevated view of the whole tree. Return to Malkhut is an explicit recovery action, including during transit.
+Controls: WASD walks, Shift runs, dragging or arrow keys looks, Space jumps, E interacts/boards, and M opens the map. The original circular bottom dock provides map, optional mouse capture, settings, overview, contextual Malkhut return, and Original Arrival Lab access. Touch uses the original joystick and jump component. Map/settings dialogs suspend movement and release capture; closing restores movement-ready drag/keyboard controls. Mouse capture remains an explicit dock action, as in the current original implementation. Travel/recovery cannot interrupt an active Lightstream journey.
 
 ## Repository audit and implementation choice
 
@@ -151,3 +151,49 @@ Non-browser validation covers all 22 route directions, all station corridors at 
 Manual review is still required for inside/outside ribbon brightness, pulse speed and direction on return rides, transparent sorting, vessel comfort, arrival settling, all station/landmark paths, the ten silhouettes and proportions, Tiferet/Binah emphasis, overview/map consistency, reduced motion and distant-tier changes. Use `?diagnostics=1` for runtime measurements; no FPS result is asserted.
 
 Known limits: glow is simulated within ribbon width rather than screen-space bloom; reflective features use a static mineral material, not real reflections; storms are abstract sky-shader forms rather than volumetric weather; detail tiers switch with hysteresis but do not crossfade; exterior architecture is intentionally static and interiors remain reserved. Visual quality, daylight contrast and actual performance await user verification.
+
+
+## 2026-11-29 — Interaction restoration, family and Mango
+
+The Tiferet house geometry, island topology, existing routes, and original Arrival Lab scene were retained. The only home implementation change is an optional ray filter for contextual target selection.
+
+### Interaction and map
+
+Tree Preview reuses `createLook` (immediately available keyboard movement, camera-relative acceleration, drag look, arrow look, optional Pointer Lock, focus/interruption resets), the original `arrival.css` circular bottom dock/settings styling, Lucide icons, `TouchControls`, `EntityConversation` and `useWorldConversation`. The atlas follows `IslandMap`'s panel, scrollable zoom sheet, markers, close focus and keyboard trap with Tree topology content. No parallel navigation menu was added. Menu closure resumes drag/keyboard exploration; Pointer Lock can be explicitly selected again, matching the original controller's optional capture behavior.
+
+Removed permanent headings, upper-left island descriptions, upper-right actions, four movement buttons, instruction/status panel and movement instructions. Contextual ray-targeted actions and nearby station labels remain. Controls help and reduced-motion preferences live inside settings. Tiferet entrance recovery is available there while on Tiferet.
+
+The existing `visited` set remains authoritative. Completed physical Lightstream arrivals add to it; `arrival-tree-visited` stores the same set locally. Reads validate island IDs, tolerate malformed/unavailable storage, and merge rather than replace progress, including storage events from other tabs. Older Tree Preview versions kept discovery only in memory, so previously reloaded progress that was never stored cannot be recovered.
+
+Undiscovered nodes are visible but disabled. Clicking a discovered node invokes the same validated fast-travel commit: close UI/suspend input, reset jumping/support, change current island, move to its existing safe spawn, activate world detail and inhabitants, sync look, and resume input. Fast travel does not discover islands, cancel a Lightstream ride or traverse intermediate islands. Recovery and map travel reject active passenger ownership. Original Lightstream travel is retained unchanged.
+
+### Family and Mango
+
+`createFamily` accepts optional instance-local navigation. Its default remains the original graph and routine. Tiferet supplies world-transformed coordinates derived from the actual home, doorway/room plan, floor support, collision volumes and staircase treads. Bidirectional swept edge checks, reachable-component filtering and a measured sofa approach exclude wall/furniture shortcuts, missing floors and island edges. Existing graph search now caches adjacency by immutable edge-array identity using a WeakMap.
+
+The five existing identities, licensed adult/teen assets, procedural child visuals, calibrated heights, walk/sit/wave animations, proximity greetings, conversations, family-life reservations, sibling play, seated pauses and home returns remain. Only the routine's destinations/gather/play anchors change. The graph connects ground-floor rooms, all four upstairs personal rooms, hallways, stairs and a bounded outdoor area. Original-world rides and distant itineraries are intentionally omitted.
+
+Mango is a procedural young gray domestic cat with separate head, ears, eyes, muzzle, body, four articulated legs and a segmented tail. No breed or distinctive markings are invented. A deterministic autonomous routine alternates graph walking, sitting, lying/resting and observation; periodically chooses a safe position near family or the player; eases poses/gait and animates head/tail. Mango uses the conservatively sized human circulation graph and home movement/support owner. No jumping onto furniture, squeezing into cat-only spaces or new pet mechanics are implemented.
+
+Family and cat are created once per scene. Both stop simulation outside Tiferet and during Lightstream transit, resume the same objects on revisits, and dispose their owned resources idempotently. Delayed character assets are disposed without attaching to a removed scene. Scene objects, conversation state and assets are instantiated independently from the original world.
+
+Limitations: outdoor roaming is deliberately bounded around the home rather than covering every station path; only the audited adult sofa position supports family seating; Mango uses conservative human clearance. Adult/teen rendering and conversations retain the existing asset/provider availability requirements. Visual likeness, animation quality, doorway/stair congestion and actual frame performance require manual review.
+
+### Validation
+
+- Focused regression run: family, family-life, keyboard, touch, tree topology/Lightstream, house and new integration suites passed.
+- New integration cases cover persistence/corrupt storage, undiscovered/busy rejection, safe destinations, ordered lifecycle commit, connected/swept navigation including upper rooms and the rotated real house, five independently owned characters, continuous supported movement, inactive simulation, duplicate prevention, late asset cleanup, Mango anatomy/states/navigation, and idempotent resource disposal.
+- Full regression sweep: 34 of 40 test files passed. Six unchanged suites fail: `ascent` (incomplete Sky Tower stub), `origin`/`stair-route`/`works/works` (missing Sky Tower modules in harnesses), `intelligence` (destination-list expectation), and `spatial-integrity` (atmosphere route/response and stale extracted callback expectation). These failures are outside the changed integration.
+- Targeted strict TypeScript (including unchecked-index checks) passed for all changed TS modules and their dependencies. Vue virtual-code checks using the installed language core report zero mapped diagnostics for both changed components. Production Nuxt client/server build passed. Repository `tsc --noEmit -p .nuxt/tsconfig.app.json` remains blocked by 18 diagnostics in unchanged `sky-coaster.ts`, `sky-tower.ts`, `skytube.ts` and `server/api/portfolioAgent.post.ts`; no diagnostics point to the changed TypeScript modules.
+- No browser automation, Git operations, deployment or publication were used.
+
+Manual acceptance:
+
+1. Compare the original and preview dock, mouse capture/drag, keyboard movement, menu focus/Escape and touch joystick; confirm instructions appear only in settings and no former HUD remains.
+2. Discover islands through Lightstream, reload, verify disabled undiscovered markers, then fast-travel directly between discovered islands. Check all safe spawns, collision, camera headings, current markers, detail activation and reduced motion.
+3. Confirm map/recovery cannot interrupt a Lightstream ride; verify physical travel still works in both directions.
+4. Watch all five family members walk outdoors, through entrances/hallways, up/down the actual staircase, into personal rooms and toward the shared room. Check greetings, sibling play, sofa sitting and ray-targeted conversations, including wall occlusion.
+5. Watch Mango walk, approach people without occupying their exact position, sit, lie down, observe, and move its tail. Inspect proportions, floor contact and resting transitions.
+6. Leave/revisit Tiferet by both travel modes; confirm no duplicates, no inactive simulation and normal original-world behavior. Test slow/failed character asset loads and route unmount during loading. Inspect `?diagnostics=1` on target devices.
+
+Changed source files: `app/arrival-lab/tree/TreePreview.client.vue`, `app/arrival-lab/tree/TreeMap.vue`, `app/arrival-lab/tree/discovery.ts`, `app/arrival-lab/tree/fast-travel.ts`, `app/arrival-lab/tree/inhabitant-navigation.ts`, `app/arrival-lab/tree/mango.ts`, `app/arrival-lab/tree/integration.test.mjs`, `app/arrival-lab/tree/harmony/home.ts`, `app/arrival-lab/family.ts`, `app/arrival-lab/family-navigation.ts`, and this handoff document.

@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['architecture','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
- const source=await readFile(new URL(['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream|architecture)\1/g,"'./$2.mjs'"));
+for(const name of ['harmony-home','harmony-plan','architecture','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
+ const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
 const {islands,routes,islandById,onGround,progress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
@@ -115,4 +115,61 @@ test('Netzach scenic risers can be walked up with the existing support resolver'
  const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene()),landmark=w.root.getObjectByName('Netzach · landmark exterior'),jump=createJump(w.jumpSolids),p=new T.Vector3();let previousHeight=1.65;
  for(let j=0;j<=400;j++){p.set(0,0,26-j*.05).applyMatrix4(landmark.matrixWorld);p.y=previousHeight;jump.update(.02,p,1.65,true);previousHeight=p.y;assert.equal(jump.airborne,false);}
  assert.ok(p.y>2.4,'walkable raised overlook');w.dispose();
+});
+
+test('Tiferet staircase shares the actual walking and jump pipeline in both directions',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene()),home=w.home,jump=createJump(w.jumpSolids);
+ const p=home.root.localToWorld(new T.Vector3(1.9,1.65,12.5)),direction=new T.Vector3(0,0,-1).transformDirection(home.root.matrixWorld).multiplyScalar(.05);
+ let previous=p.y;
+ for(let n=0;n<205;n++){const floor=w.move(p,direction,'tiferet',jump.offset);jump.update(.02,p,floor,true);assert.equal(jump.airborne,false);assert.ok(Math.abs(p.y-previous)<=.175001);previous=p.y;}
+ assert.equal(p.y,5.85);
+ direction.negate();for(let n=0;n<205;n++){const floor=w.move(p,direction,'tiferet',jump.offset);jump.update(.02,p,floor,true);assert.equal(jump.airborne,false);assert.ok(Math.abs(p.y-previous)<=.175001);previous=p.y;}
+ assert.equal(p.y,1.65);w.dispose();
+});
+test('home activation yields to Lightstream and restores island detail when returning outdoors',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene()),home=w.home,tiferet=islandById('tiferet'),route=routes.find(r=>r.from==='tiferet'||r.to==='tiferet');
+ w.update(0,'tiferet',home.entrance());assert.equal(home.active,true);assert.equal(w.activity().islands.hod,'DORMANT');
+ w.update(1,'tiferet',home.entrance(),route.id,route.from===tiferet.id?route.to:route.from);assert.equal(home.active,false);assert.equal(home.exterior.visible,true);
+ w.update(2,'tiferet',new T.Vector3(...tiferet.spawn));assert.equal(home.active,false);assert.equal(w.activity().islands.hod,'REDUCED');
+ w.update(3,'tiferet',home.entrance());assert.equal(home.active,true);const p=home.root.localToWorld(new T.Vector3(0,1.65,18.5)),d=new T.Vector3(0,0,1).transformDirection(home.root.matrixWorld).multiplyScalar(.1);
+ for(let n=0;n<200;n++){w.move(p,d,'tiferet');assert.ok(w.canWalk(p));}w.update(4,'tiferet',p);assert.equal(home.active,false);w.dispose();
+});
+
+test('all 22 actual portal rings share tube centers, radii, cross-sections and endpoint tangents',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs')),{streamSection}=await import(join(temp,'lightstream.mjs')),w=createTreeWorld(new T.Scene()),portals=[];
+ w.root.updateMatrixWorld(true);w.root.traverse(o=>{if(o.userData.lightstreamPortal)portals.push(o);});assert.equal(portals.length,routes.length*2);
+ for(const portal of portals){const {routeId,endpoint}=portal.userData.lightstreamPortal,n=w.lightstream.networks.find(n=>n.route.id===routeId),route=n.route,center=route.curve.getPointAt(endpoint),tangent=route.curve.getTangentAt(endpoint),worldCenter=portal.getWorldPosition(new T.Vector3());
+  assert.ok(worldCenter.distanceTo(center)<1e-8);assert.ok(new T.Vector3(0,0,1).applyQuaternion(portal.getWorldQuaternion(new T.Quaternion())).dot(tangent)>.999999);assert.equal(portal.geometry.parameters.radius,streamSection.radius);
+  // Average the radial vertices of the ACTUAL torus to recover its circular centerline.
+  const torus=portal.geometry.getAttribute('position'),radial=portal.geometry.parameters.radialSegments,tubular=portal.geometry.parameters.tubularSegments,ring=[];
+  for(let i=0;i<tubular;i++){const p=new T.Vector3();for(let j=0;j<radial;j++)p.add(new T.Vector3().fromBufferAttribute(torus,j*(tubular+1)+i));ring.push(p.divideScalar(radial).applyMatrix4(portal.matrixWorld));}
+  const tube=n.tunnel.geometry.getAttribute('position'),offset=endpoint*streamSection.segments*(streamSection.radialSegments+1),mean=new T.Vector3();
+  for(let j=0;j<streamSection.radialSegments;j++){const p=new T.Vector3().fromBufferAttribute(tube,offset+j);mean.add(p);assert.ok(Math.min(...ring.map(q=>q.distanceTo(p)))<.0001,'portal and tube circular sections coincide');assert.ok(Math.abs(p.clone().sub(center).dot(tangent))<.0001);}
+  assert.ok(mean.divideScalar(streamSection.radialSegments).distanceTo(center)<.0001);
+  const ribbon=n.ribbons.geometry.getAttribute('position');for(let strand=0;strand<8;strand++)for(const edge of [0,1]){const index=(strand*129+endpoint*128)*2+edge,p=new T.Vector3().fromBufferAttribute(ribbon,index).sub(center);assert.ok(Math.abs(p.dot(tangent))<.0001);assert.ok(Math.abs(p.length()-streamSection.strandRadius)<.0001);}
+ }
+ w.dispose();
+});
+test('decorative rings use the same transported section frames, including unequal endpoint elevations',async()=>{
+ const {createLightstream,lightstreamSection,portalAttachment,streamSection}=await import(join(temp,'lightstream.mjs')),root=new T.Group(),stream=createLightstream(root);
+ for(const n of stream.networks)for(let j=0;j<17;j++){const matrix=new T.Matrix4();n.rings.getMatrixAt(j,matrix);const center=new T.Vector3().setFromMatrixPosition(matrix),section=lightstreamSection(n.route,j/16),normal=new T.Vector3(0,0,1).transformDirection(matrix);assert.ok(center.distanceTo(section.center)<.0001);assert.ok(normal.dot(section.tangent)>.999999);assert.equal(n.rings.geometry.parameters.radius,streamSection.radius);}
+ for(const height of [-18,7,38]){const start=new T.Vector3(12,1.65,22),end=new T.Vector3(70,height,-90),curve=new T.CubicBezierCurve3(start,new T.Vector3(25,26,-5),new T.Vector3(55,height+18,-65),end),route={...routes[0],start,end,curve};
+  const tube=new T.TubeGeometry(curve,streamSection.segments,streamSection.radius,streamSection.radialSegments,false),positions=tube.getAttribute('position');
+  for(const endpoint of [0,1]){const frame=portalAttachment(route,endpoint),offset=endpoint*streamSection.segments*(streamSection.radialSegments+1),center=new T.Vector3();for(let j=0;j<streamSection.radialSegments;j++){const p=new T.Vector3().fromBufferAttribute(positions,offset+j);center.add(p);assert.ok(Math.abs(p.clone().sub(frame.center).dot(frame.tangent))<.00001);}assert.ok(center.divideScalar(streamSection.radialSegments).distanceTo(frame.center)<.00001);assert.ok(Math.abs(frame.platform.y-(frame.center.y-1.65+.08))<1e-9);}
+  tube.dispose();
+ }
+ const {disposeTree}=await import(join(temp,'world.mjs'));disposeTree(root);
+});
+test('visible tunnel centerline remains the unmodified passenger trajectory in both directions',async()=>{
+ for(const route of routes)for(const from of [route.from,route.to]){const p=createPassenger(),camera=new T.PerspectiveCamera();camera.position.copy(from===route.from?route.start:route.end);assert.ok(p.start(route,from,camera));
+  for(let j=0;j<2000&&p.active;j++){p.update(.05,camera,false);if(p.active){const u=from===route.from?progress(p.progress):1-progress(p.progress);assert.ok(camera.position.distanceTo(route.curve.getPointAt(u))<1e-8);}}
+  assert.equal(p.owner,'walk');assert.ok(camera.position.distanceTo(from===route.from?route.end:route.start)<1e-8);
+ }
+});
+test('a real jump onto a bedroom mattress lands on the visible furniture surface',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene()),h=w.home,jump=createJump(w.jumpSolids),p=h.root.localToWorld(new T.Vector3(-13.75,5.85,9.5));
+ const direction=new T.Vector3(-1,0,0).transformDirection(h.root.matrixWorld).multiplyScalar(.08);jump.request();let travelled=0;
+ for(let n=0;n<120;n++){const d=jump.offset>.7&&travelled<1.2?direction:new T.Vector3();const before=p.clone(),floor=w.move(p,d,'tiferet',jump.offset);travelled+=before.distanceTo(p);jump.update(.02,p,floor,true);}
+ assert.ok(travelled>1.1,'walked onto the bed while airborne');
+ assert.ok(Math.abs(p.y-(4.2+.605+1.65))<.001,`standing on the visible mattress: ${p.y}`);assert.equal(jump.airborne,false);w.dispose();
 });
