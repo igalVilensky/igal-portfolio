@@ -58,3 +58,11 @@ test('mouse look is direct, clamps pitch, preserves mode orientation and camera-
   doc.pointerLockElement=canvas;look.setEnabled(false);assert.equal(doc.pointerLockElement,null);
  }finally{look.dispose();globalThis.window=oldWindow;globalThis.document=oldDocument;}
 });
+test('touch dragging rotates both axes alongside joystick movement and cleans up cancelled gestures',()=>{
+ const previousWindow=globalThis.window,previousDocument=globalThis.document;globalThis.window=new EventTarget();globalThis.document=new EventTarget();const canvas=new EventTarget(),camera=new T.PerspectiveCamera();canvas.focus=()=>{};canvas.setPointerCapture=()=>{};let actions=0;
+ const look=exports.createLook(camera,canvas,{activate(){actions++;},hover(){},escape(){},manual(){},jump(){}});
+ function pointer(type,x=0,y=0,id=7){const e=new Event(type);Object.assign(e,{pointerId:id,pointerType:'touch',button:0,clientX:x,clientY:y});canvas.dispatchEvent(e);}
+ try{look.restore(0,0);for(let i=0;i<8;i++){look.analog(0,-1);const yaw=look.yaw,pitch=look.pitch;pointer('pointerdown');pointer('pointermove',40,20);assert.ok(look.yaw<yaw);assert.ok(look.pitch<pitch);assert.ok(look.movement(.05).active);pointer('pointerup',40,20);assert.equal(actions,0);}
+ pointer('pointerdown');pointer('pointercancel');const yaw=look.yaw;pointer('pointermove',100,100);assert.equal(look.yaw,yaw);look.stop();assert.equal(look.movement(.1).active,false);look.dispose();pointer('pointerdown');pointer('pointermove',150,150);assert.equal(look.yaw,yaw);
+ }finally{look.dispose();globalThis.window=previousWindow;globalThis.document=previousDocument;}
+});

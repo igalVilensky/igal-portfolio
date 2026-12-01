@@ -22,6 +22,7 @@ import {createTreeWorld} from './world';
 import {createFirmament} from './firmament';
 import {createPassenger} from './passenger';
 import {copy} from './copy';
+import {companionCopy} from './harmony/companion-copy';
 import {activityCopy} from './harmony/activity-copy';
 import {groups,presets,patterns,palettes,preset,createBasketballAim,type Preset} from './harmony/activities';
 import {homeCopy,photoAssets,type PersonId} from './harmony/plan';
@@ -54,6 +55,8 @@ const homeText=computed(()=>homeCopy[lang.value]);
 const homeNear=ref(false),homeTarget=ref<{id:string;title:string;body:string;person?:PersonId;status?:string}>(),inspection=ref<typeof homeTarget.value>();
 const activity=ref<ReturnType<ReturnType<typeof import('./harmony/activities').createActivities>['update']>>();
 const lightState=ref<ReturnType<typeof import('./harmony/activities').lighting>>();
+const companionText=computed(()=>companionCopy[lang.value]);
+const mangoTarget=ref(false);
 const activityText=computed(()=>activityCopy[lang.value]);
 function saveLights(){const a=world?.home?.activities;if(a&&lightState.value){Object.assign(a.state,lightState.value);a.save();}}
 function lightPanelToggle(event:Event){const open=(event.currentTarget as HTMLDetailsElement).open;if(open){look?.setEnabled(false);releasePointer();}else resume();}
@@ -65,9 +68,9 @@ function resetBall(){endBasketballAim();basketballEngaged.value=true;renderer?.d
 function basketballMode(round:boolean){endBasketballAim(false);basketballEngaged.value=true;if(round)world?.home?.activities.startRound();else world?.home?.activities.free();renderer?.domElement.focus({preventScroll:true});}
 function pickupBall(){void basketballSession?.enter();}
 function throwBall(){const home=world?.home,a=home?.activities;if(!home||!a?.charging)return;const d=camera.getWorldDirection(new T.Vector3());home.root.updateMatrixWorld();d.transformDirection(home.root.matrixWorld.clone().invert());a.release(d);endBasketballAim(false);}
-function inspect(){if(world?.home?.activities.held)return true;if(activity.value?.near&&!activity.value.done){pickupBall();return true;}if(!homeTarget.value)return false;world?.home?.activate(homeTarget.value.id);if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
+function inspect(){if(world?.home?.activities.held)return true;if(activity.value?.near&&!activity.value.done){pickupBall();return true;}if(!homeTarget.value)return false;if(world?.home?.activate(homeTarget.value.id,camera))return true;if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
 function closeInspection(){inspection.value=undefined;resume();}
-function interact(x=0,y=0,center=true){if(world?.home?.activities.held)return;updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(activity.value?.directorNear){const panel=host.value?.querySelector<HTMLDetailsElement>('.light-console');if(panel){panel.open=true;panel.querySelector('summary')?.focus();}return;}if(eligibility().accepted)board();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
+function interact(x=0,y=0,center=true){if(world?.home?.activities.held)return;updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(activity.value?.directorNear){const panel=host.value?.querySelector<HTMLDetailsElement>('.light-console');if(panel){panel.open=true;panel.querySelector('summary')?.focus();}return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
 function homeRecovery(){if(!world?.home||riding.value||current.value!=='tiferet')return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
 const currentIsland=computed(()=>islandById(current.value));
 const connections=computed(()=>routes.filter(r=>r.from===current.value||r.to===current.value));
@@ -98,9 +101,10 @@ function key(e:KeyboardEvent){
  if(e.code==='Space'&&acceptsWorldKey(e.target)&&!(e.target as HTMLElement)?.closest('button,a')){e.preventDefault();if(!e.repeat)requestJump();return;}
  if(e.defaultPrevented||inspection.value||settings.value||activePerson.value)return;if((e.target as HTMLElement)?.closest('input,select,button,a,textarea,[contenteditable=true],[role=dialog]'))return;if(e.code==='KeyM'){e.preventDefault();toggleMap();}}
 function refreshTargets(){
- npcTarget.value=undefined;
+ npcTarget.value=undefined;mangoTarget.value=false;
  const free=current.value==='tiferet'&&!riding.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value;
  homeTarget.value=free?world?.home?.nearest(camera.position,lang.value,aim):undefined;
+ if(free&&mango&&mango.root.position.distanceTo(camera.position)<2.5&&aim.intersectObject(mango.root,true).length){const hit=aim.intersectObject(mango.root,true)[0]!;mangoTarget.value=!world?.home?.obstacles.some(o=>{const h=aim.intersectObject(o.mesh,false)[0];return h&&h.distance<hit.distance-.05;});}
  if(!free||world?.home?.activities.held){homeTarget.value=undefined;return;}let distance=3.5;
  for(const p of family?.people||[]){const hit=aim.intersectObject(p.target,false)[0];if(!hit||hit.distance>=distance)continue;const block=world?.home?.obstacles.some(o=>{const h=aim.intersectObject(o.mesh,false)[0];return h&&h.distance<hit.distance;});if(!block){npcTarget.value={id:p.spec.id as EntityId,name:p.spec.name};distance=hit.distance;}}
 }
@@ -121,22 +125,23 @@ onMounted(()=>{
  const up=()=>{dragging=false;};
  for(const [name,handler] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['lostpointercapture',up]] as const){canvas.addEventListener(name,handler as EventListener);removers.push(()=>canvas.removeEventListener(name,handler as EventListener));}
  scene.add(new T.HemisphereLight('#e7f5ff','#77715d',2.7));const sun=new T.DirectionalLight('#fff1d6',2.5);sun.position.set(-250,600,150);scene.add(sun);
- world=createTreeWorld(scene);if(world.home){const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation);mango=createMango(scene,navigation);}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);
+ world=createTreeWorld(scene);if(world.home){const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);
  debug.value=new URLSearchParams(location.search).has('diagnostics');
  if(debug.value){diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({world:'tree-preview',current:current.value,owner:passenger.owner,activity:world?.activity()}));}
  look=createLook(camera,canvas,{activate:(x,y,center)=>interact(x,y,center),target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{pointerLocked.value=locked;if(locked)mouseUnavailable.value=false;basketballSession?.lockChanged(locked);}});syncLook();
- basketballSession=createBasketballAim({pickup:()=>{const success=!!world?.home?.activities.pickup();if(success){jump.reset();basketballEngaged.value=true;}return success;},reset:()=>world?.home?.activities.reset(),focus:()=>canvas.focus({preventScroll:true}),stop:()=>look?.stop(),isLocked:()=>document.pointerLockElement===canvas,lock:()=>look!.lock(),unlock:()=>look?.unlock(),changed:(active,fallback)=>{basketballAim.value=active;aimFallback.value=fallback;}});
+ basketballSession=createBasketballAim({pickup:()=>{const success=!!world?.home?.activities.pickup();if(success){jump.reset();basketballEngaged.value=true;}return success;},reset:()=>world?.home?.activities.reset(),focus:()=>canvas.focus({preventScroll:true}),stop:()=>look?.stop(),isLocked:()=>document.pointerLockElement===canvas,lock:()=>look!.lock(),touch:()=>touchMode.value,unlock:()=>look?.unlock(),changed:(active,fallback)=>{basketballAim.value=active;aimFallback.value=fallback;}});
  media=matchMedia('(prefers-reduced-motion: reduce)');motionChange();media.addEventListener('change',motionChange);
  resize=new ResizeObserver(()=>{if(!host.value||!renderer)return;const w=host.value.clientWidth,h=host.value.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();});resize.observe(host.value!);
  window.addEventListener('keydown',key,true);
  const upBall=(e:KeyboardEvent)=>{if(e.code==='Space'&&world?.home?.activities.held){e.preventDefault();e.stopImmediatePropagation();throwBall();}};
- const downBall=(e:PointerEvent)=>{if(e.button===0&&world?.home?.activities.held){e.preventDefault();e.stopImmediatePropagation();canvas.focus({preventScroll:true});world.home.activities.startCharge();}};
+ const downBall=(e:PointerEvent)=>{if(e.pointerType!=='touch'&&e.button===0&&world?.home?.activities.held){e.preventDefault();e.stopImmediatePropagation();canvas.focus({preventScroll:true});world.home.activities.startCharge();}};
  const aimBall=(e:PointerEvent)=>{if(!basketballAim.value||!world?.home?.activities.held||document.pointerLockElement===canvas)return;if(e.pointerType==='touch')return;e.stopImmediatePropagation();look?.restore(look.yaw-e.movementX*.0022,T.MathUtils.clamp(look.pitch-e.movementY*.0022,-1.3,1.3));};
- const releaseBall=(e:PointerEvent)=>{if(e.button!==0||!world?.home?.activities.charging)return;e.preventDefault();e.stopImmediatePropagation();throwBall();};
+ const releaseBall=(e:PointerEvent)=>{if(e.pointerType==='touch'||e.button!==0||!world?.home?.activities.charging)return;e.preventDefault();e.stopImmediatePropagation();throwBall();};
+ const pointerCancelBall=(e:PointerEvent)=>{if(e.pointerType==='touch')world?.home?.activities.cancelCharge();else endBasketballAim();};
  const cancelBall=()=>{if(basketballAim.value)endBasketballAim();};
  const hiddenBall=()=>{if(document.hidden)cancelBall();};
- window.addEventListener('keyup',upBall,true);canvas.addEventListener('pointerdown',downBall,true);canvas.addEventListener('pointermove',aimBall,true);window.addEventListener('pointerup',releaseBall,true);window.addEventListener('pointercancel',cancelBall,true);window.addEventListener('blur',cancelBall);document.addEventListener('visibilitychange',hiddenBall);
- removers.push(()=>{endBasketballAim();window.removeEventListener('keyup',upBall,true);canvas.removeEventListener('pointerdown',downBall,true);canvas.removeEventListener('pointermove',aimBall,true);window.removeEventListener('pointerup',releaseBall,true);window.removeEventListener('pointercancel',cancelBall,true);window.removeEventListener('blur',cancelBall);document.removeEventListener('visibilitychange',hiddenBall);});
+ window.addEventListener('keyup',upBall,true);canvas.addEventListener('pointerdown',downBall,true);canvas.addEventListener('pointermove',aimBall,true);window.addEventListener('pointerup',releaseBall,true);window.addEventListener('pointercancel',pointerCancelBall,true);window.addEventListener('blur',cancelBall);document.addEventListener('visibilitychange',hiddenBall);
+ removers.push(()=>{endBasketballAim();window.removeEventListener('keyup',upBall,true);canvas.removeEventListener('pointerdown',downBall,true);canvas.removeEventListener('pointermove',aimBall,true);window.removeEventListener('pointerup',releaseBall,true);window.removeEventListener('pointercancel',pointerCancelBall,true);window.removeEventListener('blur',cancelBall);document.removeEventListener('visibilitychange',hiddenBall);});
  if(world.home)lightState.value={...world.home.activities.state};ready.value=true;
  const frame=(now:number)=>{
  raf=requestAnimationFrame(frame);const dt=Math.min(.05,previous?(now-previous)/1000:0);previous=now;if(document.hidden){diagnostics?.reset();return;}elapsed+=dt;diagnostics?.beginFrame(now);diagnostics?.phase('movement');
@@ -146,6 +151,7 @@ onMounted(()=>{
  jump.update(dt,camera.position,floorEye,true);
  }
  const a=world?.home?.activities;if(a){activity.value=a.update(dt,camera,reduced.value,current.value==='tiferet'&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(basketballAim.value&&!activity.value?.held)endBasketballAim(false);if(!activity.value?.inPlay)basketballEngaged.value=false;}
+ world?.home?.domestic.update(dt,camera,reduced.value);
  homeNear.value=current.value==='tiferet'&&!!world?.home?.active;
  if(!overview.value)marker.value={x:50+camera.position.x/8,y:8+(camera.position.z+1000)/16};const state=eligibility();near.value=state.accepted?state.nearest!.route.id:'';
  if(debug.value)debugState.value={island:current.value,station:state.nearest?.route.id||'',destination:state.destination||'',distance:state.nearest?.distance||0,accepted:state.accepted,reason:state.reason,owner:passenger.owner,route:passenger.route?.id||'',progress:passenger.progress};
@@ -177,7 +183,7 @@ onBeforeUnmount(cleanup);
    <label><input v-model="reduced" type="checkbox">{{text.motion}}</label><button v-if="current==='tiferet'" @click="toggleSettings();homeRecovery()">{{homeText.return}}</button>
   </section>
   <div v-if="failed" class="notice" role="alert">{{ text.failed }}</div><div v-else-if="!ready" class="notice" role="status">{{ text.loading }}</div>
-  <button v-if="ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||npcTarget||homeTarget||activity?.directorNear)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{activity?.directorNear?activityText.lights:near?text.ride+' '+neighbor(routes.find(r=>r.id===near)!).names[lang]:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
+  <button v-if="ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||mangoTarget||npcTarget||homeTarget||activity?.directorNear)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{activity?.directorNear?activityText.lights:near?text.ride+' '+neighbor(routes.find(r=>r.id===near)!).names[lang]:mangoTarget?companionText.pet:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
   <TouchControls v-if="ready&&touchMode&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson" :label="navCopy.keys" help="" jump-label="↑" @move="(x,z,fast)=>look?.analog(x,z,fast)" @jump="requestJump"/>
   <p v-if="mouseUnavailable" class="arrival-mouse-note" role="status">{{navCopy.cameraError}}</p>
   <EntityConversation v-if="activePerson" :entity="activePerson" :locale="lang" :messages="encounter.messages.value" :pending="encounter.pending.value" :error="encounter.error.value" @ask="q=>encounter.ask(q,lang)" @close="closeEncounter"/>
@@ -195,11 +201,12 @@ onBeforeUnmount(cleanup);
    <button @click="toggleMoon">{{activityText.mobile}}</button>
   </details>
   <div v-if="activity?.inPlay&&(activity.near||activity.held||basketballEngaged)" class="basketball-ui" :class="{'is-aiming':activity.held}">
-   <div v-if="activity.held" class="aim-instructions">{{aimFallback?activityText.fallback:activityText.help}}</div>
+   <div v-if="activity.held" class="aim-instructions">{{touchMode?companionText.touchBasket:aimFallback?activityText.fallback:activityText.help}}</div>
    <div v-if="activity.held" class="ball-reticle" aria-hidden="true">＋<meter min="0" max="1" :value="activity.charge"/></div>
    <div class="basketball-status">
     <button v-if="!activity.held" @click="resetBall">{{activityText.reset}}</button>
     <button v-if="activity.near&&!activity.done" class="ball-pickup" @click="pickupBall">{{activityText.pickup}}</button>
+    <button v-if="activity.held&&touchMode" @pointerdown.stop.prevent="(e)=>{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);world?.home?.activities.startCharge()}" @pointerup.stop.prevent="throwBall" @pointercancel="world?.home?.activities.cancelCharge()" @lostpointercapture="world?.home?.activities.cancelCharge()">{{companionText.shoot}}</button>
     <p v-if="activity.held" class="sr-only">{{activityText.charge}} {{Math.round(activity.charge*100)}}%</p>
     <p v-if="activity.success||activity.done" role="status">{{activity.done?activityText.done:activityText.success}}</p>
     <details v-if="!activity.held" class="basketball-options"><summary>{{activity.round?activityText.round:activityText.free}} · {{activityText.score}} {{activity.score}} · {{activityText.shots}} {{activity.shots}}{{activity.round?' / 5':''}}</summary>

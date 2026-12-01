@@ -1,3 +1,4 @@
+import {createDomestic} from './domestic';
 import {createActivities} from './activities';
 import * as T from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -159,7 +160,8 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  box(2.1,1.1,.08,8.6,1.65,6.25,ink,true);round(2.8,.5,.5,8.6,.25,6.5,oak,true);
  // Cabinets stay to the right of the protected hall approach, not in front of any doorway.
  for(const x of [10,12,14]){box(1.85,.88,.7,x,.44,3.7,oak,true);box(1.9,.08,.76,x,.92,3.7,stone,true);box(1.8,.65,.35,x,2.25,3.6,linen,true);}
- box(1.2,2.5,.8,15.55,1.25,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
+ // Existing refrigerator footprint, now with a visible interior and hinged front.
+ box(.08,2.5,.8,15,1.25,3.7,linen,true);box(.08,2.5,.8,16.1,1.25,3.7,linen,true);box(1.2,2.5,.08,15.55,1.25,3.32,linen,true);for(const y of [.12,1.02,1.75,2.46])box(1.1,.06,.75,15.55,y,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
  round(3,.9,1.1,13.3,.45,6.8,oak,true);round(3.15,.08,1.2,13.3,.94,6.8,stone,true);
  table(14,10.7,3.2,1.6);for(const x of [13,15]){chair(x,9.3,0,linen);chair(x,12.1,0,linen);}pendant(14,10.7);pendant(13.3,6.8);
  plant(16.5,13,.8,interior);shelf(11.5,13.4,2.4);round(.8,.5,.8,6,.25,12.8,clay,true);
@@ -211,6 +213,9 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
  for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
 
+ const domestic=createDomestic(interior);
+ // Conservative foliage footprint; registered before the shared navigation graph is built.
+ const treeBounds=new T.Box3(new T.Vector3(15.7,0,7.7),new T.Vector3(17.5,.28,9.5));domestic.stand.userData.noCollision=false;obstacles.push({bounds:treeBounds,mesh:domestic.stand});
  const activities=createActivities(interior,obstacles);
  const loader:PhotoLoader|undefined=options.photoLoader||(typeof document!=='undefined'?{load(url,onLoad,onError){new T.TextureLoader().load(url,onLoad,undefined,onError);}}:undefined);
  function loadPhotos(){if(loaded||!loader||disposed)return;loaded=true;
@@ -226,7 +231,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function toLocal(p:T.Vector3){root.updateWorldMatrix(true,false);inverse.copy(root.matrixWorld).invert();return local.copy(p).applyMatrix4(inverse);}
  function nearby(p:T.Vector3,margin=0){const q=toLocal(p);return insideRect(q.x,q.z,[-24,27,-19,37],margin);}
  function floorEye(p:T.Vector3,offset=0){const q=toLocal(p);return localSupport(q.x,q.z,q.y-1.65-offset)+1.65;}
- function blocked(x:number,y:number,z:number){return obstacles.some(({bounds:b})=>x>b.min.x-playerRadius&&x<b.max.x+playerRadius&&z>b.min.z-playerRadius&&z<b.max.z+playerRadius&&y+1.92>b.min.y&&y+.18<b.max.y);}
+ function blocked(x:number,y:number,z:number){return domestic.blocks(x,y,z,playerRadius)||obstacles.some(({bounds:b})=>x>b.min.x-playerRadius&&x<b.max.x+playerRadius&&z>b.min.z-playerRadius&&z<b.max.z+playerRadius&&y+1.92>b.min.y&&y+.18<b.max.y);}
  function canWalk(p:T.Vector3){const q=toLocal(p);return !blocked(q.x,q.y-1.65,q.z);}
  function move(p:T.Vector3,delta:T.Vector3,offset=0){
   toLocal(p);const q=local.clone(),d=delta.clone().transformDirection(inverse).multiplyScalar(delta.length());d.y=0;
@@ -244,11 +249,12 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function update(p:T.Vector3,enabled=true){if(disposed)return false;const q=toLocal(p),enter=insideRect(q.x,q.z,[-22,24,-18,20],active?7:2);active=enabled&&enter;interior.visible=active;if(active)loadPhotos();return active;}
  function nearest(p:T.Vector3,lang:Locale,aim?:T.Raycaster){if(!active||disposed)return undefined;toLocal(p);let best:HomeTarget|undefined,bestDistance=3.5;
   for(const t of targets){if(aim&&!aim.intersectObject(t.mesh,true).length)continue;const distance=t.position.distanceTo(local);if(distance>=bestDistance)continue;const direction=t.position.clone().sub(local).normalize(),ray=new T.Ray(local.clone(),direction),hit=new T.Vector3();const occluded=obstacles.some(({bounds})=>ray.intersectBox(bounds,hit)&&hit.distanceTo(local)<distance-.25);if(!occluded){best=t;bestDistance=distance;}}
+  const prop=domestic.nearest(p,lang,aim);if(prop&&(!best||prop.position.distanceTo(p)<bestDistance)){const start=toLocal(p).clone(),end=root.worldToLocal(prop.position.clone()),ray=new T.Ray(start,end.clone().sub(start).normalize()),hit=new T.Vector3();if(!obstacles.some(({bounds,mesh})=>!prop.mesh.getObjectById(mesh.id)&&ray.intersectBox(bounds,hit)&&hit.distanceTo(start)<start.distanceTo(end)-.4))return prop;}
   if(!best)return undefined;const c=homeCopy[lang];return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
  }
- function activate(id:string){if(id!=='play-blocks')return;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
+ function activate(id:string,camera?:T.Camera){if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=q.y>upperHeight+1?1:0;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
- function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;activities.dispose();root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {activities,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;activities.dispose();domestic.dispose();root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ return {activities,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

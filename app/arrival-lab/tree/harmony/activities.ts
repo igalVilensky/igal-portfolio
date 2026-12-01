@@ -7,6 +7,23 @@ export const hoop=new T.Vector3(-5.05,2.55,8),radius=.12,rimRadius=.36;
 export const ballSpawn=new T.Vector3(-8,.82,8);
 export type BallPhase='idle'|'holding'|'charging'|'inFlight'|'resting'|'scored'|'resetting';
 export function throwSpeed(charge:number){return 4.5+T.MathUtils.clamp(charge,0,1)*4.5;}
+/** A small aiming cone chooses a real descending ballistic arc; inaccurate throws remain free. */
+export function shotVelocity(position:T.Vector3,direction:T.Vector3,charge:number){
+ const raw=direction.clone().normalize().multiplyScalar(throwSpeed(charge));
+ const delta=hoop.clone().sub(position),distance=Math.hypot(delta.x,delta.z);
+ if(distance<1.3||distance>6.5||position.y<.8||position.y>2.2)return raw;
+ const apex=3.35+T.MathUtils.clamp(charge,0,1)*.12;
+ const vy=Math.sqrt(2*9.81*(apex-position.y));
+ const time=vy/9.81+Math.sqrt(2*(apex-hoop.y)/9.81);
+ const aimed=new T.Vector3(delta.x/time,vy,delta.z/time);
+ const horizontal=new T.Vector3(direction.x,0,direction.z);
+ if(horizontal.lengthSq()<.01)return raw;
+ const yaw=horizontal.normalize().angleTo(new T.Vector3(delta.x,0,delta.z).normalize());
+ const pitch=Math.atan2(direction.y,Math.hypot(direction.x,direction.z));
+ const ideal=Math.atan2(vy,distance/time);
+ // No attraction after launch and no assistance through walls or at very low/high aim.
+ return yaw<.13&&Math.abs(pitch-ideal)<.32?aimed:raw;
+}
 export function downward(a:T.Vector3,b:T.Vector3){if(a.y<=hoop.y||b.y>hoop.y)return false;const t=(a.y-hoop.y)/(a.y-b.y);return Math.hypot(T.MathUtils.lerp(a.x,b.x,t)-hoop.x,T.MathUtils.lerp(a.z,b.z,t)-hoop.z)<rimRadius-radius-.015;}
 export function inActivityRoom(p:T.Vector3,room:'adriel'|'play'){return p.x>(room==='play'?-18:4)&&p.x<(room==='play'?-4:18)&&p.z>3&&p.z<14&&p.y>(room==='play'?0:4.2)&&p.y<(room==='play'?3.96:8.16);}
 /** Local-space controller. Only the owner calls tick; no DOM, renderer or clock dependency. */
@@ -25,7 +42,7 @@ export function createBasketball(obstacles:readonly {bounds:T.Box3}[]){
  function holdAt(p:T.Vector3){if(held())position.copy(p);}
  function startCharge(){if(phase==='holding')phase='charging';}
  function cancelCharge(){if(phase==='charging')phase='holding';charge=0;}
- function release(direction:T.Vector3){if(!held()||!Number.isFinite(direction.lengthSq())||direction.lengthSq()<.001)return false;velocity.copy(direction).normalize().multiplyScalar(throwSpeed(charge));phase='inFlight';shots++;scored=false;charge=0;age=quiet=acc=0;return true;}
+ function release(direction:T.Vector3){if(!held()||!Number.isFinite(direction.lengthSq())||direction.lengthSq()<.001)return false;velocity.copy(shotVelocity(position,direction,charge));phase='inFlight';shots++;scored=false;charge=0;age=quiet=acc=0;return true;}
  function reflect(n:T.Vector3,bounce=.62){const v=velocity.dot(n);if(v<0)velocity.addScaledVector(n,-(1+bounce)*v);}
  function collideBox(b:T.Box3){const near=position.clone().clamp(b.min,b.max),n=position.clone().sub(near);let d=n.length();if(d>=radius)return;
   if(d<1e-8){ // Resolve embedded starts through the nearest face as well as ordinary surface contacts.
@@ -48,10 +65,10 @@ export function createBasketball(obstacles:readonly {bounds:T.Box3}[]){
  return {position,velocity,pickup,accessible,holdAt,startCharge,cancelCharge,release,reset,tick,get phase(){return phase;},get held(){return held();},get charging(){return phase==='charging';},get charge(){return charge;},get score(){return score;},get shots(){return shots;},get round(){return round;},get done(){return done();},get success(){return feedback>0;},startRound(){reset();score=shots=0;round=true;},free(){reset();score=shots=0;round=false;}};
 }
 /** Gesture-initiated aiming ownership; pointer denial and asynchronous cancellation are explicit. */
-export function createBasketballAim(deps:{pickup:()=>boolean;reset:()=>void;focus:()=>void;stop:()=>void;isLocked:()=>boolean;lock:()=>Promise<boolean>;unlock:()=>void;changed:(active:boolean,fallback:boolean)=>void}){
+export function createBasketballAim(deps:{pickup:()=>boolean;reset:()=>void;focus:()=>void;stop:()=>void;isLocked:()=>boolean;lock:()=>Promise<boolean>;touch?:()=>boolean;unlock:()=>void;changed:(active:boolean,fallback:boolean)=>void}){
  let active=false,owned=false,hadLock=false,generation=0;
- function exit(reset=true){generation++;active=false;hadLock=false;deps.changed(false,false);deps.stop();if(reset)deps.reset();const release=owned;owned=false;if(release)deps.unlock();}
- async function enter(){if(active||!deps.pickup())return false;deps.focus();active=true;const attempt=++generation,prior=deps.isLocked();hadLock=prior;deps.changed(true,!prior);let locked=prior;try{if(!prior)locked=await deps.lock();}catch{locked=false;}
+ function exit(reset=true){generation++;active=false;hadLock=false;deps.changed(false,false);if(reset||!deps.touch?.())deps.stop();if(reset)deps.reset();const release=owned;owned=false;if(release)deps.unlock();}
+ async function enter(){if(active||!deps.pickup())return false;deps.focus();active=true;const attempt=++generation,prior=deps.isLocked();hadLock=prior;deps.changed(true,!prior);let locked=prior;try{if(!prior&&!deps.touch?.())locked=await deps.lock();}catch{locked=false;}
   if(attempt!==generation){if(locked&&!prior&&!active)deps.unlock();return false;}
   owned=locked&&!prior;hadLock=locked;deps.changed(true,!locked);return true;
  }
@@ -79,17 +96,20 @@ export function createActivities(parent:T.Group,obstacles:{bounds:T.Box3}[]){
  const ball=mesh(sphere,orange,ballSpawn);ball.scale.setScalar(radius);
  for(const axis of ['x','y','z'] as const){const seam=new T.Mesh(own(new T.TorusGeometry(1.003,.025,4,32)),wire);seam.rotation[axis]=Math.PI/2;ball.add(seam);}
 
+ const preview=new T.InstancedMesh(own(new T.SphereGeometry(.025,6,4)),white,24);preview.name='Basketball trajectory';preview.userData.noCollision=true;root.add(preview);const previewMatrix=new T.Matrix4(),previewPoint=new T.Vector3();
  const game=createBasketball(obstacles);let disposed=false,wasPlay=false;
  const eye=new T.Vector3();
  function update(dt:number,camera:T.Camera,reduced:boolean,enabled:boolean){if(disposed)return;camera.updateMatrixWorld();parent.updateWorldMatrix(true,false);const p=parent.worldToLocal(camera.getWorldPosition(eye)),inPlay=enabled&&inActivityRoom(p,'play'),inRoom=enabled&&inActivityRoom(p,'adriel');
   if(wasPlay&&!inPlay)game.reset();wasPlay=inPlay;
   if(game.held&&inPlay){const hold=new T.Vector3(.28,-.24,-.65).applyMatrix4(camera.matrixWorld);game.holdAt(parent.worldToLocal(hold));}
   game.tick(dt,inPlay);ball.position.copy(game.position);
+  preview.visible=game.held&&inPlay;
+  if(preview.visible){const direction=camera.getWorldDirection(new T.Vector3()).transformDirection(parent.matrixWorld.clone().invert()),v=shotVelocity(game.position,direction,game.charge);for(let i=0;i<24;i++){const t=(i+1)*.045;previewPoint.copy(game.position).addScaledVector(v,t);previewPoint.y-=4.905*t*t;previewMatrix.makeTranslation(previewPoint.x,previewPoint.y,previewPoint.z);preview.setMatrixAt(i,previewMatrix);}preview.instanceMatrix.needsUpdate=true;}
   garland.update(dt,inRoom,reduced);
   const display=String(Math.min(game.score,99)).padStart(2,'0');digits.forEach((digit,i)=>digit.forEach((segment,j)=>segment.visible=segments[Number(display[i])]!.includes(j)));
   orange.emissive.set(game.success&&!reduced?'#59401c':'#000000');
   return {inPlay,inRoom,phase:game.phase,held:game.held,charge:game.charge,score:game.score,shots:game.shots,round:game.round,done:game.done,near:inPlay&&game.accessible(p),success:game.success,show:garland.show,directorNear:inRoom&&Math.hypot(p.x-8.6,p.z-3.75)<2.8};
  }
  function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}}
- return {state,update,startShow:garland.startShow,stopShow:garland.stopShow,toggleMobile(){state.mobilePaused=!state.mobilePaused;save();},reset:()=>game.reset(),pickup:()=>game.pickup(eye),release:game.release,startCharge:game.startCharge,cancelCharge:game.cancelCharge,get phase(){return game.phase;},get ballPosition(){return game.position.clone();},get velocity(){return game.velocity.clone();},get held(){return game.held;},get charging(){return game.charging;},save,startRound:game.startRound,free:game.free,dispose(){if(disposed)return;disposed=true;game.reset();root.removeFromParent();resources.forEach(r=>r.dispose());}};
+ return {state,update,startShow:garland.startShow,stopShow:garland.stopShow,toggleMobile(){state.mobilePaused=!state.mobilePaused;save();},reset:()=>game.reset(),pickup:()=>game.pickup(eye),release:game.release,startCharge:game.startCharge,cancelCharge:game.cancelCharge,get phase(){return game.phase;},get ballPosition(){return game.position.clone();},get velocity(){return game.velocity.clone();},get held(){return game.held;},get charging(){return game.charging;},save,startRound:game.startRound,free:game.free,dispose(){if(disposed)return;disposed=true;game.reset();root.removeFromParent();preview.dispose();resources.forEach(r=>r.dispose());}};
 }
