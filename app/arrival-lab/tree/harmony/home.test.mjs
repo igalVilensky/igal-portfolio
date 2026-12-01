@@ -68,7 +68,7 @@ test('only the five verified public images are used; each texture loads once and
  assert.equal(requests.length,0,'no distant photo requests');h.update(new T.Vector3(0,1.65,0));assert.equal(requests.length,5);h.update(new T.Vector3(0,1.65,0));assert.equal(requests.length,5);
  for(const request of pending){const t=new T.Texture({width:400,height:900});request.ok(t);}
  for(const t of h.targets.filter(t=>t.kind==='photo')){assert.equal(t.status,'ready');const photo=t.mesh.children.find(o=>o.geometry?.type==='PlaneGeometry');assert.ok(photo);assert.ok(Math.abs(photo.geometry.parameters.width/photo.geometry.parameters.height-4/9)<1e-9);assert.ok(photo.geometry.parameters.width<=1.2&&photo.geometry.parameters.height<=1.58);}
- const textures=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map instanceof T.Texture)textures.add(m.map);});assert.equal(textures.size,5);let releases=0;for(const t of textures)t.addEventListener('dispose',()=>releases++);h.dispose();assert.equal(releases,5);h.dispose();assert.equal(releases,5);
+ const textures=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map instanceof T.Texture&&!m.map.isDataTexture)textures.add(m.map);});assert.equal(textures.size,5);let releases=0;for(const t of textures)t.addEventListener('dispose',()=>releases++);h.dispose();assert.equal(releases,5);h.dispose();assert.equal(releases,5);
 });
 test('activation restores on exit, image failure is explicit, and disposal handles late async results',()=>{
  const pending=[],h=make({photoLoader:{load(url,ok,error){pending.push({ok,error});}}});
@@ -147,3 +147,13 @@ test('the shared hall, stair approaches and upper landing retain full visitor cl
  const valid=new Set([...h.rooms.map(r=>r.id),'hall','bath-hall','outside','garden']);for(const d of h.doorways){assert.ok(d.width>2*playerRadius+.8);assert.ok(d.connects.every(id=>valid.has(id)));}h.dispose();
 });
 test('basketball preserves the six-cube activity, photo references and all room identities',()=>{const h=make(),before=h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),rooms=h.rooms.map(r=>[r.id,r.level,r.owners]);const cubes=h.targets.filter(t=>t.id==='play-blocks');assert.equal(cubes.length,1);const first=cubes[0].mesh,p=first.position.clone();h.activate('play-blocks');assert.ok(first.position.distanceTo(p)>0);assert.deepEqual(h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),before);assert.deepEqual(h.rooms.map(r=>[r.id,r.level,r.owners]),rooms);const camera=new T.PerspectiveCamera();camera.position.set(-8,1.65,8);h.activities.update(0,camera,true,true);assert.ok(h.activities.pickup(),'pedestal is reachable with rendered furniture');h.activities.reset();h.activate('play-blocks');assert.equal(h.targets.filter(t=>t.id==='play-blocks').length,1);h.dispose();});
+
+test('procedural surfaces are deterministic, repeat at domestic scale and release once',()=>{
+ const h=make(),maps=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map?.isDataTexture)maps.add(m.map);});
+ assert.ok(maps.size>=10);for(const t of maps){assert.equal(t.image.width,256);assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
+ const floor=h.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor');assert.deepEqual(floor.material.map.repeat.toArray(),[9,18]);
+ for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Gathered linen window curtain','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
+ const lights=[];h.interior.traverse(o=>{if(o.castShadow&&o.isLight)lights.push(o);});assert.equal(lights.length,1);assert.equal(lights[0].shadow.mapSize.x,1024);
+ const bytes=floor.material.map.image.data.slice();let releases=0;maps.forEach(t=>t.addEventListener('dispose',()=>releases++));h.dispose();h.dispose();assert.equal(releases,maps.size);
+ const second=make();assert.deepEqual(second.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor').material.map.image.data,bytes);second.dispose();
+});
