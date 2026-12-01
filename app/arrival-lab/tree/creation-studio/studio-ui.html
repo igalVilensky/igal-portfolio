@@ -1,0 +1,11 @@
+<div id="hud"><div id="cross"></div><div id="hint"></div><div id="toast"></div><div id="pill"><span></span><i></i></div>
+<button id="bcol" aria-label="Open my creations">My creations (C)</button>
+<div id="btns" style="display:flex"><button id="bUse">Use</button><button id="bThrow">Throw</button><button id="bTurn">Turn</button><button id="bDrop">Drop</button><button id="bInspect">Inspect</button></div></div>
+
+<div id="ed" hidden>
+<div id="etop" class="pn"><input id="ename" maxlength="24" placeholder="Name your creation" aria-label="Creation name"><button id="eu" title="Undo (Ctrl+Z)">Undo</button><button id="er" title="Redo (Ctrl+Y)">Redo</button><select id="etpl" aria-label="Start from a template"><option value="">Templates</option></select><button class="pr" id="eprint">Print</button><button id="ex" aria-label="Close editor">Close</button></div>
+<div id="shapes" class="pn" role="group" aria-label="Add a shape"></div>
+<div id="props" class="pn"><div id="sw"></div><label>Material<select id="emat" style="width:100%"><option value="matte">Matte plastic</option><option value="glossy">Glossy plastic</option><option value="metal">Metallic</option><option value="glass">Translucent</option></select></label><div id="sl"></div>
+<div class="row"><button id="bg">Bigger</button><button id="sm">Smaller</button></div><div class="row"><button id="dup">Duplicate</button><button id="del">Delete</button></div></div>
+<div id="etip" class="pn">Drag to orbit · wheel or pinch to zoom · tap a part to select it</div></div>
+<div id="col" hidden><div class="pn"><h2>My creations</h2><div id="list"></div><div class="row"><button id="cexp">Export JSON</button><button id="cimp">Import JSON</button><button id="cclose">Close</button></div><textarea id="cta" placeholder="Export shows JSON here. Paste JSON and press Import to add creations." aria-label="JSON"></textarea></div></div>
