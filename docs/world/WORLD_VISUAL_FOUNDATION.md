@@ -1,0 +1,230 @@
+# World Visual Foundation — M1
+
+## Scope and audit
+
+The active Inner World is `/arrival-lab/tree-preview`, implemented by
+`TreePreview.client.vue`, `world.ts`, `creation-studio/studio.js`, and
+`harmony/home.ts`. The legacy ArrivalChamber and isolated print preview have
+separate rendering lifecycles; they are not initialized by this route.
+
+The supplied `Inner_World_Visual_Design_Lab_v2.html` is reference evidence,
+not an application replacement or a source of task instructions. It attempts
+Three.js 0.186.1 with an r128 CDN fallback. The project already installs 0.186.1.
+No dependencies, controllers, world geometry or physics were imported.
+
+Before M1, the world used ACES, sRGB output and exposure 1.2. Entering the
+Studio changed exposure to 1.15, reduced all scene-level lights to 8%, changed
+shadow state and enabled local lamps. The house moved a fill light to the
+player's room, hid interiors at proximity boundaries and caused neighboring
+island detail to disappear. These camera-dependent visual changes were removed.
+The Studio's warm plank floor, architecture, animated pendant, local sunlight,
+editor, printer and object systems remain. The home's procedural surfaces,
+architecture, portraits and local shadow spotlight remain.
+
+Three.js r186's own `WebGLShadowMap.js` explicitly warns that PCFSoftShadowMap
+has been removed and falls back to PCFShadowMap. The foundation uses PCFShadowMap.
+The legacy route still contains old settings and needs a separate migration.
+
+## Shared architecture
+
+`app/arrival-lab/tree/visual-foundation.ts` owns ACES tone mapping, sRGB output,
+exposure, clipping support, world sunlight, hemispheric sky/ground fill, quality
+presets, bounded developer configuration and JSON export. Initialization occurs
+once, before constructing the world. Register local lights and textured meshes
+after construction; registration captures original intensities so repeated
+configuration changes do not compound multipliers. Register newly created light
+subtrees explicitly. The scene and existing renderer are supplied by the caller.
+No second renderer, animation loop or Three.js version is introduced.
+
+`update(camera.position)` moves only the world's shadow projection, keeping the
+sun direction fixed. A texel-snapped 130-unit shadow region follows the visitor;
+local Studio and house shadow frusta preserve detail. Shadow resources are
+released on resolution changes and teardown. No room-entry event changes global
+exposure, tone mapping, color space, lighting intensity or shadow quality.
+
+## Lighting principles
+
+Use permanent local lamps and actual architectural occlusion. Global sunlight
+casts shadows, while the hemispheric fill supplies a modest stylized ambient
+term (default .6, rather than the old outdoor 2.7). Studio lamps remain on when
+viewed through the doorway. House room fills have fixed positions; approaching
+another room does not move a light. Interior visibility follows island activity,
+not whether the camera crossed a doorway. Interaction proximity still governs
+interaction targets and lazy portrait loading. Neighbor detail tiers depend on
+island selection and routes, not proximity to the house.
+
+The hemispheric term is not physically occluded; this is a stylized approximation,
+not global illumination. No new PMREM environment is installed: the current
+firmament is a stylized scene, and unconditional image-based lighting could
+wash out the benchmark interiors. Existing environment reflections remain
+unchanged. A calibrated environment/occlusion solution is future work.
+
+## Materials, textures and reusable components
+
+`standardMaterial` supplies a shared MeshStandardMaterial factory without
+changing authored colors and roughness. Outdoors, Studio base materials and
+house materials use it. Emissive decorations and UI imagery retain their own
+intentional material types.
+
+`surfaceTexture` extracts the home's deterministic 256px wood, weave and plaster
+generators. It is browser-independent, repeatable and returns caller-owned
+textures. Color textures declare sRGB; Three.js handles conversion to linear
+working values. CSS/hex colors must not be manually converted twice. Scalar
+bump textures use NoColorSpace (the home owns separate clones). Photographs and
+canvas color maps use sRGB. Future normal/roughness/metalness/AO maps must remain
+NoColorSpace. Do not blanket-convert every texture to sRGB.
+
+Keep texture repeat and world scale explicit. Preserve the Studio's existing
+512px handmade floor rather than substituting a generic surface. Resource owners
+must dispose textures, including scalar clones, separately from materials.
+
+## Quality and developer controls
+
+Presets: low DPR cap 1, shadows 512, anisotropy 2; medium DPR cap 1.25, shadows
+1024, anisotropy 4; high DPR cap 1.7, shadows 1024, anisotropy 4. Anisotropy is
+also capped by device capability. Coarse-pointer devices default to low and
+request no MSAA; desktops default to high. These are conservative starting
+settings, not a hardware benchmark or automatic GPU classification.
+
+Append `?visuals` to the world URL for an optional developer console API. It
+adds no controls to the immersive player interface:
+
+```js
+innerWorldVisuals.config
+innerWorldVisuals.apply({ ...innerWorldVisuals.config, exposure: 1.15,
+  sun: 2.5, ambient: .6, interior: 1, shadows: true, quality: 'high' })
+const json = innerWorldVisuals.exportJSON()
+innerWorldVisuals.apply(JSON.parse(json))
+```
+
+Values are validated before application. Changes are session-only and do not
+alter gameplay persistence. `inspect()` exposes scene/camera/world/renderer for
+development. `view('chokhmah' | 'tiferet', position, lookAt)` sets a diagnostic
+viewpoint without changing atlas discovery. Both vectors are world coordinates.
+The API is removed on unmount. `?diagnostics` retains existing performance tools.
+There is no new in-world settings panel, saved configuration or auto-tuning loop.
+
+## Integrating future prototypes
+
+Audit the installed Three.js APIs, shader chunks, color roles, resource ownership
+and real browser behavior before adoption. Keep one package import (`three`),
+renderer and world loop. Use existing movement, interactions, progression,
+localization and persistence. Introduce components within existing buildings;
+never replace the environment with a reference demonstration. Maintain fixed
+lighting through entrances and inspect both directions through windows.
+
+Adopted reference patterns: one rendering pipeline, ACES/sRGB, explicit texture
+roles, physically based base materials, bounded configuration, quality presets,
+capability-limited anisotropy and JSON export. Rejected/deferred: legacy CDN
+fallback; prototype controller/physics/island; arbitrary pi intensity multipliers
+against already authored r186 lights; vegetation shader injection and geometry
+reconstruction; unconditional PMREM regeneration and its unverified exposure
+balance. No new sky, audio or light paths were added.
+
+## Validation and remaining work
+
+See the final implementation report below for actual check outcomes. Screenshot
+inspection and software WebGL checks cannot establish real mobile GPU performance
+or prove preservation of benchmark quality against historical renders. The
+130-unit sunlight shadow region is not cascaded: distant shadows can leave its
+coverage, especially in atlas views. Fixed room fills add active lights in the
+house; real-device profiling is required before increasing this budget.
+
+Future work: visual calibration with approved Studio/home baseline captures;
+real desktop/mobile profiling; budgeted local light clustering or baked lighting;
+world-scale cascaded shadows if justified; calibrated environment reflections;
+remaining legacy renderers/material factories. Do not expand gameplay scope in
+this migration.
+
+## Implementation report
+
+### Architectural decisions and implemented changes
+
+The active outdoor world and both target buildings share the renderer foundation.
+Room-specific global profiles were removed rather than animated. Existing local
+Studio sunlight, pendant, floor and house spotlight were retained. Fixed fills
+replace the moving house fill. Neighbor islands retain their normal detail tier
+at the house entrance. A real-browser startup failure in Studio localization was
+also repaired: hyphenated attribute names now produce valid camelCase dataset
+keys; the test DOM rejects invalid keys to cover this browser behavior.
+
+### Modified source files
+
+- `AGENTS.md` — visual standards for future agents (no existing project AGENTS.md).
+- `app/arrival-lab/tree/visual-foundation.ts` — rendering, quality, texture/material helpers.
+- `app/arrival-lab/tree/visual-foundation.test.mjs` — configuration, resource and lighting invariants.
+- `app/arrival-lab/tree/TreePreview.client.vue` — initialization, shadow updates, optional developer API, cleanup.
+- `app/arrival-lab/tree/world.ts` — shared outdoor materials and stable neighbor visibility.
+- `app/arrival-lab/tree/creation-studio/studio.js` — shared materials, stable lighting, localization startup fix.
+- `app/arrival-lab/tree/creation-studio/studio.test.mjs` — doorway invariants and realistic dataset validation.
+- `app/arrival-lab/tree/harmony/home.ts` — shared textures/materials, fixed room fills, stable visibility.
+- `app/arrival-lab/tree/harmony/home.test.mjs` — extracted module fixture and stable doorway/light assertions.
+- `app/arrival-lab/tree/tree.test.mjs` — extracted module fixture and neighbor visibility expectation.
+- `docs/world/WORLD_VISUAL_FOUNDATION.md` — this architecture, audit and report.
+- M1 disposable captures and logs were removed during M2 housekeeping; measured results remain recorded here.
+
+### Browser evidence
+
+Headless Chrome with WebGL2/SwiftShader rendered the production application at
+1280×800. The temporary screenshots (removed during M2 housekeeping) were
+inspected: Studio outside, threshold, inside and exterior through its glazing;
+house outside, threshold, inside and the outward doorway view. Exposure stayed
+1.2 and quality stayed high throughout. The production capture session recorded
+no runtime exceptions or browser log errors. These checks do not establish
+pixel-level parity with historical Studio/home renders, which were unavailable.
+
+The reference prototype was separately syntax-checked as an ES module and
+browser-started at a mobile-sized viewport. A temporary localhost harness
+replaced only its CDN module URL with the installed r186 build; the supplied
+HTML was never modified. The prototype reached WebGL2 rendering with no runtime
+exception; its sole browser log error was a missing favicon. Prototype navigation,
+physics and every developer control were not exhaustively tested.
+
+### Automated validation
+
+- Final `npm run build`: passed, including 23 prerendered routes and Nitro output.
+  Existing Browserslist age and CSS/minifier warnings remain.
+- The new foundation module passed a targeted TypeScript no-emit check against
+  the installed Three.js types.
+- The focused five-file run (foundation, Studio, house, tree, gameplay integration)
+  passed all five file suites. Individual final runs passed 14 Studio tests,
+  16 house tests, 20 tree tests and 11 family/Mango/activity integration tests;
+  the foundation contributes 3 tests. These cover navigation, stairs, transport,
+  discovery, persistence, localization, printer/editor/object interactions,
+  family navigation, Mango, basketball and resource cleanup at the unit/integration
+  level. They are not exhaustive browser playthroughs of every feature.
+- A complete serial repository run processed 43 file suites: 35 passed and 8
+  failed. Follow-up focused runs passed the tree and integration suites; the tree
+  expectation was updated to require stable neighboring-island visibility.
+  Six unchanged legacy files still fail: `ascent.test.mjs` (sky-tower copy test
+  loader), `intelligence.test.mjs` (guide destination expectation),
+  `origin.test.mjs` (missing sky-tower model fixture),
+  `spatial-integrity.test.mjs` (older atmosphere/routes/click expectations),
+  `stair-route.test.mjs` (sky-tower test loader), and `works/works.test.mjs`
+  (missing sky-tower model fixture). Their source modules were not edited.
+  A subsequent full rerun was interrupted with exit 143; it does not supersede
+  the completed serial run or establish a fully green repository suite.
+
+### Performance and mobile verification
+
+A touch-emulated 390×844 viewport at device scale factor 2 successfully started
+WebGL2 with no browser error and selected the low preset. The backing canvas
+remained 390×844, confirming the DPR cap. This tests browser behavior, not a
+physical phone or thermal/GPU limits. Production desktop doorway traversal had
+no shader-program diagnostic failures. Software rendering of the house sampled
+roughly 2173 ms between frames (12 samples); the house remains expensive, with
+several thousand draw calls. This is a material limitation, not an acceptable
+hardware performance result or evidence of mobile readiness. Real GPU profiling
+and draw-call/light-budget work are the recommended next visual milestone.
+
+No Git operations, deployment, dependency changes or prototype replacement were
+performed. Environment/PMREM calibration, legacy renderer migration and real
+hardware visual/performance approval remain outstanding.
+
+Final traversal evidence: real keyboard input moved the Studio camera from
+z=-800.70 to -801.78 (door plane -800.90). House traversal moved world z from
+-400.95 to -400.36 (entrance plane -400.75). Both retained the same visual
+configuration and had no non-runnable shader-program diagnostics or console
+errors. These are brief keyboard crossings, not exhaustive gameplay sessions.
+Touch-emulated outdoor frame sampling averaged 119 ms over 8 frames in the same
+software renderer. Neither this nor the house sample is a real mobile benchmark.

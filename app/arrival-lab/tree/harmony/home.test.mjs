@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['home','plan','activities','garland','domestic','companion-copy']){
- const source=await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'"));
+for(const name of ['visual-foundation','home','plan','activities','garland','domestic','companion-copy']){
+ const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
@@ -73,7 +73,7 @@ test('only the five verified public images are used; each texture loads once and
 test('activation restores on exit, image failure is explicit, and disposal handles late async results',()=>{
  const pending=[],h=make({photoLoader:{load(url,ok,error){pending.push({ok,error});}}});
  const exterior=h.exterior;assert.equal(h.interior.visible,false);h.update(new T.Vector3(0,1.65,0));assert.equal(h.active,true);pending[0].error();assert.ok(h.targets.some(t=>t.status==='unavailable'));
- h.update(new T.Vector3(100,1.65,0));assert.equal(h.active,false);assert.equal(h.interior.visible,false);assert.equal(exterior.visible,true);
+ h.update(new T.Vector3(100,1.65,0));assert.equal(h.active,false);assert.equal(h.interior.visible,true);assert.equal(exterior.visible,true);
  h.update(new T.Vector3(0,1.65,0));assert.equal(h.active,true);h.update(new T.Vector3(0,1.65,0),false);assert.equal(h.active,false);
  const parent=h.root.parent,assets=new Set();h.root.traverse(o=>{if(o.geometry)assets.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])assets.add(m);});let disposed=0;for(const a of assets)a.addEventListener('dispose',()=>disposed++);h.dispose();assert.equal(disposed,assets.size);assert.equal(parent.children.length,0);assert.equal(h.active,false);assert.equal(h.update(new T.Vector3(0,1.65,0)),false);
  const texture=new T.Texture({width:300,height:400});let late=0;texture.addEventListener('dispose',()=>late++);pending[1].ok(texture);assert.equal(late,1);h.dispose();assert.equal(disposed,assets.size);
@@ -156,4 +156,13 @@ test('procedural surfaces are deterministic, repeat at domestic scale and releas
  const lights=[];h.interior.traverse(o=>{if(o.castShadow&&o.isLight)lights.push(o);});assert.equal(lights.length,1);assert.equal(lights[0].shadow.mapSize.x,1024);
  const bytes=floor.material.map.image.data.slice();let releases=0;maps.forEach(t=>t.addEventListener('dispose',()=>releases++));h.dispose();h.dispose();assert.equal(releases,maps.size);
  const second=make();assert.deepEqual(second.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor').material.map.image.data,bytes);second.dispose();
+});
+
+test('house entry keeps room lamps fixed and interior visible from outside',()=>{
+ const h=make(),lights=[];h.root.traverse(o=>{if(o.isLight)lights.push({light:o,p:o.position.clone(),i:o.intensity,v:o.visible});});
+ for(const [x,z] of [[0,20],[0,14],[0,10],[-11,-10],[13,-10],[0,20]]){
+  h.update(new T.Vector3(x,1.65,z));assert.equal(h.interior.visible,true);
+  for(const {light,p,i,v} of lights){assert.ok(light.position.equals(p));assert.equal(light.intensity,i);assert.equal(light.visible,v);}
+ }
+ h.dispose();
 });

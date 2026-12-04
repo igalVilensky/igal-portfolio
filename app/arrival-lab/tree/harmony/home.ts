@@ -1,3 +1,4 @@
+import {surfaceTexture,standardMaterial} from '../visual-foundation';
 import {createDomestic} from './domestic';
 import {createActivities} from './activities';
 import * as T from 'three';
@@ -10,33 +11,22 @@ export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|
 export interface PhotoLoader {load:(url:string,onLoad:(texture:T.Texture)=>void,onError:()=>void)=>void;}
 export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoLoader}={}){
  const root=new T.Group();root.name='Tiferet · House of Harmony';parent.add(root);
- const exterior=new T.Group(),interior=new T.Group();exterior.name='Harmony · permanent residential shell';interior.name='Harmony · proximity interior';root.add(exterior,interior);interior.visible=false;
+ const exterior=new T.Group(),interior=new T.Group();exterior.name='Harmony · permanent residential shell';interior.name='Harmony · stable interior';root.add(exterior,interior);interior.visible=false;
  const rooms=homeRooms(),geometry=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
  const furniture:T.Mesh[]=[],mounts:{person:PersonId;roomId:string;frame:T.Group;wall:T.Mesh}[]=[];
  const obstacles:Obstacle[]=[],supportMeshes:T.Mesh[]=[],targets:HomeTarget[]=[],photoFrames=new Map<PersonId,T.Group[]>();
  let disposed=false,active=false,loaded=false,blockState=0;
  const ownGeometry=<G extends T.BufferGeometry>(g:G)=>{geometry.add(g);return g;};
- const material=(color:string,roughness=.75,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness,metalness});materials.add(m);return m;};
+ const material=(color:string,roughness=.75,metalness=0)=>{const m=standardMaterial(color,roughness,metalness);materials.add(m);return m;};
  const stone=material('#eee5d5'),oak=material('#bd9872'),endgrain=material('#795b42'),bronze=material('#8b7150',.36,.65),cream=material('#f1e8d8'),sage=material('#81968a'),blue=material('#738a9b'),clay=material('#ba8d75'),ink=material('#29383b'),leaf=material('#60795e'),soil=material('#485244');
  const plaster=material('#f3eee4'),linen=material('#ddd5c5'),ochre=material('#c5a065');
  const glow=new T.MeshBasicMaterial({color:'#ffe6b5',toneMapped:false});materials.add(glow);
  const glass=new T.MeshStandardMaterial({color:'#b9d5d4',transparent:true,opacity:.16,roughness:.24,metalness:.05,depthWrite:false});materials.add(glass);
  // Deterministic, small CPU textures: no remote assets or browser-only canvas lifecycle.
  function surface(kind:'wood'|'weave'|'plaster',base:string,repeatX=1,repeatY=1){
-  const size=256,data=new Uint8Array(size*size*4),c=new T.Color(base),color=new T.Color();
-  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
-   const row=Math.floor(y/32),joint=(x+(row%2)*113)%128;
-   const noise=((x*73+y*151+x*y*3)%101)/101-.5;
-   const grain=Math.sin(x*.11+Math.sin(y*.4)*2)*.018+noise*.025;
-   const v=kind==='wood'?(y%32<2||joint<1?-.22:((row*17)%9-4)*.014+grain):kind==='weave'?((x%3===0||y%3===0)?-.055:.025)+noise*.035:noise*.035;
-   const i=(y*size+x)*4;
-   // Color stores linear channels; encode into the texture's declared sRGB space.
-   color.copy(c).offsetHSL(0,0,v).convertLinearToSRGB();
-   data[i]=Math.round(color.r*255);data[i+1]=Math.round(color.g*255);data[i+2]=Math.round(color.b*255);data[i+3]=255;
-  }
-  const t=new T.DataTexture(data,size,size);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;textures.add(t);return t;
+  const t=surfaceTexture(kind,base,repeatX,repeatY);textures.add(t);return t;
  }
- function textured(m:T.MeshStandardMaterial,kind:'wood'|'weave'|'plaster',x=1,y=1){m.map=surface(kind,'#'+m.color.getHexString(),x,y);m.color.set('#ffffff');m.bumpMap=m.map;m.bumpScale=kind==='wood'?.018:.009;}
+ function textured(m:T.MeshStandardMaterial,kind:'wood'|'weave'|'plaster',x=1,y=1){m.map=surface(kind,'#'+m.color.getHexString(),x,y);m.color.set('#ffffff');m.bumpMap=m.map.clone();m.bumpMap.colorSpace=T.NoColorSpace;textures.add(m.bumpMap);m.bumpScale=kind==='wood'?.018:.009;}
  textured(oak,'wood');textured(endgrain,'wood');textured(stone,'plaster',3,3);textured(plaster,'plaster',3,3);
  for(const m of [linen,sage,blue,clay,cream,ochre])textured(m,'weave',3,3);
  const floorOak=material('#c19b70',.72);textured(floorOak,'wood',9,18);
@@ -282,7 +272,8 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  for(const [x,z,y] of [[-11,-9,0],[13,-9,0],[-11,9,0],[-13,-10,u],[13,-10,u],[-11,9,u]]){
   pendant(x!,z!,y!);
  }
- const roomFill=new T.PointLight('#ffd6a2',7,9,2);interior.add(roomFill);
+ // Fixed room fills remain visible from windows and doors.
+ for(const room of rooms){if(room.id==='adriel')continue;const light=new T.PointLight('#ffd6a2',7,9,2);light.position.set((room.bounds[0]+room.bounds[1])/2,room.level*upperHeight+2.9,(room.bounds[2]+room.bounds[3])/2);interior.add(light);}
  // Reading and circulation fill, no additional shadow maps.
  for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
  for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
@@ -320,7 +311,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   worldPoint.copy(q).applyMatrix4(root.matrixWorld);p.x=worldPoint.x;p.z=worldPoint.z;
   return feet+1.65;
  }
- function update(p:T.Vector3,enabled=true){if(disposed)return false;const q=toLocal(p),enter=insideRect(q.x,q.z,[-22,24,-18,20],active?7:2);active=enabled&&enter;interior.visible=active;if(active){const room=rooms.find(r=>r.level===(q.y>upperHeight+1?1:0)&&insideRect(q.x,q.z,r.bounds));roomFill.visible=!!room&&room.id!=='adriel';if(room)roomFill.position.set((room.bounds[0]+room.bounds[1])/2,room.level*upperHeight+2.9,(room.bounds[2]+room.bounds[3])/2);loadPhotos();}return active;}
+ function update(p:T.Vector3,enabled=true){if(disposed)return false;const q=toLocal(p),enter=insideRect(q.x,q.z,[-22,24,-18,20],active?7:2);active=enabled&&enter;interior.visible=enabled;if(active){loadPhotos();}return active;}
  function nearest(p:T.Vector3,lang:Locale,aim?:T.Raycaster){if(!active||disposed)return undefined;toLocal(p);let best:HomeTarget|undefined,bestDistance=3.5;
   for(const t of targets){if(aim&&!aim.intersectObject(t.mesh,true).length)continue;const distance=t.position.distanceTo(local);if(distance>=bestDistance)continue;const direction=t.position.clone().sub(local).normalize(),ray=new T.Ray(local.clone(),direction),hit=new T.Vector3();const occluded=obstacles.some(({bounds})=>ray.intersectBox(bounds,hit)&&hit.distanceTo(local)<distance-.25);if(!occluded){best=t;bestDistance=distance;}}
   const prop=domestic.nearest(p,lang,aim);if(prop&&(!best||prop.position.distanceTo(p)<bestDistance)){const start=toLocal(p).clone(),end=root.worldToLocal(prop.position.clone()),ray=new T.Ray(start,end.clone().sub(start).normalize()),hit=new T.Vector3();if(!obstacles.some(({bounds,mesh})=>!prop.mesh.getObjectById(mesh.id)&&ray.intersectBox(bounds,hit)&&hit.distanceTo(start)<start.distanceTo(end)-.4))return prop;}

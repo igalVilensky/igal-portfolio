@@ -37,3 +37,7 @@ logs
 
 # Private family reference photos
 /docs/design/design-references/family/
+
+# Disposable world validation captures and diagnostics
+/artifacts/world-visual-foundation/
+/artifacts/world-physics/

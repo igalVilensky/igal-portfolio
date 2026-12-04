@@ -1,0 +1,33 @@
+# Inner World visual work
+
+Read `docs/world/WORLD_VISUAL_FOUNDATION.md` before changing world rendering.
+The active Tree of Life world uses `tree/visual-foundation.ts` and the installed
+Three.js package. Keep one renderer and one world loop. Do not import prototype
+CDN runtimes, controllers or replacement islands.
+
+Do not change global exposure, tone mapping, color management or lighting on
+building entry. Keep visible interiors and exterior views stable across doors;
+use architectural shadows and fixed local lamps. Preserve Creation Studio and
+Tiferet quality, layouts and gameplay. Register new local lights with the visual
+foundation; keep color maps sRGB and scalar maps NoColorSpace; dispose all owned
+GPU resources. Use PCFShadowMap with installed r186, not removed PCFSoftShadowMap.
+
+Run relevant Node tests and the production build. Inspect both directions and
+thresholds in a real browser when possible. Report unperformed visual checks and
+hardware performance limits explicitly. Developer controls stay opt-in. Honor
+the user's instruction to leave all Git operations to them.
+
+# Shared physical objects
+
+Read `docs/world/WORLD_PHYSICS_AND_OBJECT_CONTINUITY.md` before adding portable
+objects. TreePreview owns one `PhysicalObjectRegistry`; type adapters register
+stable logical IDs and borrow one scene representation per ID. Portable meshes
+and placement previews must live outside room visibility/cleanup groups. Never
+recover or delete a held object merely because a doorway or island was crossed.
+Use the existing controller and interaction dispatch. Keep specialized basketball
+and domestic gameplay intact; do not make static decorations portable by default.
+Persist validated reconstruction data and a last safe placement; unstable poses
+recover there on reload. Preserve legacy creation records and the migration backup.
+Dispose adapter resources only at world teardown or explicit deletion. New types
+must own their persistence/reconstruction adapter and share the registry.
+Store disposable browser captures and logs under `/tmp`, never application assets.

@@ -1,3 +1,5 @@
+import { PhysicalObjectRegistry } from '../physical-objects';
+import {standardMaterial} from '../visual-foundation';
 import * as T from 'three';
 import { createModelFactory, SH, TPL, PAL } from './model.js';
 import { validParts, validateRecord, creationsKey } from './state';
@@ -19,7 +21,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     } for (const el of ui.querySelectorAll('[placeholder],[aria-label],[title]'))
         for (const attr of ['placeholder', 'aria-label', 'title'])
             if (el.hasAttribute(attr)) {
-                const key = attr + 'Original';
+                const key = attr.replace(/-([a-z])/g, (_, c) => c.toUpperCase()) + 'Original';
                 if (!el.dataset[key])
                     el.dataset[key] = el.getAttribute(attr);
                 el.setAttribute(attr, t(el.dataset[key]));
@@ -32,6 +34,11 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     W.name = 'Chokhmah · Creation Studio';
     W.position.set(270, .13, -804);
     scene.add(W);
+    const worldPosition=p=>[p[0]+W.position.x,p[1]+W.position.y,p[2]+W.position.z];
+    const portableRoot = new T.Group();
+    portableRoot.name = 'World physical objects'; portableRoot.position.copy(W.position); scene.add(portableRoot);
+    const registry = callbacks.registry || new PhysicalObjectRegistry();
+    let currentIsland = 'chokhmah', studioNearby = true;
     const removers = [];
     function listen(target, event, handler, options) { target.addEventListener(event, handler, options); removers.push(() => target.removeEventListener(event, handler, options)); }
     const emit = type => callbacks.event?.(type);
@@ -40,12 +47,13 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
             mats.add(m); }); mats.forEach(m => m.dispose()); }
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const M = (c, r = .7, m = 0, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o));
+    const M = (c, r = .7, m = 0, o) => standardMaterial(c, r, m, o);
     const wood = M('#b98757', .6), dwood = M('#6b4a30', .55), metal = M('#aeb2b7', .3, .9), stone = M('#8e8a84', .8), dark = M('#26272a', .5, .3), warm = new T.MeshBasicMaterial({ color: '#ffd9a0' });
-    const occluders=[];
-    const bx = (w, h, d, x, y, z, m, p = W) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o);if(h>2.3&&(w<.3||d<.3))occluders.push(o); return o; };
-    const cy = (rt, rb, h, x, y, z, m, p = W, sg = 20) => { const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, sg), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-    const sph = (r, x, y, z, m, p = W) => { const o = new T.Mesh(new T.SphereGeometry(r, 14, 10), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+    const occluders=[], geometryCache=new Map();
+    const cachedGeometry=(key,build)=>{if(!geometryCache.has(key))geometryCache.set(key,build());return geometryCache.get(key);};
+    const bx = (w, h, d, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`box:${w},${h},${d}`,()=>new T.BoxGeometry(w,h,d)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o);if(h>2.3&&(w<.3||d<.3))occluders.push(o); return o; };
+    const cy = (rt, rb, h, x, y, z, m, p = W, sg = 20) => { const o = new T.Mesh(cachedGeometry(`cylinder:${rt},${rb},${h},${sg}`,()=>new T.CylinderGeometry(rt,rb,h,sg)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
+    const sph = (r, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`sphere:${r}`,()=>new T.SphereGeometry(r,14,10)), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
     // ---------- architecture
     (function () {
         const c = document.createElement('canvas');
@@ -274,7 +282,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     const inS = (s, x, z) => x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1;
     const foreignRecords = [], OBJ = new Map(), KEY = creationsKey, ENV = 'chokhmah', uid = () => crypto.randomUUID();
     let held = null, spin = 0, inspecting = false;
-    const ser = r => ({ version: 1, id: r.id, name: r.name, env: r.env, design: r.design, pos: r.pos, rotY: r.state === 'held' || r.state === 'free' ? r.safeRot || 0 : r.g.rotation.y, state: r.state == 'bed' ? 'bed' : 'placed' });
+    const ser = r => ({ world: registry.get(r.id), version: 1, id: r.id, name: r.name, env: r.env, design: r.design, pos: r.pos, rotY: r.state === 'held' || r.state === 'free' ? r.safeRot || 0 : r.g.rotation.y, state: r.state == 'bed' ? 'bed' : 'placed' });
     function save() { try {
         localStorage.setItem(KEY, JSON.stringify({ version: 1, objects: [...foreignRecords, ...[...OBJ.values()].map(ser)], job: PR.st === 'print' ? { name: PR.name, parts: PR.parts } : null }));
     }
@@ -283,10 +291,12 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         d = validateRecord(d);
         if (!d)
             throw new Error('Invalid creation');
-        if (OBJ.has(d.id) || foreignRecords.some(r => r.id === d.id))
-            d.id = uid();
+        if (OBJ.has(d.id) || foreignRecords.some(r => r.id === d.id)){
+            d.id = uid(); if(d.world)d.world.id=d.id;
+        }
         const m = makeModel(d.design.parts), r = { id: d.id || uid(), name: d.name || 'Creation', env: d.env || ENV, design: { parts: d.design.parts, scale: m.sc }, g: m.g, h: m.h, r: Math.hypot(m.r, m.r), v: V3(0, 0, 0), state: d.state || 'placed', pos: d.pos };
         r.g.userData.id = r.id;
+        registry.register(d.world ? {...d.world,state:'placed'} : {version:1,id:r.id,type:'printed-creation',reconstruction:r.design,appearance:r.design.parts.map(p=>({c:p.c,m:p.m})),origin:'chokhmah:creation-studio',island:'chokhmah',environment:'creation-studio',position:worldPosition(r.pos),rotation:[0,d.rotY||0,0],scale:[1,1,1],capabilities:{pickup:true,rotate:true,throw:true},state:'placed',persistent:true},r.g);
         OBJ.set(r.id, r);
         if (r.state == 'bed' && !PR.rec) {
             BG.add(r.g);
@@ -299,12 +309,13 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         }
         else {
             r.state = 'placed';
-            W.add(r.g);
+            portableRoot.add(r.g);
             const p = r.pos || [0, 0, 0];
             if (!r.pos)
                 r.pos = [0, 0, 1.6];
             r.g.position.set(...r.pos);
             r.g.rotation.y = d.rotY || 0;
+            if(d.world){r.pos=d.world.position.map((n,i)=>n-W.position.getComponent(i));r.g.position.set(...r.pos);r.g.rotation.set(...d.world.rotation);r.g.scale.set(...d.world.scale);}
         }
         return r;
     }
@@ -314,15 +325,16 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     const ring = new T.Mesh(new T.RingGeometry(.9, 1, 28), new T.MeshBasicMaterial({ color: '#7fe0a0', transparent: true, opacity: .8, side: T.DoubleSide, depthWrite: false }));
     ring.rotation.x = -PI / 2;
     ring.visible = false;
-    W.add(ring);
+    portableRoot.add(ring);
     const obstructionRay=new T.Raycaster(),obstructionPoint=new T.Vector3();
-    function obstructed(point,radius){obstructionPoint.copy(point).add(W.position).sub(worldCamera.position);obstructionRay.far=Math.max(0,obstructionPoint.length()-radius);obstructionRay.set(worldCamera.position,obstructionPoint.normalize());return obstructionRay.intersectObjects(occluders,false).length>0;}
+    function obstructed(point,radius){obstructionPoint.copy(point).add(W.position);if(callbacks.placement?.visible&&!callbacks.placement.visible(worldCamera.position,obstructionPoint,radius))return true;obstructionPoint.sub(worldCamera.position);obstructionRay.far=Math.max(0,obstructionPoint.length()-radius);obstructionRay.set(worldCamera.position,obstructionPoint.normalize());return obstructionRay.intersectObjects(occluders,false).length>0;}
     function aim() {
         cam.getWorldDirection(D);
         aimT = null;
         let bt = 2.3;
         if (!held)
             for (const r of OBJ.values()) {
+                if(!r.g.visible)continue;
                 TMP.copy(r.g.position);
                 if (r.state === 'bed')
                     TMP.set(2.5, .988, -2.6);
@@ -335,7 +347,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                     aimT = { k: 'o', r };
                 }
             }
-        if (!aimT && !held) {
+        if (!aimT && !held && studioNearby) {
             const v = ST.clone().sub(cam.position), t = v.dot(D);
             if (t > .2 && t < 2.7 && v.addScaledVector(D, -t).length() < .6&&!obstructed(ST,.1))
                 aimT = { k: 'ws' };
@@ -343,6 +355,14 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     }
     function target() {
         const r = held, c = cam.position;
+        if(!studioNearby){
+            const hit=callbacks.placement?.(worldCamera,r.r,r.h,currentIsland,r.g);
+            if(!hit)return {x:0,y:0,z:0,ok:false};
+            const p=hit.position.clone().sub(W.position);
+            if(obstructed(p,r.r))return {x:p.x,y:p.y,z:p.z,ok:false};
+            const ok=![...OBJ.values()].some(o=>o!==r&&o.g.visible&&o.state!=='held'&&Math.abs(o.g.position.y-p.y)<r.h&&Math.hypot(o.g.position.x-p.x,o.g.position.z-p.z)<o.r+r.r);
+            return {x:p.x,y:p.y,z:p.z,ok,environment:hit.environment};
+        }
         cam.getWorldDirection(D);
         let best = null, bt = 1e9;
         for (const s of SF) {
@@ -373,7 +393,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         let ok = safePlacement([best.x, best.y, best.z], r.g.rotation.y, r.r, r);
         if (ok)
             for (const o of OBJ.values())
-                if (o !== r && o.state != 'held' && o.g.parent === W) {
+                if (o !== r && o.state != 'held' && o.g.parent === portableRoot) {
                     const dx = o.g.position.x - best.x, dz = o.g.position.z - best.z;
                     if (Math.abs(o.g.position.y - best.y) < .2 && Math.hypot(dx, dz) < (o.r + r.r) * .9)
                         ok = false;
@@ -396,6 +416,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
             r.state = 'placed';
             r.pos = [t.x, t.y, t.z];
             r.safeRot = r.g.rotation.y;
+            registry.release(r.id); registry.update(r.id,{island:currentIsland,environment:t.environment||'creation-studio',position:worldPosition(r.pos),rotation:[0,r.safeRot,0]});
             emit('place');
             r.g.position.set(t.x, t.y, t.z);
             save();
@@ -406,23 +427,32 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         else if (aimT && aimT.k == 'o')
             pickUp(aimT.r);
     }
-    function pickUp(r) { const wp = r.g.getWorldPosition(V3(0, 0, 0)); W.attach(r.g); if (PR.rec === r) {
+    function pickUp(r) { const wp = r.g.getWorldPosition(V3(0, 0, 0)); portableRoot.attach(r.g); if (PR.rec === r) {
         PR.st = 'idle';
         PR.rec = null;
         PR.name = '';
         setLed();
         disp();
         r.pos = findSpace(r.r, r) || [0, 0, 2.2];
-    } r.safeRot = r.g.rotation.y; held = r; inspecting = false; emit('pickup'); r.state = 'held'; r.v.set(0, 0, 0); spin = 0; }
+    } r.safeRot = r.g.rotation.y; held = r; registry.pickup(r.id); inspecting = false; emit('pickup'); r.state = 'held'; r.v.set(0, 0, 0); spin = 0; registry.update(r.id,{position:worldPosition(r.pos),rotation:[0,r.safeRot,0]}); save(); }
     function drop() { if (!held)
-        return; const r = held; held = null; r.v.set(0, 0, 0); r.state = 'free'; inspecting = false; emit('drop'); save(); }
+        return; const r = held; held = null; r.v.set(0, 0, 0); r.state = 'free'; registry.release(r.id,'moving'); r.motionIsland=currentIsland; r.motionEnvironment=studioNearby?'creation-studio':'island-exterior'; inspecting = false; emit('drop'); save(); }
     function thr() { if (!held)
-        return; const r = held; held = null; cam.getWorldDirection(D); r.v.copy(D).multiplyScalar(2.6); r.v.y += 1; r.state = 'free'; emit('throw'); save(); }
+        return; const r = held; held = null; cam.getWorldDirection(D); r.v.copy(D).multiplyScalar(2.6); r.v.y += 1; r.state = 'free'; registry.release(r.id,'moving'); r.motionIsland=currentIsland; r.motionEnvironment=studioNearby?'creation-studio':'island-exterior'; emit('throw'); save(); }
     function physics(dt) {
         for (const r of OBJ.values()) {
             if (r.state != 'free')
                 continue;
             const g = r.g, py = g.position.y;
+            const location=registry.get(r.id);
+            if(r.motionEnvironment!=='creation-studio' || Math.abs(g.position.x)>3.85 || Math.abs(g.position.z)>2.85){
+                const worldPos=g.position.clone().add(W.position);
+                const status=callbacks.placement?.step?.(worldPos,r.v,r.r,r.h,r.motionIsland||location.island,dt)||'recover';
+                if(status==='recover'){g.position.set(...r.pos);g.rotation.set(0,r.safeRot||0,0);r.v.set(0,0,0);r.state='placed';registry.release(r.id);save();continue;}
+                g.position.copy(worldPos).sub(W.position);
+                if(status==='settled'){r.pos=g.position.toArray();r.safeRot=g.rotation.y;r.state='placed';registry.release(r.id);registry.update(r.id,{island:r.motionIsland||location.island,environment:callbacks.placement?.environment?.(worldPos)||r.motionEnvironment||location.environment,position:worldPosition(r.pos),rotation:[0,r.safeRot,0]});emit('impact');save();}
+                continue;
+            }
             r.v.y -= 9.8 * dt;
             g.position.addScaledVector(r.v, dt);
             const p = g.position;
@@ -451,6 +481,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                 r.state = 'placed';
                 r.pos = [p.x, p.y, p.z];
                 r.safeRot = g.rotation.y;
+                registry.release(r.id);registry.update(r.id,{position:worldPosition(r.pos),rotation:[0,r.safeRot,0]});
                 emit('impact');
                 save();
             }
@@ -633,7 +664,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                 return; const spot = findSpace(r.r, r, true); if (!spot) {
                 say('No room there');
                 return;
-            } const p = V3(...spot); r.g.position.copy(p); r.pos = [p.x, 0, p.z]; r.state = 'placed'; save(); closeCol(); };
+            } registry.update(r.id,{island:'chokhmah',environment:'creation-studio',position:worldPosition(spot),rotation:[0,r.g.rotation.y,0]}); const p = V3(...spot); r.g.position.copy(p); r.pos = [p.x, 0, p.z]; r.state = 'placed'; save(); closeCol(); };
             x.onclick = () => { if (held === r)
                 held = null; if (PR.rec === r) {
                 PR.st = 'idle';
@@ -641,7 +672,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                 PR.name = '';
                 setLed();
                 disp();
-            } r.g.parent && r.g.parent.remove(r.g); disposeMaterials(r.g); OBJ.delete(r.id); save(); renderCol(); };
+            } r.g.parent && r.g.parent.remove(r.g); disposeMaterials(r.g); OBJ.delete(r.id); registry.remove(r.id); save(); renderCol(); };
             l.appendChild(d);
         }
         localizeUi();
@@ -661,7 +692,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         let n = 0;const imported=[];
         try{for (const d of records) {
             d.state = 'placed';
-            if (d.env !== 'chokhmah')
+            if (!d.world && d.env !== 'chokhmah')
                 throw new Error('Unsupported environment');
             if (!safePlacement(d.pos, d.rotY, .11))
                 d.pos = findSpace(.11);
@@ -669,7 +700,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                 throw new Error('No room there');
             imported.push(addRec(d));
             n++;
-        }}catch(error){for(const r of imported){disposeMaterials(r.g);r.g.removeFromParent();OBJ.delete(r.id);}throw error;}
+        }}catch(error){for(const r of imported){disposeMaterials(r.g);r.g.removeFromParent();OBJ.delete(r.id); registry.remove(r.id);}throw error;}
         save();
         renderCol();
         say(n + t(' imported'));
@@ -696,7 +727,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
             if (safePlacement([x, 0, z], 0, r, ignore))
                 return [x, 0, z]; return null; }
     function recoverHeld() { if (!held)
-        return; held.g.position.set(...held.pos); held.g.rotation.set(0, held.safeRot || 0, 0); held.state = 'placed'; held = null; ring.visible = false; save(); }
+        return; held.g.position.set(...held.pos); held.g.rotation.set(0, held.safeRot || 0, 0); held.state = 'placed'; registry.release(held.id); held = null; ring.visible = false; save(); }
     function close() { if (ed.open)
         edClose(); if (uiOpen)
         closeCol(); for (const id of pts.keys())
@@ -753,36 +784,21 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         }
     } });
     listen(window, 'pagehide', save);
-    const localLights = W.children.filter(o => o.isPointLight), globalLights = scene.children.filter(o => o.isLight), savedLights = new Map(), initial = { shadows: renderer.shadowMap.enabled, type: renderer.shadowMap.type, clipping: renderer.localClippingEnabled, exposure: renderer.toneMappingExposure };
-    let profileActive=false;
-    function profile(inside) { if (inside && !profileActive) {
-        profileActive=true;globalLights.forEach(l => { savedLights.set(l, l.intensity); l.intensity *= .08; });
-        renderer.shadowMap.enabled = true;
-        renderer.shadowMap.type = T.PCFSoftShadowMap;
-        renderer.toneMappingExposure = 1.15;
-        renderer.localClippingEnabled = true;
-    }
-    else if (!inside && profileActive) {
-        savedLights.forEach((value, l) => l.intensity = value);
-        savedLights.clear();profileActive=false;
-        renderer.shadowMap.enabled = initial.shadows;
-        renderer.shadowMap.type = initial.type;
-        renderer.toneMappingExposure = initial.exposure;
-        renderer.localClippingEnabled = initial.clipping;
-    } }
     let dispT = 0;
     try {
+        const originalSaved=localStorage.getItem(KEY);
+        try{if(originalSaved&&!localStorage.getItem('tree.creations.pre-world.v1'))localStorage.setItem('tree.creations.pre-world.v1',originalSaved);}catch{}
         const data = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('chokhmah.creations.v1') || '[]'), records = Array.isArray(data) ? data : data.version === 1 ? data.objects : [];
         for (const value of records || []) {
             try {
                 const d = validateRecord(value);
-                if (!d)
+                if (!d || OBJ.has(d.id) || foreignRecords.some(r=>r.id===d.id))
                     continue;
-                if (d.env !== 'chokhmah') {
+                if (!d.world && d.env !== 'chokhmah') {
                     if (!foreignRecords.some(r => r.id === d.id)){if(OBJ.has(d.id))d.id=uid();foreignRecords.push(d);}
                     continue;
                 }
-                if (d.state !== 'bed' && !safePlacement(d.pos, d.rotY, .11))
+                if (!d.world && d.state !== 'bed' && !safePlacement(d.pos, d.rotY, .11))
                     d.pos = findSpace(.11);
                 if (d.pos)
                     addRec(d);
@@ -795,8 +811,9 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     catch { }
     disp();
     setLed();
+    W.updateMatrixWorld(true);portableRoot.updateMatrixWorld(true);
     const euler = new T.Euler();
-    return { root: W, canWalk, get modal() { return uiOpen; }, get editor() { return ed.open; }, get held() { return !!held; }, get target() { return nearest(); }, get printer() { return PR.st; }, get count() { return OBJ.size; }, act: actWorld, close,
+    return { registry, root: W, canWalk, get modal() { return uiOpen; }, get editor() { return ed.open; }, get held() { return !!held; }, get target() { return nearest(); }, get printer() { return PR.st; }, get count() { return OBJ.size; }, act: actWorld, close,
         key(e) { if (disposed || !active || !interactive)
             return false; if (uiOpen) {
             if (e.code === 'Escape') {
@@ -844,19 +861,17 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
             RM = reduced;
             interactive = allowed;
             const was = active;
+            currentIsland=current;
+            studioNearby=current==='chokhmah'&&Math.abs(worldCamera.position.x-W.position.x)<3.85&&Math.abs(worldCamera.position.z-W.position.z)<2.85;
             active = current === 'chokhmah' && Math.abs(worldCamera.position.x - W.position.x) < 6 && Math.abs(worldCamera.position.z - W.position.z) < 6;
             W.visible = current === 'chokhmah';
+            for(const r of OBJ.values())r.g.visible=r===held||(r.state==='free'?r.motionIsland:registry.island(r.id))===current;
+            active=active||!!held||[...OBJ.values()].some(r=>r.state!=='bed'&&r.g.visible&&r.g.getWorldPosition(TMP).distanceTo(worldCamera.position)<3);
             ui.hidden = !active;
-            W.updateMatrixWorld(true);
-            if (was && !active) {
-                close();
-                recoverHeld();
-            }
-            const inside = active && Math.abs(worldCamera.position.x - W.position.x) < 4 && Math.abs(worldCamera.position.z - W.position.z) < 3.3;
-            profile(inside);
+
+            if (was && !active) close();
             sun.visible = hemi.visible = current === 'chokhmah';
-            localLights.forEach(l => l.visible = inside);
-            if (current !== 'chokhmah' && PR.st !== 'print' && ![...OBJ.values()].some(r => r.state === 'free'))
+            if (!active && current !== 'chokhmah' && PR.st !== 'print' && ![...OBJ.values()].some(r => r.state === 'free'))
                 return;
             cam.position.copy(worldCamera.position).sub(W.position);
             cam.quaternion.copy(worldCamera.quaternion);
@@ -920,7 +935,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
             return false; EC.aspect = worldCamera.aspect; EC.updateProjectionMatrix(); EC.position.set(Math.sin(orb.yaw) * Math.cos(orb.pit) * orb.d, 1 + Math.sin(orb.pit) * orb.d, Math.cos(orb.yaw) * Math.cos(orb.pit) * orb.d); EC.lookAt(0, 1, 0); if (bh.visible)
             bh.update(); renderer.render(ES, EC); return true; },
         dispose() { if (disposed)
-            return; save(); recoverHeld(); close(); profile(false); disposed = true; clearTimeout(say.t); removers.splice(0).forEach(fn => fn()); const gs = new Set(), ms = new Set(), ts = new Set(); for (const root of [W, ES])
+            return; save(); recoverHeld(); close(); disposed = true; clearTimeout(say.t); removers.splice(0).forEach(fn => fn()); const gs = new Set(), ms = new Set(), ts = new Set(); for (const root of [W, ES, portableRoot])
             root.traverse(o => { if (o.geometry)
                 gs.add(o.geometry); if (o.material)
                 for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -928,6 +943,6 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                     for (const v of Object.values(m))
                         if (v?.isTexture)
                             ts.add(v);
-                } }); model.geometries.forEach(g => gs.delete(g)); gs.forEach(g => g.dispose()); ms.forEach(m => m.dispose()); ts.forEach(t => t.dispose()); sun.shadow.dispose(); model.dispose(); W.removeFromParent();W.clear(); ES.clear(); ui.replaceChildren(); OBJ.clear(); }
+                } }); model.geometries.forEach(g => gs.delete(g)); gs.forEach(g => g.dispose()); ms.forEach(m => m.dispose()); ts.forEach(t => t.dispose()); sun.shadow.dispose(); model.dispose(); W.removeFromParent();W.clear(); ES.clear(); ui.replaceChildren(); for(const id of OBJ.keys())registry.remove(id); OBJ.clear(); geometryCache.clear(); portableRoot.removeFromParent(); }
     };
 }

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import * as T from 'three';
+import {createVisualFoundation} from './visual-foundation';
+let visuals:ReturnType<typeof createVisualFoundation>|undefined;
 import '../arrival.css';
 import {Map as MapIcon,MousePointer2,Scan,Settings2,LogOut,Undo2,X,Mountain} from 'lucide-vue-next';
 import TouchControls from '../TouchControls.vue';
@@ -23,6 +25,9 @@ import {createFirmament} from './firmament';
 import {createPassenger} from './passenger';
 import {copy} from './copy';
 import {createStudio,type Studio} from './creation-studio/studio.js';
+import {createObjectPlacement} from './object-placement';
+import {PhysicalObjectRegistry} from './physical-objects';
+const physicalObjects=new PhysicalObjectRegistry();
 import studioMarkup from './creation-studio/studio-ui.html?raw';
 import './creation-studio/studio.css';
 import {companionCopy} from './harmony/companion-copy';
@@ -70,11 +75,11 @@ const basketballEngaged=ref(false),basketballAim=ref(false),aimFallback=ref(fals
 function endBasketballAim(reset=true){basketballSession?.exit(reset);if(reset)basketballEngaged.value=false;}
 function resetBall(){endBasketballAim();basketballEngaged.value=true;renderer?.domElement.focus({preventScroll:true});}
 function basketballMode(round:boolean){endBasketballAim(false);basketballEngaged.value=true;if(round)world?.home?.activities.startRound();else world?.home?.activities.free();renderer?.domElement.focus({preventScroll:true});}
-function pickupBall(){void basketballSession?.enter();}
+function pickupBall(){if(studio?.held)return;void basketballSession?.enter();}
 function throwBall(){const home=world?.home,a=home?.activities;if(!home||!a?.charging)return;const d=camera.getWorldDirection(new T.Vector3());home.root.updateMatrixWorld();d.transformDirection(home.root.matrixWorld.clone().invert());a.release(d);endBasketballAim(false);}
 function inspect(){if(world?.home?.activities.held)return true;if(activity.value?.near&&!activity.value.done){pickupBall();return true;}if(!homeTarget.value)return false;if(world?.home?.activate(homeTarget.value.id,camera))return true;if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
 function closeInspection(){inspection.value=undefined;resume();}
-function interact(x=0,y=0,center=true){if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(current.value==='chokhmah'&&studio?.act())return;if(world?.home?.activities.held)return;updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(activity.value?.directorNear){const panel=host.value?.querySelector<HTMLDetailsElement>('.light-console');if(panel){panel.open=true;panel.querySelector('summary')?.focus();}return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
+function interact(x=0,y=0,center=true){if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(!world?.home?.activities.held&&studio?.act())return;if(world?.home?.activities.held)return;updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(activity.value?.directorNear){const panel=host.value?.querySelector<HTMLDetailsElement>('.light-console');if(panel){panel.open=true;panel.querySelector('summary')?.focus();}return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
 function homeRecovery(){if(!world?.home||riding.value||current.value!=='tiferet')return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
 const currentIsland=computed(()=>islandById(current.value));
 const connections=computed(()=>routes.filter(r=>r.from===current.value||r.to===current.value));
@@ -122,15 +127,16 @@ onMounted(()=>{
  const detect=(e:PointerEvent)=>{if(e.pointerType==='touch')touchMode.value=true;else if(e.pointerType==='mouse')touchMode.value=false;};window.addEventListener('pointerdown',detect);removers.push(()=>window.removeEventListener('pointerdown',detect));
  const storage=(e:StorageEvent)=>{if(e.key===discoveryKey)visited.value=mergeDiscovery(visited.value,readDiscovery(e.newValue));};window.addEventListener('storage',storage);removers.push(()=>window.removeEventListener('storage',storage));
  const scene=new T.Scene();camera=new T.PerspectiveCamera(62,1,.2,8000);camera.position.set(...currentIsland.value.spawn);camera.lookAt(0,3.4,299.4);
- renderer=new T.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+ renderer=new T.WebGLRenderer({antialias:!touchMode.value,alpha:false});visuals=createVisualFoundation(renderer,scene,touchMode.value);
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label',text.value.help);host.value!.prepend(canvas);
  let dragging=false,lastX=0,lastY=0;
  const down=(e:PointerEvent)=>{if(!passenger.active||map.value)return;dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);};
  const move=(e:PointerEvent)=>{if(!dragging||!passenger.active||map.value)return;passenger.look(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;};
  const up=()=>{dragging=false;};
  for(const [name,handler] of [['pointerdown',down],['pointermove',move],['pointerup',up],['pointercancel',up],['lostpointercapture',up]] as const){canvas.addEventListener(name,handler as EventListener);removers.push(()=>canvas.removeEventListener(name,handler as EventListener));}
- scene.add(new T.HemisphereLight('#e7f5ff','#77715d',2.7));const sun=new T.DirectionalLight('#fff1d6',2.5);sun.position.set(-250,600,150);scene.add(sun);
- world=createTreeWorld(scene);studio=createStudio(scene,camera,renderer,studioUI.value!,{locale:()=>lang.value,modal(open){studioModal.value=open;if(open){studioPointer=pointerLocked.value;look?.setEnabled(false);releasePointer();nextTick(()=>studioUI.value?.querySelector<HTMLElement>('#ed:not([hidden]) input,#col:not([hidden]) input,#col:not([hidden]) button')?.focus());}else if(ready.value){resume();if(studioPointer&&navigator.userActivation?.isActive)void look?.lock();studioPointer=false;}}});if(world.home){const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);
+
+ world=createTreeWorld(scene);studio=createStudio(scene,camera,renderer,studioUI.value!,{registry:physicalObjects,placement:createObjectPlacement([...world.jumpSolids,...(world.home?.supportMeshes||[]),...(world.home?.furniture||[])],world.home,()=>studio?.root),locale:()=>lang.value,modal(open){studioModal.value=open;if(open){studioPointer=pointerLocked.value;look?.setEnabled(false);releasePointer();nextTick(()=>studioUI.value?.querySelector<HTMLElement>('#ed:not([hidden]) input,#col:not([hidden]) input,#col:not([hidden]) button')?.focus());}else if(ready.value){resume();if(studioPointer&&navigator.userActivation?.isActive)void look?.lock();studioPointer=false;}}});if(world.home){const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);visuals.register(scene);
+ if(new URLSearchParams(location.search).has('visuals')){const api={get config(){return visuals?.config;},apply:(value:unknown)=>visuals?.apply(value),exportJSON:()=>visuals?.exportJSON(),inspect:()=>({renderer,scene,camera,world,studio,physicalObjects}),view:(id:IslandId,position:[number,number,number],target:[number,number,number])=>{if(!['chokhmah','tiferet'].includes(id)||![...position,...target].every(Number.isFinite))return;current.value=id;camera.position.set(...position);camera.lookAt(...target);jump.reset();syncLook();}};Object.assign(window,{innerWorldVisuals:api});removers.push(()=>{delete (window as any).innerWorldVisuals;});}
  debug.value=new URLSearchParams(location.search).has('diagnostics');
  if(debug.value){diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({world:'tree-preview',current:current.value,owner:passenger.owner,activity:world?.activity()}));}
  look=createLook(camera,canvas,{activate:(x,y,center)=>interact(x,y,center),target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{pointerLocked.value=locked;if(locked)mouseUnavailable.value=false;basketballSession?.lockChanged(locked);}});syncLook();
@@ -166,11 +172,11 @@ onMounted(()=>{
  family?.converse(activePerson.value,encounter.phase.value);
  family?.update(elapsed*1000,dt,reduced.value,camera.position,current.value==='tiferet'&&!riding.value);
  mango?.update(dt,reduced.value,camera.position,family?.people.map(p=>p.person.position)||[],current.value==='tiferet'&&!riding.value);
- diagnostics?.phase('transport');world!.update(elapsed,current.value,camera.position,passenger.route?.id,passenger.destination,reduced.value,passenger.progress);diagnostics?.phase('atmosphere');firmament!.update(elapsed,reduced.value,camera.position);studio!.update(dt,elapsed,current.value,reduced.value,!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(!studio!.renderEditor())renderer!.render(scene,camera);diagnostics?.endFrame(now,'tree-preview');
+ diagnostics?.phase('transport');world!.update(elapsed,current.value,camera.position,passenger.route?.id,passenger.destination,reduced.value,passenger.progress);diagnostics?.phase('atmosphere');firmament!.update(elapsed,reduced.value,camera.position);studio!.update(dt,elapsed,current.value,reduced.value,!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);visuals?.update(camera.position);if(!studio!.renderEditor())renderer!.render(scene,camera);diagnostics?.endFrame(now,'tree-preview');
  };raf=requestAnimationFrame(frame);
  }catch(error){failed.value=true;console.error('Tree preview initialization failed',error);cleanup();}
 });
-function cleanup(){cancelAnimationFrame(raf);removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();studio?.dispose();world?.dispose();firmament?.dispose();renderer?.dispose();renderer?.domElement.remove();}
+function cleanup(){visuals?.dispose();cancelAnimationFrame(raf);removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();studio?.dispose();physicalObjects.clear();world?.dispose();firmament?.dispose();renderer?.dispose();renderer?.domElement.remove();}
 onBeforeUnmount(cleanup);
 </script>
 <template>

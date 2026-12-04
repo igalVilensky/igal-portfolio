@@ -1,6 +1,9 @@
+import type { createObjectPlacement } from '../object-placement';
+import type { PhysicalObjectRegistry, WorldPlacement } from '../physical-objects';
 import type * as T from 'three';
 import type { IslandId, Locale } from '../topology';
 export interface Studio {
+    registry: PhysicalObjectRegistry;
     root: T.Group;
     readonly modal: boolean;
     readonly editor: boolean;
@@ -17,6 +20,8 @@ export interface Studio {
     dispose(): void;
 }
 export function createStudio(scene: T.Scene, camera: T.PerspectiveCamera, renderer: T.WebGLRenderer, ui: HTMLElement, callbacks: {
+    registry?: PhysicalObjectRegistry;
+    placement?: ReturnType<typeof createObjectPlacement>;
     locale(): Locale;
     modal(open: boolean): void;
     event?(type: string): void;

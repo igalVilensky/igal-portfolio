@@ -1,3 +1,4 @@
+import { validPhysicalData, type PhysicalObjectData } from '../physical-objects';
 import { islands, type IslandId } from '../topology';
 export const creationsKey = 'tree.creations.v1';
 /** Versioned, scene-independent creation data. Unstable poses recover to the last safe placement. */
@@ -17,6 +18,7 @@ export interface Part {
     m: typeof materials[number];
 }
 export interface Creation {
+    world?: PhysicalObjectData;
     version: 1;
     id: string;
     name: string;
@@ -40,11 +42,13 @@ export function validateRecord(value: unknown): Creation | undefined {
         return;
     if (d.name !== undefined && (typeof d.name !== 'string' || d.name.length > 80))
         return;
-    if (d.pos !== undefined && !triple(d.pos, -10, 10))
+    if (d.world !== undefined && (!validPhysicalData(d.world) || d.world.id !== d.id))
+        return;
+    if (d.pos !== undefined && !triple(d.pos, d.world ? -10000 : -10, d.world ? 10000 : 10))
         return;
     if (d.rotY !== undefined && (typeof d.rotY !== 'number' || !Number.isFinite(d.rotY) || Math.abs(d.rotY) > 10000))
         return;
     if (d.state !== undefined && !['placed', 'bed', 'held', 'free'].includes(d.state))
         return;
-    return { version: 1, id: d.id || crypto.randomUUID(), name: d.name?.trim() || 'Creation', env: d.env || 'chokhmah', design: { parts: structuredClone(d.design!.parts) }, pos: d.pos ? [...d.pos] : [0, 0, 2.2], rotY: d.rotY || 0, state: d.state === 'bed' ? 'bed' : 'placed' };
+    return { world: d.world ? structuredClone(d.world) : undefined, version: 1, id: d.id || crypto.randomUUID(), name: d.name?.trim() || 'Creation', env: d.env || 'chokhmah', design: { parts: structuredClone(d.design!.parts) }, pos: d.pos ? [...d.pos] : [0, 0, 2.2], rotY: d.rotY || 0, state: d.state === 'bed' ? 'bed' : 'placed' };
 }
