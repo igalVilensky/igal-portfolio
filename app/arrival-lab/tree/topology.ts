@@ -17,16 +17,52 @@ const rows:[IslandId,string,string,string,string,number,number,number,number,num
 const concepts:Record<Locale,string[]>={en:['Will · source','Wisdom · insight','Understanding · structure','Kindness · generosity','Strength · boundaries','Beauty · harmony','Endurance · movement','Acknowledgment · expression','Foundation · connection','Manifestation · arrival'],de:['Wille · Ursprung','Weisheit · Einsicht','Verständnis · Struktur','Güte · Großzügigkeit','Stärke · Grenzen','Schönheit · Harmonie','Ausdauer · Bewegung','Anerkennung · Ausdruck','Fundament · Verbindung','Manifestation · Ankunft'],ru:['Воля · исток','Мудрость · озарение','Понимание · структура','Доброта · щедрость','Сила · границы','Красота · гармония','Стойкость · движение','Признание · выражение','Основа · связь','Воплощение · прибытие']};
 export const islands:Island[]=rows.map((r,i)=>({id:r[0],hebrew:r[1],names:{en:r[2],de:r[3],ru:r[4]},descriptions:{en:concepts.en[i]!,de:concepts.de[i]!,ru:concepts.ru[i]!},position:[r[5],0,r[6]],radius:r[7],sides:r[8],stretch:r[9],color:r[10],role:r[11],future:r[11],map:[50+r[5]/8,8+(r[6]+1000)/16],connections:[],spawn:[r[5],1.65,r[6]+(r[0]==='malkhut'?-14:20)],stations:{}}));
 export const islandById=(id:IslandId)=>islands.find(i=>i.id===id)!;
-const pairs:[IslandId,IslandId][]=[['malkhut','yesod'],['yesod','hod'],['yesod','netzach'],['hod','tiferet'],['netzach','tiferet'],['tiferet','chesed'],['tiferet','gevurah'],['chesed','chokhmah'],['gevurah','binah'],['chokhmah','keter'],['binah','keter']];
-export const routes=pairs.map(([from,to])=>{
- const a=islandById(from),b=islandById(to),dir=new T.Vector3(...b.position).sub(new T.Vector3(...a.position)).normalize();
- const start=new T.Vector3(...a.position).addScaledVector(dir,a.radius*.70).setY(1.65);
- const end=new T.Vector3(...b.position).addScaledVector(dir,-b.radius*.70).setY(1.65);
- const id=`${from}-${to}`;a.connections.push(id);b.connections.push(id);a.stations[id]=start.toArray();b.stations[id]=end.toArray();
- // Straight horizontal projections keep the planar graph clear; vertical lifts clear cliff rims.
- const p=start.clone().lerp(end,.22).setY(24),q=start.clone().lerp(end,.78).setY(24);
+export type LetterCategory='mother'|'double'|'simple';
+export interface PathDefinition {
+ readonly id:string; readonly from:IslandId; readonly to:IslandId;
+ readonly letter:{readonly hebrew:string;readonly name:string;readonly category:LetterCategory};
+ readonly geometry:{readonly lift:number;readonly bend:number;readonly fromAngle?:number;readonly toAngle?:number};
+ readonly effect?:{readonly preset:string};
+}
+// Ari mapping: Levi (2009), Figure 2, printed p.959. See the milestone source audit.
+// IDs for the original eleven paths remain stable. Angles are world X/Z radians.
+const path=(from:IslandId,to:IslandId,hebrew:string,name:string,category:LetterCategory,lift=24,bend=0,fromAngle?:number,toAngle?:number):PathDefinition=>({id:`${from}-${to}`,from,to,letter:{hebrew,name,category},geometry:{lift,bend,fromAngle,toAngle}});
+export const paths:readonly PathDefinition[]=[
+ path('malkhut','yesod','ת','Tav','double'),
+ path('yesod','hod','ל','Lamed','simple'),
+ path('yesod','netzach','נ','Nun','simple'),
+ path('hod','tiferet','ס','Samekh','simple'),
+ path('netzach','tiferet','י','Yod','simple'),
+ path('tiferet','chesed','ח','Chet','simple'),
+ path('tiferet','gevurah','צ','Tzadi','simple'),
+ path('chesed','chokhmah','ב','Bet','double'),
+ path('gevurah','binah','ג','Gimel','double'),
+ path('chokhmah','keter','ה','Heh','simple'),
+ path('binah','keter','ו','Vav','simple'),
+ path('chokhmah','binah','ש','Shin','mother',70),
+ path('chesed','gevurah','א','Alef','mother',80),
+ path('netzach','hod','מ','Mem','mother',60),
+ path('keter','tiferet','ד','Dalet','double',350,-110,Math.PI/2,Math.PI),
+ path('chesed','netzach','כ','Kaf','double',38),
+ path('gevurah','hod','פ','Peh','double',38),
+ path('tiferet','yesod','ר','Resh','double',90),
+ path('chokhmah','gevurah','ז','Zayin','simple',130,0,2.7,-.65),
+ path('chokhmah','tiferet','ט','Tet','simple',210,40,2.15,-.9),
+ path('binah','chesed','ק','Kuf','simple',270,0,.45,-2.5),
+ path('binah','tiferet','ע','Ayin','simple',90,-40,1.05,-2.25),
+];
+export function destinationFor(path:Pick<PathDefinition,'from'|'to'>,from:IslandId):IslandId|undefined{return path.from===from?path.to:path.to===from?path.from:undefined;}
+export function destinationLabel(path:Pick<PathDefinition,'from'|'to'>,from:IslandId,locale:Locale){const id=destinationFor(path,from);return id?islandById(id).names[locale]:undefined;}
+export const routes=paths.map(definition=>{
+ const {id,from,to,geometry}=definition,a=islandById(from),b=islandById(to);
+ const dir=new T.Vector3(...b.position).sub(new T.Vector3(...a.position)).normalize();
+ const anchor=(i:Island,d:T.Vector3,angle?:number)=>new T.Vector3(...i.position).addScaledVector(angle===undefined?d:new T.Vector3(Math.cos(angle),0,Math.sin(angle)),i.radius*.70).setY(1.65);
+ const start=anchor(a,dir,geometry.fromAngle),end=anchor(b,dir.clone().negate(),geometry.toAngle);
+ a.connections.push(id);b.connections.push(id);a.stations[id]=start.toArray();b.stations[id]=end.toArray();
+ const normal=new T.Vector3(-dir.z,0,dir.x);
+ const p=start.clone().lerp(end,.22).addScaledVector(normal,geometry.bend).setY(geometry.lift),q=start.clone().lerp(end,.78).addScaledVector(normal,geometry.bend).setY(geometry.lift);
  const curve=new T.CubicBezierCurve3(start,p,q,end);curve.arcLengthDivisions=400;curve.updateArcLengths();
- return {id,from,to,start,end,curve,length:curve.getLength(),duration:Math.max(7,curve.getLength()/32)};
+ return {...definition,start,end,curve,length:curve.getLength(),duration:Math.max(7,curve.getLength()/32)};
 });
 export type Route=typeof routes[number];
 export function onGround(island:Island,p:T.Vector3,margin=1){

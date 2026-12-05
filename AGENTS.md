@@ -31,3 +31,13 @@ recover there on reload. Preserve legacy creation records and the migration back
 Dispose adapter resources only at world teardown or explicit deletion. New types
 must own their persistence/reconstruction adapter and share the registry.
 Store disposable browser captures and logs under `/tmp`, never application assets.
+
+# Tree topology and localization
+
+Read `docs/world/TREE_OF_LIFE_TOPOLOGY_AND_NAVIGATION.md` before changing paths.
+`tree/topology.ts` owns the 22 Ari path definitions and derived route geometry;
+rendering, boarding, labels and atlas must consume that registry. Keep Hebrew
+letters internal. Preserve fixed landmark positions when changing station fans.
+Eligible stations own E before carried-creation placement; basketball retains
+its existing specialized interaction. Locale changes use Nuxt i18n and the
+world page's stable key; never rebuild the scene to change language.

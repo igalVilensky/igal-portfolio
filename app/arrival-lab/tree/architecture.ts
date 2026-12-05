@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {type Island} from './topology';
+import {type Island,type IslandId} from './topology';
 import {createHarmonyHome} from './harmony/home';
 
 /** Shared mineral / bronze vocabulary; all decoration is static and owned by the world root. */
@@ -15,13 +15,14 @@ export function architecturalKit(){
 }
 type Kit=ReturnType<typeof architecturalKit>;
 function segmentDistance(x:number,z:number,bx:number,bz:number){const t=T.MathUtils.clamp((x*bx+z*bz)/(bx*bx+bz*bz),0,1);return Math.hypot(x-t*bx,z-t*bz);}
+// Authored M1/M2 landmark positions, frozen before expanding the station fan.
+const landmarkPositions:Record<IslandId,[number,number]>={"keter": [-14.397207796056248, -18.762806497887706], "chokhmah": [33.2530606504776, -3.8525066686132696], "binah": [-34.4, 4.212784989066895e-15], "chesed": [28.13720516578874, 3.7043333352050634], "gevurah": [-27.52, 3.370227991253516e-15], "tiferet": [-8.293920447225448e-15, -45.15], "netzach": [34.10570323125908, -4.041090911132801], "hod": [-27.95, 3.4228878036168522e-15], "yesod": [25.32258280665699, 13.450399999999998], "malkhut": [24.090190107649363, 6.454946984856867]};
 export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
  const stations=Object.values(i.stations).map(a=>[a[0]-i.position[0],a[2]-i.position[2]]);
  const spawn=[i.spawn[0]-i.position[0],i.spawn[2]-i.position[2]];
  const clearance=(x:number,z:number)=>Math.min(...[...stations,spawn].map(a=>segmentDistance(x,z,a[0]!,a[1]!)));
- // Fit the entire landmark beside the station fan, without changing any topology coordinate.
- let ax=-i.radius*.31,az=-i.radius*.30,best=-Infinity;
- for(let n=0;n<48;n++){const a=n*Math.PI/24,x=Math.cos(a)*i.radius*.43,z=Math.sin(a)*i.radius*.43*i.stretch,score=clearance(x,z)-Math.hypot(x-ax,z-az)*.025;if(score>best){best=score;ax=x;az=z;}}
+ // Keep the existing landmark and gameplay footprint stable as stations are added.
+ const [ax,az]=landmarkPositions[i.id];
  const solids:T.Mesh[]=[];
  function object(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1,solid=false,parent:T.Object3D=group){
   const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.userData.noCollision=!solid;parent.add(o);if(solid){o.userData.architecturalSolid=true;solids.push(o);}return o;

@@ -1,22 +1,61 @@
 import * as T from 'three';
 import {canStartTraversal, traversalOwner} from '../traversal';
-import {progress, type IslandId, type Route} from './topology';
+import {progress,islandById, type IslandId, type Route} from './topology';
+
+const verticalHeadingThreshold=.025;
+/** A world-upright flight frame. Near the pole retain the previous heading:
+ * tiny horizontal tangent noise must not turn a vertical ascent into a yaw flip.
+ * Euler angles construct a quaternion only; no Euler interpolation/extraction. */
+export function flightFrame(direction:T.Vector3,previousHeading:number){
+ const forward=direction.clone();
+ if(!Number.isFinite(forward.lengthSq())||forward.lengthSq()<1e-12)forward.set(-Math.sin(previousHeading),0,-Math.cos(previousHeading));
+ forward.normalize();
+ const horizontal=Math.hypot(forward.x,forward.z);
+ const heading=horizontal>verticalHeadingThreshold?previousHeading+T.MathUtils.euclideanModulo(Math.atan2(-forward.x,-forward.z)-previousHeading+Math.PI,Math.PI*2)-Math.PI:previousHeading;
+ const pitch=Math.atan2(forward.y,horizontal);
+ return {heading,rotation:new T.Quaternion().setFromEuler(new T.Euler(pitch,heading,0,'YXZ'))};
+}
 export function createPassenger(){
- let yaw=0,pitch=0,fraction=0;
- let trip:{route:Route;reverse:boolean;elapsed:number;origin:T.Vector3;rotation:T.Quaternion}|null=null;
- return {look(dx:number,dy:number){if(!trip)return;yaw=T.MathUtils.clamp(yaw-dx*.002,-.65,.65);pitch=T.MathUtils.clamp(pitch-dy*.002,-.35,.35);},get progress(){return trip?fraction:0;},get active(){return !!trip;},get route(){return trip?.route;},get destination(){return trip?(trip.reverse?trip.route.from:trip.route.to):undefined;},get owner(){return traversalOwner({skytube:!!trip});},
- start(route:Route,from:IslandId,camera:T.PerspectiveCamera){if(!canStartTraversal({skytube:!!trip})||(from!==route.from&&from!==route.to)||camera.position.distanceTo(from===route.from?route.start:route.end)>3)return false;yaw=pitch=fraction=0;trip={route,reverse:from===route.to,elapsed:0,origin:camera.position.clone(),rotation:camera.quaternion.clone()};return true;},
+ let yaw=0,pitch=0,targetYaw=0,targetPitch=0,fraction=0;
+ let trip:{route:Route;reverse:boolean;elapsed:number;origin:T.Vector3;rotation:T.Quaternion;base:T.Quaternion;heading:number;arrivalHeading:number}|null=null;
+ const forward=new T.Vector3(),offset=new T.Quaternion(),standing=new T.Quaternion();
+ return {
+ look(dx:number,dy:number){
+  if(!trip||!Number.isFinite(dx)||!Number.isFinite(dy))return;
+  // Full yaw, relative to flight rather than walking's world-horizontal frame.
+  targetYaw-=dx*.002;targetPitch=T.MathUtils.clamp(targetPitch-dy*.002,-1.45,1.45);
+ },
+ get progress(){return trip?fraction:0;},get active(){return !!trip;},get route(){return trip?.route;},get destination(){return trip?(trip.reverse?trip.route.from:trip.route.to):undefined;},get owner(){return traversalOwner({skytube:!!trip});},
+ start(route:Route,from:IslandId,camera:T.PerspectiveCamera){
+  if(!canStartTraversal({skytube:!!trip})||(from!==route.from&&from!==route.to)||camera.position.distanceTo(from===route.from?route.start:route.end)>3)return false;
+  yaw=pitch=targetYaw=targetPitch=fraction=0;
+  const reverse=from===route.to,sign=reverse?-1:1;
+  camera.getWorldDirection(forward);const walkingHeading=Math.atan2(-forward.x,-forward.z);
+  const initial=flightFrame(route.curve.getTangentAt(reverse?1:0).multiplyScalar(sign),walkingHeading);
+  // Some bent paths meet an outer station with an outward horizontal tangent.
+  // Flight still follows that curve; the standing handoff faces into the island.
+  const destination=islandById(reverse?route.from:route.to),endpoint=reverse?route.start:route.end;
+  const arrival=flightFrame(new T.Vector3(...destination.position).sub(endpoint).setY(0),initial.heading);
+  trip={route,reverse,elapsed:0,origin:camera.position.clone(),rotation:camera.quaternion.clone(),base:initial.rotation,heading:initial.heading,arrivalHeading:arrival.heading};return true;
+ },
  update(dt:number,camera:T.PerspectiveCamera,reduced:boolean):IslandId|undefined{
- if(!trip)return;const t=trip,previous=t.elapsed;t.elapsed+=Math.max(0,Math.min(dt,.1));
- const travelDt=Math.max(0,t.elapsed-.9)-Math.max(0,previous-.9);fraction=Math.min(1,fraction+travelDt/(t.route.duration*(reduced?1.6:1)));
- const u=fraction,s=progress(u),v=t.reverse?1-s:s;
- camera.position.copy(t.route.curve.getPointAt(v));
- if(t.elapsed<.9)camera.position.lerpVectors(t.origin,camera.position,progress(t.elapsed/.9));
- const tangent=t.route.curve.getTangentAt(v).multiplyScalar(t.reverse?-1:1);tangent.y=0;tangent.normalize();
- const target=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(new T.Vector3(),tangent,new T.Vector3(0,1,0)));
- // Blend departure heading without roll or vertical pitching. No FOV animation.
- camera.quaternion.copy(t.rotation).slerp(target,progress(Math.min(1,u*5)));
- const lookWeight=1-progress(Math.max(0,(u-.82)/.18));camera.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(pitch*lookWeight,yaw*lookWeight,0,'YXZ')));
- if(u===1){const destination=t.reverse?t.route.from:t.route.to;trip=null;return destination;}
+  if(!trip)return;const t=trip,step=Number.isFinite(dt)?Math.max(0,Math.min(dt,.1)):0,previous=t.elapsed;t.elapsed+=step;
+  const travelDt=Math.max(0,t.elapsed-.9)-Math.max(0,previous-.9);fraction=Math.min(1,fraction+travelDt/(t.route.duration*(reduced?1.6:1)));
+  const u=fraction,s=progress(u),v=t.reverse?1-s:s;
+  camera.position.copy(t.route.curve.getPointAt(v));
+  if(t.elapsed<.9)camera.position.lerpVectors(t.origin,camera.position,progress(t.elapsed/.9));
+  const frame=flightFrame(t.route.curve.getTangentAt(v).multiplyScalar(t.reverse?-1:1),t.heading);t.heading=frame.heading;
+  // Exponential response removes sample jitter; the angular bound also covers a
+  // heading reversal when a synthetic curve crosses the exact vertical pole.
+  const angle=t.base.angleTo(frame.rotation),turn=Math.min(1-Math.exp(-step*10),angle>1e-8?step*2.5/angle:1);
+  t.base.slerp(frame.rotation,turn);
+  const response=1-Math.exp(-step*12);yaw+=(targetYaw-yaw)*response;pitch+=(targetPitch-pitch)*response;
+  camera.quaternion.copy(t.rotation).slerp(t.base,progress(t.elapsed/.9));
+  offset.setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'));camera.quaternion.multiply(offset);
+  // Level the complete view, including free-look pitch/roll, before ownership
+  // returns to walking. Retain the player's chosen yaw instead of recentering it.
+  standing.setFromEuler(new T.Euler(0,t.arrivalHeading+yaw,0,'YXZ'));
+  camera.quaternion.slerp(standing,progress((u-.82)/.18));
+  if(u===1){const destination=t.reverse?t.route.from:t.route.to;trip=null;return destination;}
  },cancel(){trip=null;}};
 }
