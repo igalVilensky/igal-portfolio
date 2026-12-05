@@ -21,12 +21,12 @@ export type LetterCategory='mother'|'double'|'simple';
 export interface PathDefinition {
  readonly id:string; readonly from:IslandId; readonly to:IslandId;
  readonly letter:{readonly hebrew:string;readonly name:string;readonly category:LetterCategory};
- readonly geometry:{readonly lift:number;readonly bend:number;readonly fromAngle?:number;readonly toAngle?:number};
+ readonly geometry:{readonly fromAngle?:number;readonly toAngle?:number};
  readonly effect?:{readonly preset:string};
 }
 // Ari mapping: Levi (2009), Figure 2, printed p.959. See the milestone source audit.
 // IDs for the original eleven paths remain stable. Angles are world X/Z radians.
-const path=(from:IslandId,to:IslandId,hebrew:string,name:string,category:LetterCategory,lift=24,bend=0,fromAngle?:number,toAngle?:number):PathDefinition=>({id:`${from}-${to}`,from,to,letter:{hebrew,name,category},geometry:{lift,bend,fromAngle,toAngle}});
+const path=(from:IslandId,to:IslandId,hebrew:string,name:string,category:LetterCategory,fromAngle?:number,toAngle?:number):PathDefinition=>({id:`${from}-${to}`,from,to,letter:{hebrew,name,category},geometry:{fromAngle,toAngle}});
 export const paths:readonly PathDefinition[]=[
  path('malkhut','yesod','ת','Tav','double'),
  path('yesod','hod','ל','Lamed','simple'),
@@ -39,30 +39,32 @@ export const paths:readonly PathDefinition[]=[
  path('gevurah','binah','ג','Gimel','double'),
  path('chokhmah','keter','ה','Heh','simple'),
  path('binah','keter','ו','Vav','simple'),
- path('chokhmah','binah','ש','Shin','mother',70),
- path('chesed','gevurah','א','Alef','mother',80),
- path('netzach','hod','מ','Mem','mother',60),
- path('keter','tiferet','ד','Dalet','double',350,-110,Math.PI/2,Math.PI),
- path('chesed','netzach','כ','Kaf','double',38),
- path('gevurah','hod','פ','Peh','double',38),
- path('tiferet','yesod','ר','Resh','double',90),
- path('chokhmah','gevurah','ז','Zayin','simple',130,0,2.7,-.65),
- path('chokhmah','tiferet','ט','Tet','simple',210,40,2.15,-.9),
- path('binah','chesed','ק','Kuf','simple',270,0,.45,-2.5),
- path('binah','tiferet','ע','Ayin','simple',90,-40,1.05,-2.25),
+ path('chokhmah','binah','ש','Shin','mother'),
+ path('chesed','gevurah','א','Alef','mother'),
+ path('netzach','hod','מ','Mem','mother'),
+ path('keter','tiferet','ד','Dalet','double',Math.PI/2,Math.PI),
+ path('chesed','netzach','כ','Kaf','double'),
+ path('gevurah','hod','פ','Peh','double'),
+ path('tiferet','yesod','ר','Resh','double'),
+ path('chokhmah','gevurah','ז','Zayin','simple',2.7,-.65),
+ path('chokhmah','tiferet','ט','Tet','simple',2.15,-.9),
+ path('binah','chesed','ק','Kuf','simple',.45,-2.5),
+ path('binah','tiferet','ע','Ayin','simple',1.05,-2.25),
 ];
 export function destinationFor(path:Pick<PathDefinition,'from'|'to'>,from:IslandId):IslandId|undefined{return path.from===from?path.to:path.to===from?path.from:undefined;}
 export function destinationLabel(path:Pick<PathDefinition,'from'|'to'>,from:IslandId,locale:Locale){const id=destinationFor(path,from);return id?islandById(id).names[locale]:undefined;}
+export type FlightConfig={minSpeed:number;maxSpeed:number;distanceSpeed:number;minAcceleration:number;maxAcceleration:number};
+export const defaultFlightConfig:Readonly<FlightConfig>={minSpeed:30,maxSpeed:64,distanceSpeed:1.35,minAcceleration:.9,maxAcceleration:2.6};
 export const routes=paths.map(definition=>{
  const {id,from,to,geometry}=definition,a=islandById(from),b=islandById(to);
  const dir=new T.Vector3(...b.position).sub(new T.Vector3(...a.position)).normalize();
  const anchor=(i:Island,d:T.Vector3,angle?:number)=>new T.Vector3(...i.position).addScaledVector(angle===undefined?d:new T.Vector3(Math.cos(angle),0,Math.sin(angle)),i.radius*.70).setY(1.65);
  const start=anchor(a,dir,geometry.fromAngle),end=anchor(b,dir.clone().negate(),geometry.toAngle);
  a.connections.push(id);b.connections.push(id);a.stations[id]=start.toArray();b.stations[id]=end.toArray();
- const normal=new T.Vector3(-dir.z,0,dir.x);
- const p=start.clone().lerp(end,.22).addScaledVector(normal,geometry.bend).setY(geometry.lift),q=start.clone().lerp(end,.78).addScaledVector(normal,geometry.bend).setY(geometry.lift);
- const curve=new T.CubicBezierCurve3(start,p,q,end);curve.arcLengthDivisions=400;curve.updateArcLengths();
- return {...definition,start,end,curve,length:curve.getLength(),duration:Math.max(7,curve.getLength()/32)};
+ // The endpoint chord is the complete path. Station fan angles preserve safe
+ // authored mouths; they do not bend, elevate or separate intersecting routes.
+ const curve=new T.LineCurve3(start,end),length=curve.getLength(),flight=flightProfile(length);
+ return {...definition,start,end,curve,length,flight,duration:flight.duration};
 });
 export type Route=typeof routes[number];
 export function onGround(island:Island,p:T.Vector3,margin=1){
@@ -71,3 +73,22 @@ export function onGround(island:Island,p:T.Vector3,margin=1){
  return ((p.x-island.position[0])/r)**2+((p.z-island.position[2])/(r*island.stretch))**2<=1;
 }
 export const progress=(t:number)=>{t=T.MathUtils.clamp(t,0,1);return t*t*t*(10+t*(-15+6*t));};
+
+/** Smoothstep velocity ramps integrated analytically, with a constant cruise. */
+export function flightProfile(distance:number,config:FlightConfig=defaultFlightConfig){
+ const speed=Math.min(config.maxSpeed,config.minSpeed+Math.sqrt(Math.max(0,distance))*config.distanceSpeed);
+ const acceleration=Math.min(config.maxAcceleration,Math.max(config.minAcceleration,Math.sqrt(Math.max(0,distance))*.09),distance/speed*.45);
+ const duration=distance/speed+acceleration;
+ return {speed,acceleration,duration,ramp:duration>0?acceleration/duration:0};
+}
+export function travelProgress(fraction:number,ramp:number){
+ const t=T.MathUtils.clamp(fraction,0,1),r=T.MathUtils.clamp(ramp,.001,.499);
+ const integral=(x:number)=>x*x*x*(1-x*.5);
+ if(t<r)return r*integral(t/r)/(1-r);
+ if(t>1-r)return 1-r*integral((1-t)/r)/(1-r);
+ return (t-r*.5)/(1-r);
+}
+export function travelVelocity(fraction:number,ramp:number){
+ const t=T.MathUtils.clamp(fraction,0,1),r=T.MathUtils.clamp(ramp,.001,.499),x=Math.min(1,t/r,(1-t)/r);
+ return x*x*(3-2*x)/(1-r);
+}

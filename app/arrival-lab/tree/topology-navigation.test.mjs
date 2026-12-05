@@ -14,7 +14,7 @@ const {PhysicalObjectRegistry}=load('./physical-objects');
 const expected={א:'chesed/gevurah',ב:'chesed/chokhmah',ג:'binah/gevurah',ד:'keter/tiferet',ה:'chokhmah/keter',ו:'binah/keter',ז:'chokhmah/gevurah',ח:'chesed/tiferet',ט:'chokhmah/tiferet',י:'netzach/tiferet',כ:'chesed/netzach',ל:'hod/yesod',מ:'hod/netzach',נ:'netzach/yesod',ס:'hod/tiferet',ע:'binah/tiferet',פ:'gevurah/hod',צ:'gevurah/tiferet',ק:'binah/chesed',ר:'tiferet/yesod',ש:'binah/chokhmah',ת:'malkhut/yesod'};
 test('ten islands and exactly 22 unique Ari paths with complete letter metadata',()=>{
  assert.equal(islands.length,10);assert.equal(paths.length,22);assert.equal(routes.length,22);assert.equal(new Set(paths.map(p=>p.id)).size,22);const seen=new Set();
- for(const p of paths){assert.notEqual(p.from,p.to);assert.ok(islands.some(i=>i.id===p.from)&&islands.some(i=>i.id===p.to));const edge=[p.from,p.to].sort().join('/');assert.ok(!seen.has(edge));seen.add(edge);assert.equal(edge,expected[p.letter.hebrew]);assert.ok(p.letter.name);assert.equal(p.letter.category,'אמש'.includes(p.letter.hebrew)?'mother':'בגדכפרת'.includes(p.letter.hebrew)?'double':'simple');assert.ok(Number.isFinite(p.geometry.lift));}
+ for(const p of paths){assert.notEqual(p.from,p.to);assert.ok(islands.some(i=>i.id===p.from)&&islands.some(i=>i.id===p.to));const edge=[p.from,p.to].sort().join('/');assert.ok(!seen.has(edge));seen.add(edge);assert.equal(edge,expected[p.letter.hebrew]);assert.ok(p.letter.name);assert.equal(p.letter.category,'אמש'.includes(p.letter.hebrew)?'mother':'בגדכפרת'.includes(p.letter.hebrew)?'double':'simple');assert.equal(p.geometry.lift,undefined);assert.equal(p.geometry.bend,undefined);}
  assert.equal(new Set(paths.map(p=>p.letter.hebrew)).size,22);assert.equal(islandById('malkhut').connections.length,1);
  const reached=new Set(['malkhut']);for(let n=0;n<10;n++)for(const p of paths)if(reached.has(p.from)||reached.has(p.to)){reached.add(p.from);reached.add(p.to);}assert.equal(reached.size,10);
 });
@@ -42,8 +42,11 @@ test('world interaction boards before held placement, preserving basketball owne
  const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.activities.held=true;fn();assert.equal(boards,1);assert.equal(placements,0);
  scope.eligibility=()=>({accepted:false});world.home.activities.held=false;new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope))();assert.equal(placements,1);
 });
-test('expanded station fans stay separate and sampled overpasses clear unrelated streams',()=>{
+test('boarding mouths stay separate while straight routes may intersect',()=>{
  for(const island of islands){const anchors=Object.values(island.stations).map(p=>new T.Vector3(...p));for(let a=0;a<anchors.length;a++)for(let b=a+1;b<anchors.length;b++)assert.ok(anchors[a].distanceTo(anchors[b])>12,`${island.id}: distinct boarding regions`);}
- const samples=routes.map(r=>Array.from({length:201},(_,i)=>r.curve.getPointAt(i/200)));
- for(let a=0;a<routes.length;a++)for(let b=a+1;b<routes.length;b++)for(const p of samples[a])for(const q of samples[b])assert.ok(p.distanceToSquared(q)>6.6**2,`${routes[a].id} / ${routes[b].id}`);
+ for(const r of routes)for(let j=0;j<=100;j++)assert.ok(r.curve.getPointAt(j/100).distanceTo(r.start.clone().lerp(r.end,j/100))<1e-8);
+ const a=routes.find(r=>r.id==='chokhmah-gevurah'),b=routes.find(r=>r.id==='binah-chesed');
+ let closest=Infinity;for(let i=0;i<=200;i++)for(let j=0;j<=200;j++)closest=Math.min(closest,a.curve.getPointAt(i/200).distanceTo(b.curve.getPointAt(j/200)));
+ assert.ok(closest<3,'intentional intersection');
+ const passenger=createPassenger(),camera=new T.PerspectiveCamera();camera.position.copy(a.start);passenger.start(a,a.from,camera);while(passenger.active&&passenger.progress<.6)passenger.update(.05,camera,false);assert.equal(passenger.route.id,a.id);assert.equal(passenger.start(b,b.from,camera),false);
 });

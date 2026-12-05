@@ -7,11 +7,11 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-garland','harmony-activities','harmony-home','harmony-plan','architecture','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
+for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-garland','harmony-activities','harmony-home','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream|architecture)\1/g,"'./$2.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
-const {islands,routes,islandById,onGround,progress}=await import(join(temp,'topology.mjs'));
+const {islands,routes,islandById,onGround,progress,travelProgress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
 test('ten substantial unique islands, correct three columns, localized metadata and safe spawns',()=>{
  assert.equal(islands.length,10);assert.equal(new Set(islands.map(i=>i.id)).size,10);
@@ -25,12 +25,8 @@ test('connected nonduplicated graph and continuous safe station endpoints',()=>{
  assert.equal(new Set(routes.map(r=>[r.from,r.to].sort().join())).size,routes.length);
  for(const r of routes){for(const [id,t] of [[r.from,0],[r.to,1]]){const i=islandById(id),p=r.curve.getPointAt(t);assert.ok(onGround(i,p,2));assert.ok(p.distanceTo(new T.Vector3(...i.stations[r.id]))<1e-8);}
  for(let j=0;j<=100;j++){const p=r.curve.getPointAt(j/100);for(const i of islands){if(i.id===r.from||i.id===r.to)continue;assert.ok(!onGround(i,p,-4),'no unrelated terrain intersection');}
- // Beyond the recessed station mouths, the full tube clears the terrain surface.
- if(j>=24&&j<=76)assert.ok(p.y>3.4);}
+ assert.equal(p.y,1.65);}
  }
-});
-test('routes do not cross except at separated station approaches',()=>{
- for(let a=0;a<routes.length;a++)for(let b=a+1;b<routes.length;b++)for(let j=0;j<=40;j++)for(let k=0;k<=40;k++)assert.ok(routes[a].curve.getPointAt(j/40).distanceTo(routes[b].curve.getPointAt(k/40))>6.6);
 });
 test('bidirectional passenger ownership, monotonic easing, stable arrival and release',()=>{
  let last=0;for(let n=0;n<=100;n++){assert.ok(progress(n/100)>=last);last=progress(n/100);}
@@ -91,17 +87,17 @@ test('all station corridors preserve a full walking width and landmarks retain r
  }
  w.dispose();
 });
-test('ribbons stay at the inner perimeter, carry physical UV distance and remain static across states',async()=>{
- const {ribbonGeometry,createLightstream}=await import(join(temp,'lightstream.mjs'));
- for(const route of routes){const g=ribbonGeometry(route),p=g.getAttribute('position'),uv=g.getAttribute('uv');assert.equal(p.count,8*129*2);
-  for(let strand=0;strand<8;strand++)for(let j=0;j<=128;j++)for(let side=0;side<2;side++){const n=(strand*129+j)*2+side,v=new T.Vector3().fromBufferAttribute(p,n);assert.ok(Math.abs(v.distanceTo(route.curve.getPointAt(j/128))-2.96)<.0001);assert.ok(Math.abs(uv.getX(n)-j/128*route.length/28)<.00001);}g.dispose();}
- const root=new T.Group(),stream=createLightstream(root),route=routes[0],n=stream.networks[0],geometry=n.ribbons.geometry;
- stream.update(1,route.from,route.start,route.id,false,0);const boarding=n.energy;
- for(let j=1;j<=50;j++)stream.update(1+j*.02,route.from,route.start,route.id,false,.5);
- assert.ok(n.energy>boarding);assert.equal(n.tier,'FULL');assert.ok(n.near.visible);assert.ok(n.ribbons.visible);assert.equal(n.ribbons.geometry,geometry);
- stream.update(3,route.to,route.end,route.id,true,.5);assert.equal(n.material.uniforms.phase.value,0);assert.equal(n.material.uniforms.energy.value,0);
- for(let j=0;j<100;j++)stream.update(3+j*.05,route.to,new T.Vector3(9999,0,9999),undefined,false);assert.ok(n.energy<.001);assert.equal(n.tier,'DORMANT');assert.ok(n.far.visible);assert.ok(!n.near.visible);
- const {disposeTree}=await import(join(temp,'world.mjs'));disposeTree(root);
+test('effects retain geometry, isolate path state, budget detail and release curve textures',async()=>{
+ const {createLightstream}=await import(join(temp,'lightstream.mjs'));
+ const {journeyState}=await import(join(temp,'lightstream-effects.mjs'));
+ const root=new T.Group(),stream=createLightstream(root),n=stream.networks[0],other=stream.networks[1],g=n.ribbon.geometry;
+ assert.equal(stream.networks.length,22);assert.deepEqual(Object.fromEntries(['air','water','fire','duality','geometry'].map(f=>[f,stream.networks.filter(n=>n.config.family===f).length])),{air:1,water:1,fire:1,duality:7,geometry:12});
+ const colors=other.uniforms.uC0.value.clone();n.apply({colors:['#abcdef','#fedcba'],intensity:.8});assert.ok(other.uniforms.uC0.value.equals(colors));assert.notEqual(n.uniforms,other.uniforms);assert.notEqual(n.uniforms.uCurve.value,other.uniforms.uCurve.value);
+ for(let j=0;j<100;j++)stream.update(j*.02,n.route.from,n.route.start,n.route.id,false,.5,'low');
+ assert.ok(n.uniforms.uRich.value>.9);assert.equal(n.ribbon.geometry,g);assert.ok(n.particles.geometry.drawRange.count<=192);const before=n.uniforms.uC0.value.clone();stream.update(3,n.route.to,n.route.end,n.route.id,false,.5);assert.ok(n.uniforms.uC0.value.equals(before));
+ assert.equal(journeyState(.2,true).u,1-journeyState(.2,false).u);assert.equal(journeyState(.2,true).direction,-1);
+ for(let j=0;j<200;j++)stream.update(4+j*.05,n.route.to,new T.Vector3(9999,0,9999),undefined,true);assert.ok(n.uniforms.uRich.value<.001);assert.equal(n.particles.visible,false);
+ let disposed=0;for(const e of stream.networks)e.uniforms.uCurve.value.addEventListener('dispose',()=>disposed++);stream.dispose();assert.equal(disposed,22);assert.equal(root.children.length,0);
 });
 test('firmament restores previous fog and architecture reserves ten explicit future courts',async()=>{
  const {createTreeWorld}=await import(join(temp,'world.mjs')),{createFirmament}=await import(join(temp,'firmament.mjs'));
@@ -140,29 +136,30 @@ test('all 22 actual portal rings share tube centers, radii, cross-sections and e
  w.root.updateMatrixWorld(true);w.root.traverse(o=>{if(o.userData.lightstreamPortal)portals.push(o);});assert.equal(portals.length,routes.length*2);
  for(const portal of portals){const {routeId,endpoint}=portal.userData.lightstreamPortal,n=w.lightstream.networks.find(n=>n.route.id===routeId),route=n.route,center=route.curve.getPointAt(endpoint),tangent=route.curve.getTangentAt(endpoint),worldCenter=portal.getWorldPosition(new T.Vector3());
   assert.ok(worldCenter.distanceTo(center)<1e-8);assert.ok(new T.Vector3(0,0,1).applyQuaternion(portal.getWorldQuaternion(new T.Quaternion())).dot(tangent)>.999999);assert.equal(portal.geometry.parameters.radius,streamSection.radius);
+  const shell=n.shell.geometry.getAttribute('position');
+  for(let j=0;j<=streamSection.radialSegments;j++){const point=new T.Vector3().fromBufferAttribute(shell,endpoint*(streamSection.radialSegments+1)+j).sub(center);assert.ok(Math.abs(point.dot(tangent))<.0001);assert.ok(Math.abs(point.length()-streamSection.radius)<.0001);}
   // Average the radial vertices of the ACTUAL torus to recover its circular centerline.
   const torus=portal.geometry.getAttribute('position'),radial=portal.geometry.parameters.radialSegments,tubular=portal.geometry.parameters.tubularSegments,ring=[];
   for(let i=0;i<tubular;i++){const p=new T.Vector3();for(let j=0;j<radial;j++)p.add(new T.Vector3().fromBufferAttribute(torus,j*(tubular+1)+i));ring.push(p.divideScalar(radial).applyMatrix4(portal.matrixWorld));}
-  const tube=n.tunnel.geometry.getAttribute('position'),offset=endpoint*streamSection.segments*(streamSection.radialSegments+1),mean=new T.Vector3();
-  for(let j=0;j<streamSection.radialSegments;j++){const p=new T.Vector3().fromBufferAttribute(tube,offset+j);mean.add(p);assert.ok(Math.min(...ring.map(q=>q.distanceTo(p)))<.0001,'portal and tube circular sections coincide');assert.ok(Math.abs(p.clone().sub(center).dot(tangent))<.0001);}
-  assert.ok(mean.divideScalar(streamSection.radialSegments).distanceTo(center)<.0001);
-  const ribbon=n.ribbons.geometry.getAttribute('position');for(let strand=0;strand<8;strand++)for(const edge of [0,1]){const index=(strand*129+endpoint*128)*2+edge,p=new T.Vector3().fromBufferAttribute(ribbon,index).sub(center);assert.ok(Math.abs(p.dot(tangent))<.0001);assert.ok(Math.abs(p.length()-streamSection.strandRadius)<.0001);}
+  const geometry=n.ribbon.geometry,positions=geometry.getAttribute('position'),normals=geometry.getAttribute('aN'),bins=geometry.getAttribute('aB');
+  for(let strand=0;strand<6;strand++){const index=(strand*129+endpoint*128)*2,p=new T.Vector3().fromBufferAttribute(positions,index);assert.ok(p.distanceTo(center)<.0001);assert.ok(Math.abs(new T.Vector3().fromBufferAttribute(normals,index).dot(tangent))<.0001);assert.ok(Math.abs(new T.Vector3().fromBufferAttribute(bins,index).dot(tangent))<.0001);}
+
  }
  w.dispose();
 });
 test('decorative rings use the same transported section frames, including unequal endpoint elevations',async()=>{
  const {createLightstream,lightstreamSection,portalAttachment,streamSection}=await import(join(temp,'lightstream.mjs')),root=new T.Group(),stream=createLightstream(root);
- for(const n of stream.networks)for(let j=0;j<17;j++){const matrix=new T.Matrix4();n.rings.getMatrixAt(j,matrix);const center=new T.Vector3().setFromMatrixPosition(matrix),section=lightstreamSection(n.route,j/16),normal=new T.Vector3(0,0,1).transformDirection(matrix);assert.ok(center.distanceTo(section.center)<.0001);assert.ok(normal.dot(section.tangent)>.999999);assert.equal(n.rings.geometry.parameters.radius,streamSection.radius);}
+ for(const n of stream.networks)for(let j=0;j<=128;j++){const section=lightstreamSection(n.route,j/128);assert.ok(Math.abs(section.normal.dot(section.tangent))<1e-8);assert.ok(Math.abs(section.binormal.length()-1)<1e-8);assert.ok(Number.isFinite(section.rotation.w));}
  for(const height of [-18,7,38]){const start=new T.Vector3(12,1.65,22),end=new T.Vector3(70,height,-90),curve=new T.CubicBezierCurve3(start,new T.Vector3(25,26,-5),new T.Vector3(55,height+18,-65),end),route={...routes[0],start,end,curve};
   const tube=new T.TubeGeometry(curve,streamSection.segments,streamSection.radius,streamSection.radialSegments,false),positions=tube.getAttribute('position');
   for(const endpoint of [0,1]){const frame=portalAttachment(route,endpoint),offset=endpoint*streamSection.segments*(streamSection.radialSegments+1),center=new T.Vector3();for(let j=0;j<streamSection.radialSegments;j++){const p=new T.Vector3().fromBufferAttribute(positions,offset+j);center.add(p);assert.ok(Math.abs(p.clone().sub(frame.center).dot(frame.tangent))<.00001);}assert.ok(center.divideScalar(streamSection.radialSegments).distanceTo(frame.center)<.00001);assert.ok(Math.abs(frame.platform.y-(frame.center.y-1.65+.08))<1e-9);}
   tube.dispose();
  }
- const {disposeTree}=await import(join(temp,'world.mjs'));disposeTree(root);
+ stream.dispose();
 });
 test('visible tunnel centerline remains the unmodified passenger trajectory in both directions',async()=>{
  for(const route of routes)for(const from of [route.from,route.to]){const p=createPassenger(),camera=new T.PerspectiveCamera();camera.position.copy(from===route.from?route.start:route.end);assert.ok(p.start(route,from,camera));
-  for(let j=0;j<2000&&p.active;j++){p.update(.05,camera,false);if(p.active){const u=from===route.from?progress(p.progress):1-progress(p.progress);assert.ok(camera.position.distanceTo(route.curve.getPointAt(u))<1e-8);}}
+  for(let j=0;j<2000&&p.active;j++){p.update(.05,camera,false);if(p.active){const u=from===route.from?travelProgress(p.progress,route.flight.ramp):1-travelProgress(p.progress,route.flight.ramp);assert.ok(camera.position.distanceTo(route.curve.getPointAt(u))<1e-8);}}
   assert.equal(p.owner,'walk');assert.ok(camera.position.distanceTo(from===route.from?route.end:route.start)<1e-8);
  }
 });
@@ -172,4 +169,12 @@ test('a real jump onto a bedroom mattress lands on the visible furniture surface
  for(let n=0;n<120;n++){const d=jump.offset>.7&&travelled<1.2?direction:new T.Vector3();const before=p.clone(),floor=w.move(p,d,'tiferet',jump.offset);travelled+=before.distanceTo(p);jump.update(.02,p,floor,true);}
  assert.ok(travelled>1.1,'walked onto the bed while airborne');
  assert.ok(Math.abs(p.y-(4.2+.605+1.65))<.001,`standing on the visible mattress: ${p.y}`);assert.equal(jump.airborne,false);w.dispose();
+});
+
+test('straight passages keep the passenger corridor clear of fixed buildings and landmarks',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene());
+ for(const r of routes){const tangent=r.end.clone().sub(r.start).normalize(),side=new T.Vector3(-tangent.z,0,tangent.x);
+  for(let j=0;j<=400;j++){const p=r.curve.getPointAt(j/400);for(const offset of [-.5,0,.5])assert.ok(w.canWalk(p.clone().addScaledVector(side,offset)),`${r.id} building clearance at ${j}/400`);}
+ }
+ w.dispose();
 });

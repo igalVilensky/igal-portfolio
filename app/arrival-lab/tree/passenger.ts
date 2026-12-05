@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {canStartTraversal, traversalOwner} from '../traversal';
-import {progress,islandById, type IslandId, type Route} from './topology';
+import {progress,travelProgress,flightProfile,defaultFlightConfig,routes,type FlightConfig,islandById, type IslandId, type Route} from './topology';
 
 const verticalHeadingThreshold=.025;
 /** A world-upright flight frame. Near the pole retain the previous heading:
@@ -19,7 +19,16 @@ export function createPassenger(){
  let yaw=0,pitch=0,targetYaw=0,targetPitch=0,fraction=0;
  let trip:{route:Route;reverse:boolean;elapsed:number;origin:T.Vector3;rotation:T.Quaternion;base:T.Quaternion;heading:number;arrivalHeading:number}|null=null;
  const forward=new T.Vector3(),offset=new T.Quaternion(),standing=new T.Quaternion();
+ let config={...defaultFlightConfig};
  return {
+ get config(){return {...config};},
+ configure(value:Partial<FlightConfig>){
+  if(trip)throw Error('Flight tuning requires walking ownership');
+  const next={...config,...value};
+  for(const [key,min,max] of [['minSpeed',10,80],['maxSpeed',20,100],['distanceSpeed',0,3],['minAcceleration',.3,3],['maxAcceleration',.5,5]] as const)if(!Number.isFinite(next[key])||next[key]<min||next[key]>max)throw Error('Invalid flight '+key);
+  if(next.minSpeed>next.maxSpeed||next.minAcceleration>next.maxAcceleration)throw Error('Invalid flight bounds');
+  config=next;for(const route of routes){route.flight=flightProfile(route.length,config);route.duration=route.flight.duration;}
+ },
  look(dx:number,dy:number){
   if(!trip||!Number.isFinite(dx)||!Number.isFinite(dy))return;
   // Full yaw, relative to flight rather than walking's world-horizontal frame.
@@ -32,8 +41,7 @@ export function createPassenger(){
   const reverse=from===route.to,sign=reverse?-1:1;
   camera.getWorldDirection(forward);const walkingHeading=Math.atan2(-forward.x,-forward.z);
   const initial=flightFrame(route.curve.getTangentAt(reverse?1:0).multiplyScalar(sign),walkingHeading);
-  // Some bent paths meet an outer station with an outward horizontal tangent.
-  // Flight still follows that curve; the standing handoff faces into the island.
+  // The standing handoff faces into the destination while retaining relative yaw.
   const destination=islandById(reverse?route.from:route.to),endpoint=reverse?route.start:route.end;
   const arrival=flightFrame(new T.Vector3(...destination.position).sub(endpoint).setY(0),initial.heading);
   trip={route,reverse,elapsed:0,origin:camera.position.clone(),rotation:camera.quaternion.clone(),base:initial.rotation,heading:initial.heading,arrivalHeading:arrival.heading};return true;
@@ -41,7 +49,7 @@ export function createPassenger(){
  update(dt:number,camera:T.PerspectiveCamera,reduced:boolean):IslandId|undefined{
   if(!trip)return;const t=trip,step=Number.isFinite(dt)?Math.max(0,Math.min(dt,.1)):0,previous=t.elapsed;t.elapsed+=step;
   const travelDt=Math.max(0,t.elapsed-.9)-Math.max(0,previous-.9);fraction=Math.min(1,fraction+travelDt/(t.route.duration*(reduced?1.6:1)));
-  const u=fraction,s=progress(u),v=t.reverse?1-s:s;
+  const u=fraction,s=travelProgress(u,t.route.flight.ramp),v=t.reverse?1-s:s;
   camera.position.copy(t.route.curve.getPointAt(v));
   if(t.elapsed<.9)camera.position.lerpVectors(t.origin,camera.position,progress(t.elapsed/.9));
   const frame=flightFrame(t.route.curve.getTangentAt(v).multiplyScalar(t.reverse?-1:1),t.heading);t.heading=frame.heading;

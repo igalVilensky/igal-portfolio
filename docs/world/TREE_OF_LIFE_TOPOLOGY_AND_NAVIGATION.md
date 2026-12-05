@@ -87,8 +87,8 @@ not travel direction. Letters are internal metadata only.
 
 `PathDefinition` and `paths` in `tree/topology.ts` are the sole authored registry.
 Each definition owns a stable ID, two typed island IDs, Hebrew letter/name/category,
-geometry controls, and an optional future `effect.preset`. `routes` derives the
-existing cubic curve, length, duration, start/end points and island station indexes.
+station angle controls, and an optional future `effect.preset`. `routes` derives the
+straight curve, length, flight profile, duration, start/end points and island station indexes.
 Physical tubes, portals, navigation availability, destination labels, world detail
 neighbors and atlas SVG lines all consume these routes. `destinationFor` and
 `destinationLabel` resolve destination metadata from the same endpoints.
@@ -99,20 +99,27 @@ sound or camera sequence was introduced. Existing tube/ribbon materials and
 resource disposal remain in `lightstream.ts`/`world.ts`.
 
 Endpoints default to 70% of island radius along the direction to the other island.
-Per-path `fromAngle`/`toAngle` overrides separate the denser upper station fan and
-keep the Keter–Tiferet approach away from the house. Each station is on walkable
-ground; existing pale radial approaches and portal platforms use these same points.
-Control-point `lift` and perpendicular `bend` provide overpasses. Crossing streams
-have no triggers: boarding examines only stations on the current island, within
-three units, after movement/modal/passenger eligibility checks. Curves never
-switch passengers at a crossing. The high central overpass is functional routing,
-not a proposed artistic redesign. Dense upper crossings need further manual review.
+Per-path `fromAngle`/`toAngle` overrides retain the safe upper station fan and the
+west Tiferet station that avoids the house. M3.4 preserves those station positions
+and connects each pair with one `LineCurve3`. There are no lift/bend controls or
+overpasses. Portal planes follow the actual chord tangent. Intersections are
+intentional and have no triggers: boarding examines only stations on the current
+island, within three units, after movement/modal/passenger eligibility checks.
+Passengers never transfer routes at a crossing. Buildings and gameplay positions
+remain fixed. Tests check straight geometry, station separation, unrelated terrain,
+walkable passenger corridors, and independent intersecting routes.
+
+M3.4 replaces quintic travel easing with the analytic integral of smoothstep
+velocity ramps and a constant cruise. `flightProfile` derives distance-dependent
+speed, ramp duration and total duration; `travelProgress` supplies the exact
+physical coordinate to passenger and effect code. `progress` remains the camera
+handoff easing function. See `LIGHT_JOURNEY_VISUALS.md` for current tuning.
 
 ## Bidirectional travel, discovery and carrying
 
 The existing passenger reverses the selected curve for the opposite endpoint.
-Arc-length easing, duration rules, camera tangent/heading blend, reduced-motion
-behavior and ownership release are unchanged. Only explicit non-repeat E or touch
+Straight distance and M3.4 velocity ramps drive translation; camera heading,
+relative free look, reduced-motion slowdown and ownership release remain intact. Only explicit non-repeat E or touch
 interaction starts a journey; proximity does not automatically start travel.
 An active passenger rejects duplicate starts. Arrival resets support, updates the
 current island, persists only that arrival, synchronizes look and restores input.
@@ -199,9 +206,9 @@ islands, 22 unique IDs/undirected edges, valid endpoints, no self-edges, connect
 languages, 44 passenger journeys with a held registry identity, duplicate-start
 rejection, discovery restrictions, atlas consumers, locale scene-key integration,
 the actual interaction dispatch priority, station separation and 201 samples per
-curve for tube clearance. A separate disposable check with 401 samples per curve
-also found no route-pair centerline clearance below seven world units.
-These are sampled checks, not a continuous collision proof.
+curve for tube clearance. The former M3.1 route-pair separation check is superseded by M3.4: stream
+intersections are now intentional. Clearance checks target terrain and buildings,
+not unrelated streams. These are sampled checks, not a continuous collision proof.
 
 The existing tree suite also checks every station and its full approach walking
 width, safe arrivals, true shared portal/tube frames, camera ownership, stairs and
@@ -469,3 +476,13 @@ establish production FPS or motion-comfort approval. M1/M2 performance limitatio
 remain, as do the previously documented unrelated legacy suite failures; the full
 repository suite was not rerun. No screenshots, recordings, diagnostic logs or
 other disposable files were added to the repository. No Git operations occurred.
+
+## M3.4 straight-route validation
+
+The full topology/metadata, all 44 passenger journeys with held identity, station
+eligibility, discovery/localization and camera tests were repeated for straight
+routes. Existing station coordinates and landmarks are preserved. The world suite
+samples 401 positions per route with center and ±0.5-unit horizontal probes against
+fixed world building collisions. Browser checks and limitations are recorded in
+the M3.4 section of `LIGHT_JOURNEY_VISUALS.md`. Historical M3.1/M3.1.1 browser
+evidence above concerns the previous arched geometry and is not current acceptance.

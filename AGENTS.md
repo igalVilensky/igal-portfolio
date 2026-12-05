@@ -41,3 +41,13 @@ letters internal. Preserve fixed landmark positions when changing station fans.
 Eligible stations own E before carried-creation placement; basketball retains
 its existing specialized interaction. Locale changes use Nuxt i18n and the
 world page's stable key; never rebuild the scene to change language.
+
+# Light journey visuals
+
+Read `docs/world/LIGHT_JOURNEY_VISUALS.md` before changing stream effects.
+Use the five shared families and authoritative route curves/frames; keep physical
+endpoint colors independent of travel direction and passenger progress. Preserve
+`passenger.ts` camera ownership. Keep exterior detail restrained, curve uniforms
+per path, bounded shader displacement and foundation quality/reduced-motion
+integration. Dispose curve textures as well as geometry/materials. Stream tuning
+belongs only to the existing opt-in `?visuals` console API.
