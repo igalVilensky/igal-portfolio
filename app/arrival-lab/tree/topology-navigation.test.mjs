@@ -38,7 +38,7 @@ test('world interaction boards before held placement, preserving basketball owne
  const vue=readFileSync(new URL('./TreePreview.client.vue',import.meta.url),'utf8'),source=vue.slice(vue.indexOf('function interact('),vue.indexOf('function homeRecovery('));
  // The actual component dispatch function with a held creation and eligible station.
  let boards=0,placements=0;const no={value:false},world={home:{activities:{held:false}}};
- const scope={studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
+ const scope={portalNear:no,studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
  const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.activities.held=true;fn();assert.equal(boards,1);assert.equal(placements,0);
  scope.eligibility=()=>({accepted:false});world.home.activities.held=false;new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope))();assert.equal(placements,1);
 });

@@ -51,3 +51,10 @@ endpoint colors independent of travel direction and passenger progress. Preserve
 per path, bounded shader displacement and foundation quality/reduced-motion
 integration. Dispose curve textures as well as geometry/materials. Stream tuning
 belongs only to the existing opt-in `?visuals` console API.
+
+# Multi-level House of Harmony
+
+Read `docs/world/M4_LIVING_WORLD.md` before editing the house levels. Keep
+elevations and stair support in `tree/harmony/plan.ts`. Terrain and slab
+openings must match the stair layout. The inhabitant graph must validate edges
+through the same collision owner as the player in both directions.

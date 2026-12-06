@@ -9,7 +9,7 @@ const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recu
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
 for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-garland','harmony-activities','harmony-home','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
 const {islands,routes,islandById,onGround,progress,travelProgress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
@@ -120,7 +120,7 @@ test('Tiferet staircase shares the actual walking and jump pipeline in both dire
  for(let n=0;n<205;n++){const floor=w.move(p,direction,'tiferet',jump.offset);jump.update(.02,p,floor,true);assert.equal(jump.airborne,false);assert.ok(Math.abs(p.y-previous)<=.175001);previous=p.y;}
  assert.equal(p.y,5.85);
  direction.negate();for(let n=0;n<205;n++){const floor=w.move(p,direction,'tiferet',jump.offset);jump.update(.02,p,floor,true);assert.equal(jump.airborne,false);assert.ok(Math.abs(p.y-previous)<=.175001);previous=p.y;}
- assert.equal(p.y,1.65);w.dispose();
+ assert.ok(Math.abs(p.y-1.65)<1e-8);w.dispose();
 });
 test('home activation yields to Lightstream and restores island detail when returning outdoors',async()=>{
  const {createTreeWorld}=await import(join(temp,'world.mjs')),w=createTreeWorld(new T.Scene()),home=w.home,tiferet=islandById('tiferet'),route=routes.find(r=>r.from==='tiferet'||r.to==='tiferet');

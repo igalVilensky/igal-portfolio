@@ -18,7 +18,7 @@ export function createMango(parent:T.Object3D,nav:ReturnType<typeof createInhabi
  const behavior=createMangoBehavior(root,nav,options);let clock=0,disposed=false,pose=0,locomotion=0;
  function update(dt:number,reduced:boolean,player:T.Vector3,_family:readonly T.Vector3[],enabled:boolean){root.visible=enabled;if(disposed||!enabled)return;dt=Math.min(dt,.1);clock+=dt;behavior.update(dt,player,enabled);const state=behavior.state;
   if(options.domestic&&behavior.carrying&&options.domestic.toy.parent!==neck){neck.attach(options.domestic.toy);options.domestic.toy.position.set(0,-.055,.19);}
-  pose=T.MathUtils.damp(pose,state==='resting'||state==='sleeping'?1:state==='sitting'||state==='grooming'?.55:0,5,dt);body.position.y=-pose*.15+(!reduced&&state==='playing'?Math.max(0,Math.sin(clock*4))*.06:0);torso.rotation.x=pose*.08;
+  pose=T.MathUtils.damp(pose,state==='resting'||state==='sleeping'?1:state==='toileting'?.8:state==='sitting'||state==='grooming'?.55:0,5,dt);body.position.y=-pose*.15+(!reduced&&state==='playing'?Math.max(0,Math.sin(clock*4))*.06:0);torso.rotation.x=pose*.08;
   locomotion=T.MathUtils.damp(locomotion,behavior.moving?1:0,6,dt);const affection=state==='petting'||state==='rubbing';
   neck.rotation.y=T.MathUtils.damp(neck.rotation.y,reduced?0:state==='grooming'?Math.sin(clock*3)*.65:Math.sin(clock*.7)*(state==='observing'?.16:.04),6,dt);
   neck.rotation.x=T.MathUtils.damp(neck.rotation.x,state==='eating'||state==='playing'||state==='carrying'?.72:state==='grooming'?.45:affection?-.18:0,6,dt);

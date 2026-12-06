@@ -77,3 +77,20 @@ test('Mango reaches and eats a real kitchen portion through the existing house g
  try{for(let i=0;i<600;i++){const previous=root.position.clone();home.domestic.update(.1,{matrixWorld:new T.Matrix4(),updateMatrixWorld(){}},true);b.update(.1,player);seen.add(b.state);assert.ok(root.position.distanceTo(previous)<.2);assert.ok(home.canWalk(root.position.clone().add(new T.Vector3(0,1.65,0))));if(b.state==='eating')assert.ok(root.position.distanceTo(home.domestic.bowlApproach)<1); }assert.ok(seen.has('eating'));assert.ok(seen.has('grooming'));assert.equal(home.domestic.full,false);assert.ok(b.needs.hunger<.3);}finally{b.dispose();root.removeFromParent();}
 });
 test('Christmas foliage is a reachable contextual light switch rather than a self-occluding target',()=>{const eye=new T.Vector3(16.6,1.65,6.4);home.update(eye);scene.updateMatrixWorld(true);const ray=new T.Raycaster(eye,new T.Vector3(16.6,1.3,8.6).sub(eye).normalize());const target=home.nearest(eye,'en',ray);assert.equal(target?.id,'christmas');const before=home.domestic.lights;assert.ok(home.activate(target.id));assert.equal(home.domestic.lights,!before);});
+
+test('both new stair flights connect their levels through the actual visitor and NPC collision graph',()=>{
+ const {houseFlights}=load('./harmony/plan.ts');
+ for(const f of houseFlights.filter(f=>f.id!=='main')){
+  const [a,b,z0,z1]=f.bounds,x=(a+b)/2;
+  for(const reverse of [false,true]){
+   const from=reverse?z1+.48:z0-.48,to=reverse?z0-.48:z1+.48;
+   const lower=f.ascendingZ!==reverse,start=lower?f.low:f.high,end=lower?f.high:f.low;
+   const p=new T.Vector3(x,start+1.65,from);
+   const count=Math.ceil(Math.abs(to-from)/.05);
+   for(let j=0;j<count;j++)p.y=home.move(p,new T.Vector3(0,0,(to-from)/count));
+   assert.ok(p.distanceTo(new T.Vector3(x,end+1.65,to))<.08,`${f.id} reverse=${reverse}: ${p.toArray()}`);
+  }
+  const elevation=f.id==='cellar'?f.low:f.high;
+  assert.ok(nav.points.some(p=>Math.abs(p.y-elevation)<.001),`${f.id} is reachable in the NPC graph`);
+ }
+});

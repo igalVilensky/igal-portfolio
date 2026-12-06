@@ -1,3 +1,4 @@
+import {basementOpening} from './harmony/plan';
 import {standardMaterial} from './visual-foundation';
 import * as T from 'three';
 import {createLightstream,portalAttachment,streamSection} from './lightstream';
@@ -14,10 +15,18 @@ export function createTreeWorld(scene:T.Scene){
  for(const i of islands){
  const group=new T.Group();group.position.set(...i.position);root.add(group);
  const ground=standardMaterial(i.color,.88);
- mesh(new T.CylinderGeometry(i.radius,i.radius*.72,19,i.sides),ground,group,[0,-9.6,0],[1,1,i.stretch]);
+
  mesh(new T.ConeGeometry(i.radius*.73,46,i.sides),dark,group,[0,-42,0],[1,-1,i.stretch]);
  const detail=new T.Group();group.add(detail);details.set(i.id,detail);
- const architecture=buildArchitecture(group,detail,i,kit);if(architecture.home)home=architecture.home;group.userData.island=i.id;group.userData.landmark=architecture.landmark;
+ const architecture=buildArchitecture(group,detail,i,kit);if(architecture.home)home=architecture.home;
+ mesh(new T.CylinderGeometry(i.radius,i.radius*.72,19,i.sides,1,!!architecture.home),ground,group,[0,-9.6,0],[1,1,i.stretch]);
+ if(architecture.home){
+  const outline=new T.Shape(Array.from({length:i.sides},(_,j)=>new T.Vector2(Math.sin(j/i.sides*Math.PI*2)*i.radius,-Math.cos(j/i.sides*Math.PI*2)*i.radius*i.stretch)));
+  const [a,b,c,d]=basementOpening;
+  const hole=[[a,c],[b,c],[b,d],[a,d]].map(([x,z])=>{const p=group.worldToLocal(architecture.home!.root.localToWorld(new T.Vector3(x,0,z)));return new T.Vector2(p.x,-p.z);});
+  outline.holes.push(new T.Path(hole));const cap=new T.ShapeGeometry(outline);cap.rotateX(-Math.PI/2);
+  mesh(cap,ground,group,[0,-.1,0]);
+ }group.userData.island=i.id;group.userData.landmark=architecture.landmark;
  for(const routeId of Object.keys(i.stations)){
  const route=routes.find(r=>r.id===routeId)!,endpoint=route.from===i.id?0:1,attachment=portalAttachment(route,endpoint);
  const x=attachment.center.x-i.position[0],z=attachment.center.z-i.position[2],len=Math.hypot(x,z);

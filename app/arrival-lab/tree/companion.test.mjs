@@ -15,3 +15,18 @@ test('unreachable routes and blocked movement recover without teleporting',()=>{
 test('toy throw has a continuous arc and stays in the accessible family aisle',()=>{const h=harness();const initial=h.props.toy.position.clone();assert.ok(h.props.activate('cat-toy',h.camera));assert.ok(h.props.toy.position.equals(initial));h.props.update(.3,h.camera,false);assert.ok(h.props.toy.position.y>.4);h.props.update(.4,h.camera,false);assert.equal(h.props.toyFlying,false);assert.equal(h.props.toy.position.z,8);assert.ok(h.props.toy.position.x>=10&&h.props.toy.position.x<=14);});
 test('duplicate scene owners are rejected and teardown permits safe reinitialization',()=>{const h=harness();const cat=createMango(h.parent,h.nav);assert.throws(()=>createMango(h.parent,h.nav),/already/);assert.throws(()=>createDomestic(h.parent),/already/);cat.dispose();const again=createMango(h.parent,h.nav);again.dispose();h.props.dispose();const props=createDomestic(h.parent);props.dispose();});
 test('Christmas lights switch without new lights, geometry stays instanced, cleanup disposes once',()=>{const h=harness(),props=h.props;const resources=new Set();let lights=0,instances=0;props.root.traverse(o=>{if(o.isLight)lights++;if(o.isInstancedMesh)instances++;if(o.geometry)resources.add(o.geometry);if(o.material)resources.add(o.material);});assert.equal(lights,0);assert.equal(instances,3);const camera=h.camera;props.update(0,camera,true);assert.ok(props.lights);props.activate('christmas');props.update(1,camera,true);props.root.traverse(o=>{if(o.material?.emissive.getHex()>0)assert.equal(o.material.emissiveIntensity,0);});assert.equal(props.lights,false);props.activate('christmas');props.update(1,camera,true);assert.ok(props.lights);let count=0;resources.forEach(o=>o.addEventListener('dispose',()=>count++));props.dispose();props.dispose();assert.equal(count,resources.size);});
+
+test('Mango completes a toilet visit and the cleaning drum freezes near the cat',()=>{
+ const h=harness(4,.3),box=h.props.litterBox;
+ h.behavior.needs.toilet=.95;
+ const states=h.step(40);
+ assert.ok(states.has('toileting'));assert.ok(states.has('toiletExit'));assert.ok(h.behavior.needs.toilet<.2);
+ const far=new T.Vector3(10,0,8),near=box.entrance;
+ for(let i=0;i<100&&box.phase==='delay';i++)box.update(.1,far);
+ assert.equal(box.phase,'cleaning');
+ const angle=box.drum.rotation.z;
+ for(let i=0;i<100;i++)box.update(.1,near);
+ assert.equal(box.drum.rotation.z,angle);
+ for(let i=0;i<125;i++)box.update(.1,far);
+ assert.ok(box.ready());
+});

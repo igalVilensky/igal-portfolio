@@ -46,3 +46,21 @@ test('equal normal elapsed times give equal positions across frame partitions an
  for(const p of positions)assert.ok(p.distanceTo(positions[0])<1e-8);
  const p=createPassenger(),c=new T.PerspectiveCamera();assert.throws(()=>p.configure({maxSpeed:NaN}));p.configure({maxSpeed:55});assert.equal(p.config.maxSpeed,55);c.position.copy(route.start);p.start(route,route.from,c);assert.throws(()=>p.configure({maxSpeed:60}));p.cancel();p.configure({maxSpeed:64});
 });
+
+test('intentional steering stays in the tube and boost releases before upright arrival',()=>{
+ const route=routes.find(r=>r.id==='keter-tiferet'),p=createPassenger(),camera=new T.PerspectiveCamera();
+ camera.position.copy(route.start);assert.ok(p.start(route,route.from,camera));
+ let peakSpeed=1,peakOffset=0,arrived;
+ for(let i=0;i<2000&&!arrived;i++){
+  p.steer(1,1,true);
+  arrived=p.update(1/60,camera,false);
+  const center=route.curve.getPointAt(travelProgress(arrived?1:p.progress,route.flight.ramp));
+  const offset=camera.position.distanceTo(center);
+  peakOffset=Math.max(peakOffset,offset);peakSpeed=Math.max(peakSpeed,p.speed);
+  assert.ok(offset<=1.151);
+ }
+ assert.ok(peakSpeed>1.3&&peakOffset>.8);
+ assert.equal(arrived,route.to);assert.ok(p.speed<1.03);
+ assert.ok(camera.position.distanceTo(route.end)<1e-8);
+ assert.ok(new T.Vector3(0,1,0).applyQuaternion(camera.quaternion).distanceTo(new T.Vector3(0,1,0))<1e-8);
+});

@@ -93,7 +93,7 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
   circle(ax+7,az+8,6,k.glass,.065);
   break;
  case 'keter':
-  const crown=hoop(ax,12,az-4,12,k.light,.12);crown.rotation.y=.25;
+  const crown=hoop(ax,12,az-4,12,k.light,.12);crown.rotation.y=.25;crown.userData.worldPortal=true;
   for(const x of [-13,13])column(x,-4,12,.2,k.bronze);
   circle(ax,az+4,13,k.stone,.065);break;
  }
