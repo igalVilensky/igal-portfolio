@@ -57,9 +57,17 @@ export const upperSurfaces:Rect[]=[[-18,-4,-14,14],[4,18,-14,14],[-18,18,-3,3],[
 export const basementHeight=-3.2;
 export const atticHeight=8.42;
 export const basementBounds:Rect=[-8,3,3,13.8];
-export const atticBounds:Rect=[-8,0,3,14];
+export const atticBounds:Rect=[-8,0,2.85,14];
 export const basementOpening:Rect=[-3.85,-1.45,3.8,11.8];
 export const atticOpening:Rect=[-3.85,-1.45,2.85,12.7];
+/** Partition around an opening for body/ceiling collision, in the same footprint as the slab mesh. */
+export function slabRegions([left,right,front,back]:Rect,[a,b,c,d]:Rect):Rect[]{
+ const regions:Rect[]=[[left,a,front,back],[b,right,front,back],[a,b,front,c],[a,b,d,back]];
+ return regions.filter(([x0,x1,z0,z1])=>x0<x1&&z0<z1);
+}
+export const groundBounds:Rect=[-18,18,-14,14];
+export const groundSlabRegions=slabRegions(groundBounds,basementOpening);
+export const atticSlabRegions=slabRegions(atticBounds,atticOpening);
 export const houseFlights=[
  {id:'main',bounds:[stair.x,stair.x+stair.width,stair.endZ,stair.startZ] as Rect,low:0,high:upperHeight,steps:24,ascendingZ:false},
  {id:'cellar',bounds:basementOpening,low:basementHeight,high:0,steps:19,ascendingZ:false},

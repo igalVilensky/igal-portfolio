@@ -427,7 +427,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         else if (aimT && aimT.k == 'o')
             pickUp(aimT.r);
     }
-    function pickUp(r) { const wp = r.g.getWorldPosition(V3(0, 0, 0)); portableRoot.attach(r.g); if (PR.rec === r) {
+    function pickUp(r) { if (registry.held && registry.held !== r.id) return; const wp = r.g.getWorldPosition(V3(0, 0, 0)); portableRoot.attach(r.g); if (PR.rec === r) {
         PR.st = 'idle';
         PR.rec = null;
         PR.name = '';

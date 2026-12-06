@@ -7,12 +7,12 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','home','plan','activities','garland','domestic','companion-copy']){
+for(const name of ['visual-foundation','home','plan','terrarium','activities','garland','domestic','companion-copy']){
  const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
-const {homeRooms,houseLevels,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
+const {homeRooms,houseLevels,houseFlights,treadHeight,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
 function make(options){const scene=new T.Scene(),h=createHarmonyHome(scene,options);h.root.updateMatrixWorld(true);return h;}
 function advance(h,p,delta,offset=0){const y=h.move(p,delta,offset);p.y=y+offset;return p;}
 test('eight principal rooms, all five personal owners, explicit door metadata and localized labels',()=>{
@@ -122,6 +122,20 @@ test('corrected ceilings and roof have no duplicate horizontal triangles or inte
  // Inspect actual horizontal cap planes over the living room: exactly one underside at 3.96 m.
  const ray=new T.Raycaster(new T.Vector3(8,2,10),new T.Vector3(0,1,0)),hits=ray.intersectObjects(h.exterior.children,true).filter(hit=>hit.object instanceof T.Mesh&&hit.face&&Math.abs(hit.face.normal.y)>.9);
  const ceiling=hits.filter(hit=>Math.abs(hit.point.y-3.96)<1e-5);assert.equal(ceiling.length,1);assert.equal(ceiling[0].object,upper);h.dispose();
+});
+test('cellar and attic treads have clear headroom through the rendered structural slabs',()=>{
+ const h=make();h.root.updateMatrixWorld(true);
+ const slabs=h.exterior.children.filter(mesh=>mesh.userData.structuralLayer);
+ const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,1,0),0,1.92);
+ for(const flight of houseFlights.filter(f=>f.id!=='main')){
+  const [left,right,front,back]=flight.bounds;
+  for(let j=0;j<flight.steps;j++){
+   const z=front+(back-front)*(j+.5)/flight.steps;
+   ray.ray.origin.set((left+right)/2,treadHeight(flight,z)+.001,z);
+   assert.equal(ray.intersectObjects(slabs,false).length,0,`${flight.id} tread ${j+1}`);
+  }
+ }
+ h.dispose();
 });
 test('bathroom external walls are opaque to a standing visitor',()=>{
  const h=make();h.root.updateMatrixWorld(true);

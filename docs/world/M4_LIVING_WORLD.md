@@ -78,3 +78,122 @@ button round trip. It rendered the basement, attic, guest WC, terrarium and litt
 controlled camera positions, and entered a flight with keyboard input. A touch-emulated session rendered
 the steering arrows and sent touch input to one arrow. This session did not measure physical device performance
 or establish a full keyboard and touch playthrough of all gameplay.
+
+## M4.1.1 corrective work
+
+Tiferet’s promenade is a horizontal ring mesh. Its missing arc used the
+landmark’s world Z angle directly, although the mesh’s rotation maps its
+local Y to negative world Z. The arc was cut on the far side of the island,
+leaving pale paving above the playroom floor and across the cellar opening.
+The gap now faces the residence. The existing wood slab, terrain cap opening,
+basketball floor and gameplay collision retain their roles.
+
+The attic pavilion and skylight had intersecting roof holes. They now use
+one connected cutout, with the skylight glass filling the portion outside
+the pavilion. The attic slab and roof share the pavilion footprint, and
+the slab notch follows the attic flight. The cellar and attic flights have
+closed risers and inclined handrails. The house movement check uses the
+solid portions of the floor slabs for head clearance, and jumps can hit
+the flat roof. Visitor and inhabitant routes still use the same tread
+heights, support regions and horizontal collision owner.
+
+Both family bathroom toilets now face west from the east wall. The guest WC
+toilet and vanity face north from the south wall. Fixture footprints remain
+solid, with clear wall and doorway approaches. The existing fixture models
+are reused.
+
+Flight instructions and controls occupy a row directly above the existing
+dock in a shared layout. The row mounts during passenger travel and is
+removed on arrival. Touch arrows have 44-pixel targets and support keyboard
+press and release when focused. Existing flight steering, camera ownership,
+arrival logic and all three localizations are retained.
+
+Chrome keyboard runs completed both directions on the cellar and attic
+stairs at the normal 1.65 m standing eye offset. The maximum measured
+vertical change in a frame was one riser on each flight, 16.8 cm for the
+cellar and 17.6 cm for the attic. The playroom captures showed the wood floor
+and court markings free of the promenade band. At 1100 × 680 and 390 × 844,
+the flight row was eight CSS pixels above the dock, its buttons passed
+viewport hit testing, and the row disappeared when both journeys reached
+Yesod. The attached screenshots described in the M4.1.1 request were
+unavailable in the workspace, so the comparison used before and after
+renders of the application. No physical phone or hardware benchmark was
+used.
+
+## M4.2 — Dune’s terrarium
+
+The enclosure adapter lives in `harmony/terrarium.ts`. It adapts the supplied
+prototype’s textured glass habitat, lighting, plants, rock, climbable branch,
+cave, water dish and cricket tin. The black frame and hinged door sit on the
+existing bedroom cabinet, turned to face into the room. The original
+bedroom furniture, portrait and architecture stay in the house scene.
+
+Dune uses the prototype’s articulated model with a segmented tail, four
+two-bone legs, individually modeled toes, movable jaw, eyelids and beard.
+The rig samples rock and branch height for foot placement, pitches the body
+along the branch and keeps tail joints within the glass. Waypoints take
+Dune through the habitat’s accessible routes, including the cave entrance.
+The dish excludes the walking body, with drinking and hunting approaches
+stopping short of the rim. The house movement owner also checks the
+enclosure’s moving front door.
+
+An activity scheduler uses hunger, thirst, energy, comfort and temperature
+to vary exploring, climbing, basking, hiding, resting, drinking and hunting.
+The lizard can live indefinitely without intervention. Crickets enter in
+batches of three, with a cooldown and expiry. Drinking drains the numeric
+volume, and the water surface follows that value until the player refills
+the dish. Animation and the animal’s state advance less frequently away
+from the enclosure, and pause when Tiferet is inactive. Spike meshes are
+instanced per moving body part and the enclosure reuses geometries and
+material palettes. Its two local lights go through the World Visual
+Foundation. The adapter owns and disposes its textures, materials, geometry
+and instances.
+
+Approach the glass front and press E or tap **Dune’s terrarium** to open
+the contextual controls. Food, handling and refilling require that the
+door has finished opening. The controls only show available actions. While
+holding Dune, the same control offers petting and return near the enclosure.
+The shared physical-object registry reserves the carry slot for the live
+rig with ID `harmony.dune`. The held rig sits in a world-level group and
+follows the existing camera. The bedroom boundary, atlas, flights and
+world exit use the same return-first instruction. Recovery puts the same
+rig back in its enclosure.
+
+The versioned `tree.harmony.dune.v1` record uses the house’s local storage
+pattern and saves settings, water and bounded needs. It contains no prey,
+held state or loose world pose. Reloading always starts Dune in a known
+safe enclosure pose. Future habitat changes should update navigation
+waypoints and terrain samples together, and keep new interactions in the
+adapter’s action checks and existing contextual UI.
+
+### M4.2 validation and limits
+
+The supplied prototype was rendered in Chrome using its pinned r128 runtime
+from a temporary local server. The integration ran in the production world
+in headless Chromium at 850 × 560 and 390 × 844 with touch emulation.
+The rendered walkthroughs covered the open door, climb, drinking, refill,
+feeding, hunting, lamp toggle, petting and the held and returned poses.
+The browser harness advanced longer autonomous sequences through the normal
+terrarium update method. Water fell from 1.00 to 0.81 before refill, and
+Dune ate all three released crickets.
+
+A seven-frame-per-condition SwiftShader sample at 780 × 437, low quality
+with shadows disabled, measured 361 whole-scene draw calls and 133,231
+triangles with the terrarium visible. At the same viewpoint with its render
+group hidden, the scene had 200 calls and 93,195 triangles. Mean frame
+intervals were 2.61 and 1.87 seconds respectively. The short software
+rendering sample gives neither physical phone performance nor a production
+frame-rate target. The enclosure follows authored terrain and clearance
+rather than solving arbitrary rigid-body contacts. New rocks or branches
+need updated routes, support sampling and a fresh visual check.
+
+Twelve relevant Node suites, six focused terrarium tests, scoped strict
+TypeScript validation and the production build passed. The build prerendered
+23 routes.
+
+The final touch layout left an 18 CSS pixel gap above the dock, and the
+joystick and jump controls yielded while the action list was expanded.
+Keyboard movement with Dune stopped inside the bedroom boundary. The
+localized return-first notice appeared, and reloading while still holding
+her restored one live rig inside the enclosure with the door and water
+setting intact and the shared carry slot clear.

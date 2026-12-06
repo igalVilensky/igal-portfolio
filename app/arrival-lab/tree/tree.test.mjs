@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-garland','harmony-activities','harmony-home','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
+for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-garland','harmony-activities','harmony-home','harmony-terrarium','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replaceAll("'./garland'","'./harmony-garland.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace("'./terrarium'","'./harmony-terrarium.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
 const {islands,routes,islandById,onGround,progress,travelProgress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
@@ -36,7 +36,14 @@ test('bidirectional passenger ownership, monotonic easing, stable arrival and re
 });
 test('world and firmament share explicit disposable ownership and route detail survives transit',async()=>{
  const scene=new T.Scene(),{createTreeWorld}=await import(join(temp,'world.mjs')),{createFirmament}=await import(join(temp,'firmament.mjs'));
- const w=createTreeWorld(scene),f=createFirmament(scene);for(const i of islands){assert.ok(w.canWalk(new T.Vector3(...i.spawn)));for(const a of Object.values(i.stations))assert.ok(w.canWalk(new T.Vector3(...a)));}let allocations=0,disposed=0;const unique=new Set();scene.traverse(o=>{if(o instanceof T.InstancedMesh)unique.add(o);if(o.geometry)unique.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])unique.add(m);});for(const asset of unique){allocations++;asset.addEventListener('dispose',()=>disposed++);}
+ const w=createTreeWorld(scene),f=createFirmament(scene);for(const i of islands){assert.ok(w.canWalk(new T.Vector3(...i.spawn)));for(const a of Object.values(i.stations))assert.ok(w.canWalk(new T.Vector3(...a)));}
+ for(const [x,z,max] of [[-12,9,0],[-10,7,0],[-2.65,7,-.1]]){
+  const origin=w.home.root.localToWorld(new T.Vector3(x,.3,z));
+  const ray=new T.Raycaster(origin,new T.Vector3(0,-1,0));
+  const aboveFloor=ray.intersectObject(w.root,true).filter(hit=>hit.point.y>max+.00001&&hit.object.geometry instanceof T.RingGeometry);
+  assert.equal(aboveFloor.length,0,'the island promenade stays outside the house and cellar opening');
+ }
+ let allocations=0,disposed=0;const unique=new Set();scene.traverse(o=>{if(o instanceof T.InstancedMesh)unique.add(o);if(o.geometry)unique.add(o.geometry);if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])unique.add(m);});for(const asset of unique){allocations++;asset.addEventListener('dispose',()=>disposed++);}
  w.update(1,'malkhut',new T.Vector3(9999,0,9999),routes[0].id,'yesod');f.update(1,true);w.dispose();f.dispose();assert.equal(disposed,allocations);assert.equal(scene.children.length,0);assert.equal(scene.fog,null);
 });
 test('preview route is isolated from legacy initialization, single loop and renderer',async()=>{

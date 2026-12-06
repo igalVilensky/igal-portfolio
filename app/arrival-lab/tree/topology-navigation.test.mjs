@@ -37,9 +37,9 @@ test('atlas, world and boarding consume the shared registry; locale routes retai
 test('world interaction boards before held placement, preserving basketball ownership',()=>{
  const vue=readFileSync(new URL('./TreePreview.client.vue',import.meta.url),'utf8'),source=vue.slice(vue.indexOf('function interact('),vue.indexOf('function homeRecovery('));
  // The actual component dispatch function with a held creation and eligible station.
- let boards=0,placements=0;const no={value:false},world={home:{activities:{held:false}}};
- const scope={portalNear:no,studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
- const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.activities.held=true;fn();assert.equal(boards,1);assert.equal(placements,0);
+ let boards=0,placements=0,dunePrompts=0;const no={value:false},world={home:{activities:{held:false},dune:{held:false}}};
+ const scope={portalNear:no,studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,duneActions:{value:[]},toggleDune:()=>dunePrompts++,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
+ const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.dune.held=true;fn();assert.equal(dunePrompts,1);assert.equal(boards,1);world.home.dune.held=false;world.home.activities.held=true;fn();assert.equal(boards,1);assert.equal(placements,0);
  scope.eligibility=()=>({accepted:false});world.home.activities.held=false;new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope))();assert.equal(placements,1);
 });
 test('boarding mouths stay separate while straight routes may intersect',()=>{

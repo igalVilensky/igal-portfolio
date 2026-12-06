@@ -35,7 +35,7 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
  const approach=i.id==='tiferet'?Math.max(0,1-18/Math.hypot(ax,az)):1;
  path(ax*approach,az*approach,5);if(i.id!=='tiferet')circle(ax,az,Math.min(19,i.radius*.26));circle(0,0,i.id==='tiferet'?20:8);
  const promenadeRadius=i.id==='tiferet'?39:25;
- const promenade=object(new T.RingGeometry(promenadeRadius-1.2,promenadeRadius+1.2,64,1,i.id==='tiferet'?Math.atan2(az,ax)+.65:0,i.id==='tiferet'?Math.PI*2-1.3:Math.PI*2),k.stone,0,.095,0);promenade.rotation.x=-Math.PI/2;
+ const promenade=object(new T.RingGeometry(promenadeRadius-1.2,promenadeRadius+1.2,64,1,i.id==='tiferet'?Math.atan2(-az,ax)+.65:0,i.id==='tiferet'?Math.PI*2-1.3:Math.PI*2),k.stone,0,.095,0);promenade.rotation.x=-Math.PI/2;
  // Reserved footprints are exterior courts, with metadata for future content rather than UI signage.
  const reserve=new T.Group();reserve.name=`Reserved · ${i.future}`;reserve.position.set(ax,.1,az+9);reserve.userData.future=i.future;reserve.userData.footprint={width:18,depth:12};group.add(reserve);
  const firstStructure=group.children.length;
