@@ -893,17 +893,17 @@
   },
   "gateway": {
     "title": "Врата",
-    "intro": "Один человек. Три пути.",
+    "intro": "Один человек. Четыре пути.",
     "choose": "Выберите свою перспективу.",
     "classic": "Классика",
-    "spatial": "Spatial",
-    "arrival": "Arrival",
+    "spatial": "Special",
+    "arrival": "Arrival Lab",
     "story": "История",
     "perspective": "Перспектива",
     "world": "Мир",
     "classicDescription": "Работы, опыт, контакты.",
     "spatialDescription": "Слои, глубина, движение.",
-    "arrivalDescription": "Мир для прогулок.",
+    "arrivalDescription": "Исследуйте мир в форме шестиконечной звезды.",
     "enter": "Войти",
     "back": "Вернуться ко Вратам",
     "allPages": "Все страницы",
@@ -927,6 +927,8 @@
     "legacy": "Прежняя",
     "test": "Тест",
     "unclassified": "Без классификации",
-    "gatewayDescription": "Три способа исследовать работы Игаля Виленского: Классика, Spatial и Arrival."
+    "gatewayDescription": "Четыре пути к работам Игаля Виленского: Классика, Special, Arrival Lab и Древо жизни.",
+    "tree": "Древо жизни",
+    "treeDescription": "Десять островов, связанных световыми путями."
   }
 }

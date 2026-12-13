@@ -21,6 +21,15 @@ world pages opt out using page metadata.
 | Inner World | `app/pages/arrival-lab-tree-preview.vue` sets the independent route and stable key and mounts `app/arrival-lab/tree/TreePreview.client.vue`. `app/arrival-lab/tree/world.ts` builds the scene. The topology registry supplies paths, and its passenger controller owns the ride camera. |
 | Server and data | `server/api/` uses canonical `content/` JSON and `shared/` answer modules. See [AI backend and deployment](../AI_BACKEND_AND_DEPLOYMENT.md) for endpoint flows, configuration and verification. |
 
+The gateway renders four full-height desktop links at 25% width each. Fine-pointer
+hover or keyboard focus expands one panel to about 46% over 900 ms and contracts
+the other three. Equal widths return when neither hover nor focus is active. At
+760 px and below the links stack into horizontal bands, with vertical scrolling on
+short viewports. Touch uses a single tap to navigate. Reduced motion disables the
+decorative animations. Gateway scenes use CSS and inline SVG, with prefetch
+disabled on the four experience links. Each world starts on its destination route
+and uses its normal direct-entry state.
+
 ## Styling and assets
 
 Tailwind and Nuxt color mode provide the shared theme. Lucide supplies icons in
@@ -57,9 +66,10 @@ policies. Browser scripts under `scripts/` have individual inputs and scopes.
 
 Known baseline from M1.1 includes failures in
 `app/arrival-lab/intelligence.test.mjs` and
-`app/arrival-lab/spatial-integrity.test.mjs`, plus a public localization audit
-failure because the English gateway catalogs differ. See the AI and lifecycle guides for
-checks that depend on the provider, browser or GPU.
+`app/arrival-lab/spatial-integrity.test.mjs`. M3 synchronized the gateway
+catalogs. The public localization audit still reports untranslated template
+copy outside the gateway. See the AI and lifecycle guides for checks that
+depend on the provider, browser or GPU.
 
 The M1.2 Node-server build exited successfully. Its output included CSS
 minification warnings for the Living Index and transient Nuxt i18n context

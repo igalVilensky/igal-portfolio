@@ -1,11 +1,10 @@
 # Igal Vilensky’s portfolio
 
-The gateway at / offers three implemented entries. Classic Portfolio (/portfolio)
-presents professional work. Special Portfolio (/spatial-home) offers spatial
-navigation into portfolio content and experiments. Original Arrival Lab
-(/arrival-lab) is a playable world connected by portal to the independent Tree
-of Life / Inner World (/arrival-lab/tree-preview). A fourth gateway entry is
-planned. See the [project overview](docs/codex/project-brief.md).
+The gateway at / offers four entries. Classic Portfolio (/portfolio) presents
+professional work. Special Portfolio (/spatial-home) offers spatial navigation
+into portfolio content and experiments. Arrival Lab (/arrival-lab) and Tree of
+Life / Inner World (/arrival-lab/tree-preview) are independent playable worlds
+with direct gateway links and an in-world portal between them. See the [project overview](docs/codex/project-brief.md).
 
 Nuxt 4, Vue 3 and TypeScript organize the UI under app/. The worlds use the
 installed Three.js r186. Nitro serves native APIs in development and in the

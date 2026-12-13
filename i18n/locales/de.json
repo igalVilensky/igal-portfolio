@@ -893,17 +893,17 @@
   },
   "gateway": {
     "title": "Das Gateway",
-    "intro": "Ein Mensch. Drei Zugänge.",
+    "intro": "Ein Mensch. Vier Zugänge.",
     "choose": "Wähle deine Perspektive.",
     "classic": "Klassisch",
-    "spatial": "Spatial",
-    "arrival": "Arrival",
+    "spatial": "Special",
+    "arrival": "Arrival Lab",
     "story": "Die Geschichte",
     "perspective": "Die Perspektive",
     "world": "Die Welt",
     "classicDescription": "Arbeit, Erfahrung, Kontakt.",
     "spatialDescription": "Ebenen, Tiefe, Bewegung.",
-    "arrivalDescription": "Eine Welt zum Durchstreifen.",
+    "arrivalDescription": "Erkunde eine sternförmige Welt mit sechs Spitzen.",
     "enter": "Eintreten",
     "back": "Zurück zum Gateway",
     "allPages": "Alle Seiten",
@@ -927,6 +927,8 @@
     "legacy": "Altbestand",
     "test": "Test",
     "unclassified": "Nicht klassifiziert",
-    "gatewayDescription": "Drei Wege, die Arbeit von Igal Vilensky zu erkunden: Klassisch, Spatial und Arrival."
+    "gatewayDescription": "Entdecke Igal Vilenskys Portfolio über Klassisch, Special, Arrival Lab und den Baum des Lebens.",
+    "tree": "Baum des Lebens",
+    "treeDescription": "Zehn Inseln, verbunden durch Lichtpfade."
   }
 }

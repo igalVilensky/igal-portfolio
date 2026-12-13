@@ -105,7 +105,7 @@ onBeforeUnmount(() => {
 
 <template>
 <div class="gateway">
-<main ref="gate" class="gate" :data-active="active ?? undefined" @pointerleave="leave" @focusout="focusOut">
+<main ref="gate" class="gate" @pointerleave="leave" @focusout="focusOut">
 
   <!-- CLASSIC -->
   <NuxtLink class="portal classic" :class="{ on: active === 0 }" :to="localePath('/portfolio')" :prefetch="false"
@@ -162,23 +162,26 @@ onBeforeUnmount(() => {
         <g fill="#cdeee6" opacity=".35"><ellipse cx="90" cy="250" rx="90" ry="14"/><ellipse cx="320" cy="200" rx="70" ry="10"/><ellipse cx="260" cy="480" rx="100" ry="14"/></g></svg></div></div>
 
       <!-- main island + gate -->
-      <div class="l" style="--d:30"><div class="bob" style="position:absolute;inset:0"><svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice">
+      <div class="l" style="--d:30"><div class="bob" style="position:absolute;inset:0"><svg class="arrival-art" viewBox="0 0 400 600">
         <defs>
           <linearGradient id="rock" x1="0" x2="1"><stop offset="0" stop-color="#2d6f6e"/><stop offset="1" stop-color="#0f3d44"/></linearGradient>
           <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bff1d6" stop-opacity=".9"/><stop offset="1" stop-color="#bff1d6" stop-opacity="0"/></linearGradient>
           <linearGradient id="door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#8fe8c0"/></linearGradient>
         </defs>
         <polygon class="beam" opacity=".45" points="190,400 210,400 290,600 110,600" fill="url(#beam)"/>
-        <polygon points="90,360 200,400 310,360 200,570" fill="url(#rock)"/>
-        <polygon points="90,360 200,320 310,360 200,400" fill="#9fe3c7"/>
-        <polygon points="200,400 310,360 200,570" fill="#0b2f36" opacity=".55"/>
+        <path d="M75 328H325L200 545Z" fill="url(#rock)"/>
+        <path d="M200 274 242 310 325 310 284 346 325 382 242 382 200 418 158 382 75 382 116 346 75 310 158 310Z"
+          transform="translate(0 13)" fill="#0b3d45"/>
+        <path d="M200 274 242 310 325 310 284 346 325 382 242 382 200 418 158 382 75 382 116 346 75 310 158 310Z"
+          fill="#87cfb8" stroke="#dcf7dc" stroke-width="2"/>
+        <path d="M200 274 325 382H75ZM200 418 75 310H325Z" fill="none" stroke="#d8f8de" opacity=".7"/>
         <rect x="184" y="240" width="32" height="110" fill="url(#door)" opacity=".95"/>
         <rect x="168" y="222" width="14" height="128" fill="#f3f1e2"/><rect x="218" y="222" width="14" height="128" fill="#d9d6c4"/>
         <rect x="162" y="210" width="76" height="16" fill="#fbfaf0"/>
       </svg></div></div>
 
       <!-- small floating islands -->
-      <div class="l" style="--d:44"><div class="bob2" style="position:absolute;inset:0"><svg viewBox="0 0 400 600" preserveAspectRatio="xMidYMid slice">
+      <div class="l" style="--d:44"><div class="bob2" style="position:absolute;inset:0"><svg class="arrival-art" viewBox="0 0 400 600">
         <g><polygon points="300,430 340,420 380,430 340,460" fill="#8fd9c0"/><polygon points="300,430 340,460 380,430 340,490" fill="#14505a"/>
         <polygon points="40,480 70,472 100,480 70,500" fill="#8fd9c0"/><polygon points="40,480 70,500 100,480 70,520" fill="#14505a"/></g></svg></div></div>
 
@@ -188,6 +191,52 @@ onBeforeUnmount(() => {
       <div class="glow"></div>
     </div>
     <div class="label"><div><div class="name">{{ t('gateway.arrival') }}</div><div class="tag">{{ t('gateway.arrivalDescription') }}</div></div>
+      <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
+  </NuxtLink>
+
+
+  <NuxtLink class="portal tree" :class="{ on: active === 3 }" :to="localePath('/arrival-lab/tree-preview')" :prefetch="false"
+    :aria-label="`${t('gateway.tree')} — ${t('gateway.treeDescription')}`"
+    @pointerenter="pointerEnter($event, 3)" @pointermove="pointerMove($event, 3)" @focus="focusPortal(3)">
+    <div class="scene" aria-hidden="true">
+      <div class="l" style="--d:4"><div class="stars"></div></div>
+      <div class="l" style="--d:22">
+        <svg class="tree-art" viewBox="0 0 320 455">
+          <defs>
+            <linearGradient id="gateway-island" x2="0" y2="1">
+              <stop stop-color="#655985"/><stop offset="1" stop-color="#211c3e"/>
+            </linearGradient>
+            <g id="gateway-islet">
+              <path d="M-25 0H25L16 18 2 31-15 20Z" fill="url(#gateway-island)"/>
+              <path d="M-25 0-13-9 12-10 25 0 14 8-14 8Z" fill="currentColor" stroke="#fff0d6" stroke-width="1"/>
+              <ellipse rx="7" ry="3" fill="#fff5da"/>
+            </g>
+            <path id="gateway-light-paths" d="M160 45 67 110H253L160 45V250
+              M67 110V208H253V110L160 250 67 110 253 208
+              M253 110 67 208 160 250 253 208
+              M67 208V310H253V208
+              M67 310 160 250 253 310 160 365 67 310
+              M160 250V422"/>
+          </defs>
+          <g class="tree-network" fill="none">
+            <use href="#gateway-light-paths" stroke="#edb7ff" stroke-width="7" opacity=".15"/>
+            <use href="#gateway-light-paths" stroke="#ffe0bd" stroke-width="1.5"/>
+          </g>
+          <use href="#gateway-islet" x="160" y="45" style="color:#e8c996"/>
+          <use href="#gateway-islet" x="67" y="110" style="color:#b4a1d5"/>
+          <use href="#gateway-islet" x="253" y="110" style="color:#9ed2db"/>
+          <use href="#gateway-islet" x="67" y="208" style="color:#d39fa6"/>
+          <use href="#gateway-islet" x="253" y="208" style="color:#9cc8b7"/>
+          <use href="#gateway-islet" x="160" y="250" style="color:#e1c47f"/>
+          <use href="#gateway-islet" x="67" y="310" style="color:#b5bbdc"/>
+          <use href="#gateway-islet" x="253" y="310" style="color:#88bcb7"/>
+          <use href="#gateway-islet" x="160" y="365" style="color:#bea9dd"/>
+          <use href="#gateway-islet" x="160" y="422" style="color:#d8b98d"/>
+        </svg>
+      </div>
+      <div class="glow"></div>
+    </div>
+    <div class="label"><div><div class="name">{{ t('gateway.tree') }}</div><div class="tag">{{ t('gateway.treeDescription') }}</div></div>
       <span class="go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
   </NuxtLink>
 </main>
@@ -211,14 +260,13 @@ onBeforeUnmount(() => {
 .gate{position:fixed;inset:0;display:flex;height:100dvh}
 .portal{position:relative;flex:1 1 0;min-width:0;overflow:hidden;display:block;color:inherit;text-decoration:none;
   isolation:isolate;transition:flex-grow .9s var(--ease);-webkit-tap-highlight-color:transparent;outline:none}
-.gate[data-active="0"] .portal:nth-child(1),
-.gate[data-active="1"] .portal:nth-child(2),
-.gate[data-active="2"] .portal:nth-child(3){flex-grow:1.9}
+.portal.on{flex-grow:2.55}
 .portal+.portal{box-shadow:-30px 0 60px -20px rgba(0,0,0,.45)}
 .portal:focus-visible::after{content:"";position:absolute;inset:10px;border:2px solid #fff;mix-blend-mode:difference;z-index:9;pointer-events:none}
 
 .scene{position:absolute;inset:0;animation:rise 1.1s var(--ease) both}
 .portal:nth-child(2) .scene{animation-delay:.08s}.portal:nth-child(3) .scene{animation-delay:.16s}
+.portal:nth-child(4) .scene{animation-delay:.24s}
 @keyframes rise{from{transform:translateY(2.5%) scale(1.05);filter:brightness(.7)}to{transform:none;filter:none}}
 
 /* parallax layer: --mx/--my (-1..1) set by JS, --d = depth in px */
@@ -228,11 +276,11 @@ onBeforeUnmount(() => {
 .portal.on .glow{opacity:1}
 
 /* ===== Label ===== */
-.label{position:absolute;left:clamp(20px,3vw,44px);right:clamp(20px,3vw,44px);bottom:clamp(22px,4.5vh,48px);z-index:6;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
-.name{font-size:clamp(2.6rem,6vw,6.4rem);line-height:.9;white-space:nowrap}
+.label{position:absolute;left:clamp(12px,7cqw,44px);right:clamp(12px,7cqw,44px);bottom:clamp(22px,4.5vh,48px);z-index:6;display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(8px,4cqw,16px)}
+.name{font-size:clamp(2.6rem,6vw,6.4rem);line-height:.9;overflow-wrap:anywhere}
 .tag{margin-top:12px;font-size:.95rem;max-width:22ch;opacity:0;transform:translateY(8px);transition:.5s var(--ease)}
 .portal.on .tag,.portal:focus-visible .tag{opacity:.85;transform:none}
-.go{flex:none;width:52px;height:52px;border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;transition:.5s var(--ease)}
+.go{flex:none;width:clamp(30px,15cqw,52px);height:clamp(30px,15cqw,52px);border-radius:50%;border:1.5px solid currentColor;display:grid;place-items:center;transition:.5s var(--ease)}
 .go svg{width:20px;height:20px;transition:transform .5s var(--ease)}
 .portal.on .go{background:currentColor}
 .portal.on .go svg{transform:translateX(2px);color:var(--bg)}
@@ -283,6 +331,15 @@ onBeforeUnmount(() => {
 .arrival .beam{transition:opacity .7s}
 .arrival.on .beam{opacity:1!important}
 .arrival .glow{background:radial-gradient(420px circle at var(--lx,50%) var(--ly,45%),rgba(191,241,214,.45),transparent 70%)}
+.arrival .scene::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;background:linear-gradient(transparent 62%,rgba(6,35,43,.76))}
+
+/* ===== 4 TREE OF LIFE: islands and luminous paths ===== */
+.tree{background:radial-gradient(ellipse at 50% 40%,#4a3659,#1c1636 70%,#15122b);color:#fff1dc;--bg:#1c1636}
+.tree .name{font-family:Syne,sans-serif;font-weight:800;letter-spacing:-.03em}
+.tree .glow{background:radial-gradient(400px circle at var(--lx,50%) var(--ly,40%),rgba(237,180,255,.32),transparent 70%)}
+.l .tree-art{position:absolute;inset:9% 9% auto;width:82%;height:68%;animation:bob 9s ease-in-out infinite}
+.tree-network{opacity:.72;transition:opacity .7s;filter:drop-shadow(0 0 5px #efb4ff)}
+.tree.on .tree-network{opacity:1}
 
 /* ===== discreet directory link ===== */
 .all{position:fixed;top:max(14px,env(safe-area-inset-top));right:16px;z-index:20;color:#fff;mix-blend-mode:difference;
@@ -291,11 +348,10 @@ onBeforeUnmount(() => {
 
 /* ===== Mobile: stacked bands, labels always visible ===== */
 @media (max-width:760px){
-  .gate{flex-direction:column}
-  .portal,.gate[data-active] .portal{flex-grow:1}
+  .gate{flex-direction:column;overflow-y:auto}
+  .gate .portal{flex-grow:1;min-height:96px}
   .portal+.portal{box-shadow:0 -24px 40px -20px rgba(0,0,0,.5)}
-  .label{bottom:auto;top:50%;translate:0 -50%;align-items:center}
-  .name,.spatial .name,.arrival .name{font-size:clamp(2.4rem,13vw,3.6rem)}
+  .label{left:clamp(16px,5vw,36px);right:clamp(16px,5vw,36px);bottom:auto;top:50%;translate:0 -50%;align-items:center}
   .tag{opacity:.85;transform:none}
   .go{width:48px;height:48px}
   .portal:active .go{background:currentColor}.portal:active .go svg{color:var(--bg)}
@@ -304,6 +360,11 @@ onBeforeUnmount(() => {
   .classic .sun{translate:-20% 0}.cols{inset:auto 0 0 40%;height:90%}
   .planes{top:50%}.orb{top:50%}
   .plane{width:48vw}
+  .l .arrival-art{transform:scale(1.38);transform-origin:50% 42%}
+  .arrival .scene::after{background:linear-gradient(90deg,rgba(6,35,43,.62),transparent 90%)}
+  .l .tree-art{inset:4% 9% auto;height:92%}
+  .tree .scene>.l{translate:21% 0}
+  .tag{margin-top:7px}
 }
 @media (prefers-reduced-motion:reduce){
   .gateway *,.gateway *::before,.gateway *::after{animation:none!important;transition-duration:.01ms!important}
@@ -311,21 +372,21 @@ onBeforeUnmount(() => {
 
 /* Fit localized names within the reference composition at narrower desktop widths. */
 .label>div{min-width:0}
-.name{font-size:min(clamp(2.6rem,6vw,6.4rem),16cqw)}
-.spatial .name{font-size:min(clamp(2.2rem,4.6vw,5rem),16cqw)}
-.arrival .name{font-size:min(clamp(2.4rem,5.2vw,5.6rem),17cqw)}
+.name{font-size:min(clamp(2.6rem,6vw,6.4rem),14cqw)}
+.spatial .name{font-size:min(clamp(2.2rem,4.6vw,5rem),14cqw)}
+.arrival .name,.tree .name{font-size:min(clamp(2.4rem,5.2vw,5.6rem),11cqw)}
 .portal{container-type:inline-size;min-height:0}
 @media (min-width:761px){
   .classic .name:lang(de){font-size:min(clamp(2.6rem,6vw,6.4rem),14cqw)}
   .classic .name:lang(ru){font-size:min(clamp(2.6rem,6vw,6.4rem),12cqw)}
 }
 .all{min-height:44px}
-@media (hover:none){.gate[data-active] .portal{flex-grow:1}.tag{opacity:.85;transform:none}}
+@media (hover:none){.gate .portal{flex-grow:1}.tag{opacity:.85;transform:none}}
 @media (max-width:760px){
-  .name,.spatial .name,.arrival .name{font-size:clamp(2.4rem,13vw,3.6rem)}
+  .name,.spatial .name,.arrival .name,.tree .name{font-size:clamp(2rem,8vw,3.6rem)}
   .tag{max-width:24ch}
   .label{gap:12px}
 }
-@media (max-width:380px){.name,.spatial .name,.arrival .name{font-size:clamp(2rem,11vw,2.6rem)}.tag{font-size:.85rem;max-width:23ch}}
+@media (max-width:380px){.name,.spatial .name,.arrival .name,.tree .name{font-size:clamp(1.65rem,8vw,2rem)}.tag{font-size:.85rem;max-width:23ch}}
 
 </style>

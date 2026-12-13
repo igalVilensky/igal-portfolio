@@ -893,17 +893,17 @@
   },
   "gateway": {
     "title": "The Gateway",
-    "intro": "One person. Three ways in.",
+    "intro": "One person. Four ways in.",
     "choose": "Choose your perspective.",
     "classic": "Classic",
-    "spatial": "Spatial",
-    "arrival": "Arrival",
+    "spatial": "Special",
+    "arrival": "Arrival Lab",
     "story": "The Story",
     "perspective": "The Perspective",
     "world": "The World",
     "classicDescription": "Work, experience, contact.",
     "spatialDescription": "Layers, depth, motion.",
-    "arrivalDescription": "A world to walk through.",
+    "arrivalDescription": "Explore a six-pointed world.",
     "enter": "Enter",
     "back": "Return to Gateway",
     "allPages": "All Pages",
@@ -927,6 +927,8 @@
     "legacy": "Legacy",
     "test": "Test",
     "unclassified": "Unclassified",
-    "gatewayDescription": "Three ways to explore the work of Igal Vilensky: Classic, Spatial and Arrival."
+    "gatewayDescription": "Explore Igal Vilensky’s portfolio through Classic, Special, Arrival Lab and Tree of Life.",
+    "tree": "Tree of Life",
+    "treeDescription": "Ten islands linked by luminous paths."
   }
 }

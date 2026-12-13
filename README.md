@@ -3,8 +3,8 @@
 **Creative Technologist & Problem Solver**  
 by Igal Vilensky
 
-The gateway at / opens the Classic Portfolio, the Special Portfolio and
-Original Arrival Lab. Classic presents professional work, case studies and
+The gateway at / opens Classic Portfolio, Special Portfolio, Arrival Lab and
+Tree of Life directly. Classic presents professional work, case studies and
 interactive tools. Special uses spatial navigation to present related content.
 Original Arrival Lab and the linked Tree of Life / Inner World are independent
 playable 3D experiments. See the [project overview](docs/codex/project-brief.md).
