@@ -33,6 +33,12 @@ import studioMarkup from './creation-studio/studio-ui.html?raw';
 import './creation-studio/studio.css';
 import {companionCopy} from './harmony/companion-copy';
 import {activityCopy} from './harmony/activity-copy';
+import {playgroundCopy} from './harmony/playground';
+const playgroundActive=ref(false),playgroundPrompt=ref(''),playgroundKind=ref<string>();
+const playgroundText=computed(()=>playgroundCopy[lang.value]);
+function playgroundFree(){return current.value==='tiferet'&&!worldTransition.value&&!passenger.active&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value&&!languageMenu.value?.open;}
+function playgroundExitAllowed(p:T.Vector3){return !!world?.canWalk(p)&&!!studio?.canWalk(p);}
+function finishPlayground(focus=true){if(!world?.home?.playground.active)return;world.home.playground.exit(camera,playgroundExitAllowed);playgroundActive.value=world.home.playground.active;if(!playgroundActive.value){jump.reset();syncLook();if(focus)renderer?.domElement.focus({preventScroll:true});}}
 import {createBasketballAim} from './harmony/activities';
 import {homeCopy,photoAssets,type PersonId} from './harmony/plan';
 import {onBeforeRouteLeave} from 'vue-router';
@@ -54,10 +60,10 @@ const encounterText=computed(()=>conversationCopy[lang.value]);
 const activePerson=ref<EntityId|null>(null),npcTarget=ref<{id:EntityId;name:string}>();
 function releasePointer(){look?.stop();if(document.pointerLockElement===renderer?.domElement)document.exitPointerLock();}
 function resume(){updateAim(0,0,true);look?.setEnabled(!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&!studioModal.value);look?.stop();renderer?.domElement.focus({preventScroll:true});}
-function toggleSettings(){if(!ready.value||riding.value)return;if(map.value)map.value=false;settings.value=!settings.value;if(settings.value){look?.setEnabled(false);releasePointer();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('#arrival-controls button')?.focus());}else resume();}
+function toggleSettings(){finishPlayground(false);if(!ready.value||riding.value)return;if(map.value)map.value=false;settings.value=!settings.value;if(settings.value){look?.setEnabled(false);releasePointer();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('#arrival-controls button')?.focus());}else resume();}
 async function toggleCamera(){restoreMouseLook=false;if(pointerLocked.value)look?.unlock();else{mouseUnavailable.value=!(await look?.lock());}}
 function persistDiscovery(id:IslandId){visited.value=mergeDiscovery(visited.value,[id]);try{visited.value=mergeDiscovery(visited.value,readDiscovery(localStorage.getItem(discoveryKey)));localStorage.setItem(discoveryKey,JSON.stringify([...visited.value]));}catch{}}
-function travelTo(id:IslandId){if(!world||!camera||guardDune())return false;return performFastTravel(id,visited.value,{
+function travelTo(id:IslandId){if(!world||!camera||guardDune())return false;finishPlayground(false);if(playgroundActive.value)return false;return performFastTravel(id,visited.value,{
  ready:ready.value,busy:riding.value||passenger.active,camera,canWalk:p=>world!.canWalk(p),
  begin(){studio?.close();releasePointer();look?.setEnabled(false);map.value=false;settings.value=false;overview.value=false;inspection.value=undefined;encounter.close();activePerson.value=null;family?.converse(null);},
  reset(){jump.reset();},setCurrent(id){current.value=id;},
@@ -106,14 +112,18 @@ const basketballEngaged=ref(false),basketballAim=ref(false),aimFallback=ref(fals
 function endBasketballAim(reset=true){basketballSession?.exit(reset);if(reset)basketballEngaged.value=false;}
 function resetBall(){endBasketballAim();basketballEngaged.value=true;renderer?.domElement.focus({preventScroll:true});}
 function basketballMode(round:boolean){endBasketballAim(false);basketballEngaged.value=true;if(round)world?.home?.activities.startRound();else world?.home?.activities.free();renderer?.domElement.focus({preventScroll:true});}
-function pickupBall(){if(studio?.held||world?.home?.dune.held)return;void basketballSession?.enter();}
+function pickupBall(){if(playgroundActive.value||studio?.held||world?.home?.dune.held)return;void basketballSession?.enter();}
 function throwBall(){const home=world?.home,a=home?.activities;if(!home||!a?.charging)return;const d=camera.getWorldDirection(new T.Vector3());home.root.updateMatrixWorld();d.transformDirection(home.root.matrixWorld.clone().invert());a.release(d);endBasketballAim(false);}
 function inspect(){if(world?.home?.activities.held)return true;if(activity.value?.near&&!activity.value.done){pickupBall();return true;}if(!homeTarget.value)return false;if(world?.home?.activate(homeTarget.value.id,camera))return true;if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
 function closeInspection(){inspection.value=undefined;resume();}
-function interact(x=0,y=0,center=true){if(portalNear.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){void enterLegacy();return;}if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;// A valid station owns E before carried-object placement.
+function interact(x=0,y=0,center=true,explicit=true){
+ const pg=world?.home?.playground;
+ if(pg?.active){if(explicit&&playgroundFree()){pg.interact(camera,playgroundExitAllowed);playgroundActive.value=pg.active;if(!pg.active){jump.reset();syncLook();renderer?.domElement.focus({preventScroll:true});}}return;}
+ if(pg&&explicit&&playgroundFree()&&!jump.airborne&&!handsOccupied()&&!world?.home?.dune.held&&pg.nearest(camera.position)){if(pg.interact(camera,playgroundExitAllowed)){playgroundActive.value=true;jump.reset();syncLook();renderer?.domElement.focus({preventScroll:true});}return;}
+ if(portalNear.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){void enterLegacy();return;}if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;// A valid station owns E before carried-object placement.
  if(world?.home?.dune.held){toggleDune();return;}
  if(!world?.home?.activities.held&&ready.value&&eligibility().accepted){board();return;}if(!world?.home?.activities.held&&studio?.act())return;if(world?.home?.activities.held)return;if(duneActions.value.length){toggleDune();return;}updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
-function homeRecovery(){if(!world?.home||riding.value||current.value!=='tiferet'||guardDune())return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
+function homeRecovery(){finishPlayground(false);if(!world?.home||riding.value||current.value!=='tiferet'||guardDune())return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
 const currentIsland=computed(()=>islandById(current.value));
 const connections=computed(()=>routes.filter(r=>r.from===current.value||r.to===current.value));
 const neighbor=(r:typeof routes[number])=>islandById(r.from===current.value?r.to:r.from);
@@ -124,12 +134,12 @@ const debug=ref(false),debugState=ref({island:'malkhut',station:'',destination:'
 const passenger=createPassenger();const removers:(()=>void)[]=[];let raf=0,previous=0,elapsed=0,resize:ResizeObserver|undefined,media:MediaQueryList|undefined;const saved=new T.Vector3();let savedRotation=new T.Quaternion();
 function syncLook(){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look?.restore(e.y,e.x);look?.stop();}
 let arrivalStation=false, restoreMouseLook=false;
-function eligibility(){return boardingState({island:current.value,position:camera.position,owner:passenger.owner,map:map.value,overview:overview.value,airborne:jump.airborne,ready:ready.value,arrivalStation,editing:!acceptsWorldKey(document.activeElement)});}
+function eligibility(){return boardingState({island:current.value,position:camera.position,owner:playgroundActive.value?'playground':passenger.owner,map:map.value,overview:overview.value,airborne:jump.airborne,ready:ready.value,arrivalStation,editing:!acceptsWorldKey(document.activeElement)});}
 function board(){if(!ready.value||studioModal.value||guardDune())return;const state=eligibility();if(!state.accepted||!state.nearest)return;if(passenger.start(state.nearest.route,current.value,camera)){jump.reset();restoreMouseLook=pointerLocked.value;look?.setEnabled(false,true);riding.value=true;destination.value=passenger.destination;near.value='';renderer?.domElement.focus({preventScroll:true});}}
-function requestJump(){if(world?.home?.activities.held||world?.home?.dune.held)return;if(ready.value&&!passenger.active&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value)jump.request();}
+function requestJump(){if(playgroundActive.value||world?.home?.activities.held||world?.home?.dune.held)return;if(ready.value&&!passenger.active&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value)jump.request();}
 function recover(){if(riding.value)return;travelTo('malkhut');}
-function toggleMap(){if(guardDune())return;studio?.close();if(!ready.value||riding.value||passenger.active)return;if(inspection.value)closeInspection();if(activePerson.value)closeEncounter();settings.value=false;map.value=!map.value;if(map.value){look?.setEnabled(false);releasePointer();}else resume();}
-function toggleOverview(){if(guardDune())return;studio?.close();if(!ready.value||riding.value)return;settings.value=false;map.value=false;if(inspection.value)closeInspection();overview.value=!overview.value;if(overview.value){saved.copy(camera.position);savedRotation.copy(camera.quaternion);camera.position.set(0,1450,650);camera.lookAt(0,0,-340);look?.setEnabled(false);}else{camera.position.copy(saved);camera.quaternion.copy(savedRotation);syncLook();look?.setEnabled(!map.value);renderer?.domElement.focus({preventScroll:true});}}
+function toggleMap(){finishPlayground(false);if(guardDune())return;studio?.close();if(!ready.value||riding.value||passenger.active)return;if(inspection.value)closeInspection();if(activePerson.value)closeEncounter();settings.value=false;map.value=!map.value;if(map.value){look?.setEnabled(false);releasePointer();}else resume();}
+function toggleOverview(){finishPlayground(false);if(guardDune())return;studio?.close();if(!ready.value||riding.value)return;settings.value=false;map.value=false;if(inspection.value)closeInspection();overview.value=!overview.value;if(overview.value){saved.copy(camera.position);savedRotation.copy(camera.quaternion);camera.position.set(0,1450,650);camera.lookAt(0,0,-340);look?.setEnabled(false);}else{camera.position.copy(saved);camera.quaternion.copy(savedRotation);syncLook();look?.setEnabled(!map.value);renderer?.domElement.focus({preventScroll:true});}}
 const localePath=useLocalePath(),portalNear=ref(false),portalNotice=ref(''),worldTransition=ref(false);
 const portalText=computed(()=>worldPortalCopy[lang.value]);let worldPortal:ReturnType<typeof createWorldPortal>|undefined;
 const router = useRouter();
@@ -169,6 +179,7 @@ async function enterLegacy() {
  }, reduced.value ? 0 : 450);
 }
 function key(e:KeyboardEvent){
+ if(playgroundActive.value&&e.code==='Escape'&&acceptsWorldKey(e.target)){e.preventDefault();e.stopImmediatePropagation();finishPlayground();return;}
  if(e.code==='Escape'&&duneMenu.value){e.preventDefault();e.stopImmediatePropagation();duneMenu.value=false;resume();return;}
  if(e.code==='Escape'&&world?.home?.dune.held&&!settings.value){e.preventDefault();e.stopImmediatePropagation();guardDune();return;}
 
@@ -188,7 +199,7 @@ function key(e:KeyboardEvent){
  if(e.defaultPrevented||inspection.value||settings.value||activePerson.value)return;if((e.target as HTMLElement)?.closest('input,select,button,a,textarea,[contenteditable=true],[role=dialog]'))return;if(e.code==='KeyM'){e.preventDefault();toggleMap();}}
 function refreshTargets(){
  npcTarget.value=undefined;mangoTarget.value=false;
- const free=current.value==='tiferet'&&!riding.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value;
+ const free=!playgroundActive.value&&current.value==='tiferet'&&!riding.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value;
  homeTarget.value=free?world?.home?.nearest(camera.position,lang.value,aim):undefined;
  if(free&&mango&&mango.root.position.distanceTo(camera.position)<2.5&&aim.intersectObject(mango.root,true).length){const hit=aim.intersectObject(mango.root,true)[0]!;mangoTarget.value=!world?.home?.obstacles.some(o=>{const h=aim.intersectObject(o.mesh,false)[0];return h&&h.distance<hit.distance-.05;});}
  if(!free||world?.home?.activities.held){homeTarget.value=undefined;return;}let distance=3.5;
@@ -208,13 +219,13 @@ onMounted(()=>{
 
  world=createTreeWorld(scene);world.home?.dune.bind(physicalObjects,scene);const saveDune=()=>world?.home?.dune.save();window.addEventListener('pagehide',saveDune);removers.push(()=>window.removeEventListener('pagehide',saveDune));let crown:T.Object3D|undefined;world.root.traverse(o=>{if(o.userData.worldPortal)crown=o;});if(crown){worldPortal=createWorldPortal(crown,11.85,new T.Vector3(0,-10.35,3));if(new URLSearchParams(location.search).get('worldPortal')==='arrival'){current.value='keter';camera.position.copy(worldPortal.threshold);camera.lookAt(new T.Vector3(...islandById('keter').position).setY(camera.position.y));persistDiscovery('keter');}}
  studio=createStudio(scene,camera,renderer,studioUI.value!,{registry:physicalObjects,placement:createObjectPlacement([...world.jumpSolids,...(world.home?.supportMeshes||[]),...(world.home?.furniture||[])],world.home,()=>studio?.root),locale:()=>lang.value,modal(open){studioModal.value=open;if(open){studioPointer=pointerLocked.value;look?.setEnabled(false);releasePointer();nextTick(()=>studioUI.value?.querySelector<HTMLElement>('#ed:not([hidden]) input,#col:not([hidden]) input,#col:not([hidden]) button')?.focus());}else if(ready.value){resume();if(studioPointer&&navigator.userActivation?.isActive)void look?.lock();studioPointer=false;}}});if(world.home){const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);visuals.register(scene);
- if(new URLSearchParams(location.search).has('visuals')){const api={get config(){return visuals?.config;},apply:(value:unknown)=>visuals?.apply(value),exportJSON:()=>visuals?.exportJSON(),inspect:()=>({renderer,scene,camera,world,studio,physicalObjects}),flight:{get config(){return passenger.config;},apply:(value:Parameters<typeof passenger.configure>[0])=>passenger.configure(value),inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,length:n.route.length,...n.route.flight})),exportJSON:()=>JSON.stringify(passenger.config,null,2)},streams:{inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,config:n.config})),apply:(id:string,value:Parameters<NonNullable<typeof world>["lightstream"]["networks"][number]["apply"]>[0])=>world?.lightstream.networks.find(n=>n.route.id===id)?.apply(value),exportJSON:()=>JSON.stringify(world?.lightstream.networks.map(n=>({id:n.route.id,...n.config})),null,2)},navigation:()=>({current:current.value,visited:[...visited.value],riding:riding.value,locale:lang.value,boarding:eligibility(),owner:passenger.owner}),view:(id:IslandId,position:[number,number,number],target:[number,number,number])=>{if(!islandById(id)||![...position,...target].every(Number.isFinite))return;if(world?.home?.dune.held)world.home.dune.recover();current.value=id;camera.position.set(...position);camera.lookAt(...target);jump.reset();syncLook();}};Object.assign(window,{innerWorldVisuals:api});removers.push(()=>{delete (window as any).innerWorldVisuals;});}
+ if(new URLSearchParams(location.search).has('visuals')){const api={get config(){return visuals?.config;},apply:(value:unknown)=>visuals?.apply(value),exportJSON:()=>visuals?.exportJSON(),inspect:()=>({renderer,scene,camera,world,studio,physicalObjects}),flight:{get config(){return passenger.config;},apply:(value:Parameters<typeof passenger.configure>[0])=>passenger.configure(value),inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,length:n.route.length,...n.route.flight})),exportJSON:()=>JSON.stringify(passenger.config,null,2)},streams:{inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,config:n.config})),apply:(id:string,value:Parameters<NonNullable<typeof world>["lightstream"]["networks"][number]["apply"]>[0])=>world?.lightstream.networks.find(n=>n.route.id===id)?.apply(value),exportJSON:()=>JSON.stringify(world?.lightstream.networks.map(n=>({id:n.route.id,...n.config})),null,2)},navigation:()=>({current:current.value,visited:[...visited.value],riding:riding.value,locale:lang.value,boarding:eligibility(),owner:playgroundActive.value?'playground':passenger.owner}),view:(id:IslandId,position:[number,number,number],target:[number,number,number])=>{if(!islandById(id)||![...position,...target].every(Number.isFinite))return;finishPlayground(false);if(world?.home?.dune.held)world.home.dune.recover();current.value=id;camera.position.set(...position);camera.lookAt(...target);jump.reset();syncLook();}};Object.assign(window,{innerWorldVisuals:api});removers.push(()=>{delete (window as any).innerWorldVisuals;});}
  debug.value=new URLSearchParams(location.search).has('diagnostics');
- if(debug.value){diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({world:'tree-preview',current:current.value,owner:passenger.owner,activity:world?.activity()}));}
+ if(debug.value){diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({world:'tree-preview',current:current.value,owner:playgroundActive.value?'playground':passenger.owner,activity:world?.activity()}));}
  look=createLook(camera,canvas,{activate:(x,y,center,direct)=>{
    if(direct&&restoreMouseLook&&!pointerLocked.value&&!touchMode.value){void toggleCamera();return;}
-   interact(x,y,center);
- },target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{pointerLocked.value=locked;if(locked){restoreMouseLook=false;mouseUnavailable.value=false;}basketballSession?.lockChanged(locked);}});syncLook();
+   interact(x,y,center,!direct);
+ },target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{pointerLocked.value=locked;if(!locked&&playgroundActive.value)restoreMouseLook=true;if(locked){restoreMouseLook=false;mouseUnavailable.value=false;}basketballSession?.lockChanged(locked);}});syncLook();
  basketballSession=createBasketballAim({pickup:()=>{const success=!!world?.home?.activities.pickup();if(success){jump.reset();basketballEngaged.value=true;}return success;},reset:()=>world?.home?.activities.reset(),focus:()=>canvas.focus({preventScroll:true}),stop:()=>look?.stop(),isLocked:()=>document.pointerLockElement===canvas,lock:()=>look!.lock(),touch:()=>touchMode.value,unlock:()=>look?.unlock(),changed:(active,fallback)=>{basketballAim.value=active;aimFallback.value=fallback;}});
  media=matchMedia('(prefers-reduced-motion: reduce)');motionChange();media.addEventListener('change',motionChange);
  let viewportWidth=0,viewportHeight=0;
@@ -233,7 +244,7 @@ onMounted(()=>{
  const aimBall=(e:PointerEvent)=>{if(!basketballAim.value||!world?.home?.activities.held||document.pointerLockElement===canvas)return;if(e.pointerType==='touch')return;e.stopImmediatePropagation();look?.restore(look.yaw-e.movementX*.0022,T.MathUtils.clamp(look.pitch-e.movementY*.0022,-1.3,1.3));};
  const releaseBall=(e:PointerEvent)=>{if(e.pointerType==='touch'||e.button!==0||!world?.home?.activities.charging)return;e.preventDefault();e.stopImmediatePropagation();throwBall();};
  const pointerCancelBall=(e:PointerEvent)=>{if(e.pointerType==='touch')world?.home?.activities.cancelCharge();else endBasketballAim();};
- const cancelBall=()=>{if(basketballAim.value)endBasketballAim();};
+ const cancelBall=()=>{if(basketballAim.value)endBasketballAim();finishPlayground(false);};
  const hiddenBall=()=>{if(document.hidden)cancelBall();};
  window.addEventListener('keyup',upBall,true);canvas.addEventListener('pointerdown',downBall,true);canvas.addEventListener('pointermove',aimBall,true);window.addEventListener('pointerup',releaseBall,true);window.addEventListener('pointercancel',pointerCancelBall,true);window.addEventListener('blur',cancelBall);document.addEventListener('visibilitychange',hiddenBall);
  removers.push(()=>{endBasketballAim();window.removeEventListener('keyup',upBall,true);canvas.removeEventListener('pointerdown',downBall,true);canvas.removeEventListener('pointermove',aimBall,true);window.removeEventListener('pointerup',releaseBall,true);window.removeEventListener('pointercancel',pointerCancelBall,true);window.removeEventListener('blur',cancelBall);document.removeEventListener('visibilitychange',hiddenBall);});
@@ -246,7 +257,8 @@ onMounted(()=>{
  if (disposed || worldTransition.value || document.hidden) return;
  raf=requestAnimationFrame(frame);const dt=Math.min(.05,previous?(now-previous)/1000:0);previous=now;elapsed+=dt;diagnostics?.beginFrame(now);diagnostics?.phase('movement');
  if(passenger.active){const arrived=passenger.update(dt,camera,reduced.value);if(arrived){arrivalStation=true;jump.reset();current.value=arrived;persistDiscovery(arrived);riding.value=false;destination.value=undefined;syncLook();look?.setEnabled(!map.value);if(!map.value)renderer?.domElement.focus({preventScroll:true});}}
- else if(!worldTransition.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){look!.update(dt,reduced.value);const delta=look!.movement(dt,jump.airborne).delta;if(current.value==='chokhmah'&&Math.abs(camera.position.x-studio!.root.position.x)<5&&Math.abs(camera.position.z-studio!.root.position.z)<4.2)delta.multiplyScalar(.46).clampLength(0,3.4*dt);const next=camera.position.clone().add(delta);let floorEye=world!.home?.nearby(camera.position)&&current.value==='tiferet'?world!.home.floorEye(camera.position,jump.offset):1.65;
+ else if(playgroundActive.value&&playgroundFree()){look!.update(dt,reduced.value);const pg=world!.home!.playground;pg.update(dt,look!.climbAxis(),camera,playgroundExitAllowed,true);if(!pg.active){playgroundActive.value=false;jump.reset();syncLook();renderer?.domElement.focus({preventScroll:true});}}
+ else if(!playgroundActive.value&&!worldTransition.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){look!.update(dt,reduced.value);const delta=look!.movement(dt,jump.airborne).delta;if(current.value==='chokhmah'&&Math.abs(camera.position.x-studio!.root.position.x)<5&&Math.abs(camera.position.z-studio!.root.position.z)<4.2)delta.multiplyScalar(.46).clampLength(0,3.4*dt);const next=camera.position.clone().add(delta);let floorEye=world!.home?.nearby(camera.position)&&current.value==='tiferet'?world!.home.floorEye(camera.position,jump.offset):1.65;
  const dune=world!.home?.dune;
  const carryAllowed=!dune?.held||world!.home!.canCarryDune(next,carryProbe);
  if(!carryAllowed&&delta.lengthSq()>0&&!duneNotice.value)guardDune();
@@ -254,10 +266,13 @@ onMounted(()=>{
  if(current.value==='chokhmah'&&Math.abs(camera.position.x-studio!.root.position.x)<4&&Math.abs(camera.position.z-studio!.root.position.z)<3)floorEye=1.65+studio!.root.position.y;
  jump.update(dt,camera.position,floorEye,true);
  }
- const a=world?.home?.activities;if(a){activity.value=a.update(dt,camera,reduced.value,current.value==='tiferet'&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(basketballAim.value&&!activity.value?.held)endBasketballAim(false);if(!activity.value?.inPlay)basketballEngaged.value=false;}
+ const pg=world?.home?.playground;
+ if(pg&&!playgroundActive.value)pg.update(dt,0,camera,playgroundExitAllowed,current.value==='tiferet');
+ playgroundKind.value=pg?.kind;playgroundPrompt.value=playgroundFree()&&!handsOccupied()&&!world?.home?.dune.held?(pg?.prompt(camera.position,lang.value)||''):'';
+ const a=world?.home?.activities;if(a){activity.value=a.update(dt,camera,reduced.value,current.value==='tiferet'&&!playgroundActive.value&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(basketballAim.value&&!activity.value?.held)endBasketballAim(false);if(!activity.value?.inPlay)basketballEngaged.value=false;}
  worldPortal?.update(dt,camera.position,reduced.value);portalNear.value=current.value==='keter'&&!!worldPortal?.near(camera.position);if(!portalNear.value)portalNotice.value='';
  world?.home?.domestic.update(dt,camera,reduced.value);world?.home?.dune.update(dt,camera,reduced.value,current.value==='tiferet'&&!riding.value);
- refreshDune(current.value==='tiferet'&&!riding.value&&!map.value&&!overview.value&&!settings.value&&!inspection.value&&!activePerson.value&&!studioModal.value);
+ refreshDune(!playgroundActive.value&&current.value==='tiferet'&&!riding.value&&!map.value&&!overview.value&&!settings.value&&!inspection.value&&!activePerson.value&&!studioModal.value);
  homeNear.value=current.value==='tiferet'&&!!world?.home?.active;
  if(!overview.value){
   const x=50+camera.position.x/8,y=8+(camera.position.z+1000)/16;
@@ -267,13 +282,13 @@ onMounted(()=>{
  // Require leaving the arrival platform before accepting another boarding action.
  if(arrivalStation&&(!state.nearest||state.nearest.distance>3.5)){arrivalStation=false;state=eligibility();}
  near.value=state.accepted?state.nearest!.route.id:'';
- if(debug.value)debugState.value={island:current.value,station:state.nearest?.route.id||'',destination:state.destination||'',distance:state.nearest?.distance||0,accepted:state.accepted,reason:state.reason,owner:passenger.owner,route:passenger.route?.id||'',progress:passenger.progress};
+ if(debug.value)debugState.value={island:current.value,station:state.nearest?.route.id||'',destination:state.destination||'',distance:state.nearest?.distance||0,accepted:state.accepted,reason:state.reason,owner:playgroundActive.value?'playground':passenger.owner,route:passenger.route?.id||'',progress:passenger.progress};
  if(!map.value&&!settings.value&&!activePerson.value&&!overview.value&&!riding.value&&!homeNear.value&&!inspection.value){camera.updateMatrixWorld();stationLabels.value=connections.value.flatMap(r=>{const point=new T.Vector3(...currentIsland.value.stations[r.id]!).add(new T.Vector3(0,7,0));if(point.distanceTo(camera.position)>110)return [];point.project(camera);return point.z<1&&point.z>-1&&Math.abs(point.x)<.95&&Math.abs(point.y)<.9?[{id:r.id,name:destinationLabel(r,current.value,lang.value)!,x:(point.x+1)*50,y:(1-point.y)*50}]:[];});}else stationLabels.value=[];
  updateAim();refreshTargets();
  family?.converse(activePerson.value,encounter.phase.value);
  family?.update(elapsed*1000,dt,reduced.value,camera.position,current.value==='tiferet'&&!riding.value);
  mango?.update(dt,reduced.value,camera.position,family?.people.map(p=>p.person.position)||[],current.value==='tiferet'&&!riding.value);
- diagnostics?.phase('transport');world!.lightstream.setPointScale(renderer!.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)));world!.update(elapsed,current.value,camera.position,passenger.route?.id,passenger.destination,reduced.value,passenger.progress,visuals?.config.quality);diagnostics?.phase('atmosphere');firmament!.update(elapsed,reduced.value,camera.position);studio!.update(dt,elapsed,current.value,reduced.value,!world!.home?.dune.held&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(!studio!.renderEditor())renderer!.render(scene,camera);diagnostics?.endFrame(now,'tree-preview');
+ diagnostics?.phase('transport');world!.lightstream.setPointScale(renderer!.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)));world!.update(elapsed,current.value,camera.position,passenger.route?.id,passenger.destination,reduced.value,passenger.progress,visuals?.config.quality);diagnostics?.phase('atmosphere');firmament!.update(elapsed,reduced.value,camera.position);studio!.update(dt,elapsed,current.value,reduced.value,!playgroundActive.value&&!world!.home?.dune.held&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);if(!studio!.renderEditor())renderer!.render(scene,camera);diagnostics?.endFrame(now,'tree-preview');
  };startLoop();
  }catch(error){failed.value=true;console.error('Tree preview initialization failed',error);cleanup();}
 });
@@ -291,7 +306,7 @@ onBeforeUnmount(cleanup);
     <button :disabled="!ready||riding" :aria-label="navCopy.settings" :title="navCopy.settings" @click="toggleSettings"><Settings2/></button>
     <button :disabled="!ready||riding" :aria-label="overview?text.resume:text.overview" :title="overview?text.resume:text.overview" @click="toggleOverview"><Mountain/></button>
     <button v-if="current!=='malkhut'" :disabled="riding" :aria-label="text.return" :title="text.return" @click="recover"><Undo2/></button>
-    <details ref="languageMenu" class="world-language" @keydown.esc.prevent.stop="languageMenu!.open=false" @toggle="(event)=>{if((event.target as HTMLDetailsElement).open){look?.setEnabled(false);releasePointer();}else resume();}">
+    <details ref="languageMenu" class="world-language" @keydown.esc.prevent.stop="languageMenu!.open=false" @toggle="(event)=>{if((event.target as HTMLDetailsElement).open){finishPlayground(false);look?.setEnabled(false);releasePointer();}else resume();}">
      <summary :aria-label="t('language.label')" :title="t('language.label')"><Globe aria-hidden="true"/><span>{{lang.toUpperCase()}}</span></summary>
      <div role="group" :aria-label="t('language.label')"><button v-for="language in (['en','de','ru'] as const)" :key="language" :lang="language" :disabled="languageBusy" :aria-pressed="lang===language" @click="changeLanguage(language)">{{language.toUpperCase()}}</button></div>
     </details>
@@ -312,7 +327,9 @@ onBeforeUnmount(cleanup);
    </button>
   </div>
   <p v-if="duneNotice" class="dune-notice" role="status">{{duneText.returnFirst}}</p>
-  <button v-if="!duneActions.length&&ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||mangoTarget||npcTarget||homeTarget)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{near?destinationLabel(routes.find(r=>r.id===near)!,current,lang):mangoTarget?companionText.pet:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
+  <button v-if="!playgroundPrompt&&!playgroundActive&&!duneActions.length&&ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||mangoTarget||npcTarget||homeTarget)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{near?destinationLabel(routes.find(r=>r.id===near)!,current,lang):mangoTarget?companionText.pet:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
+  <button v-if="playgroundPrompt" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{playgroundPrompt}} <kbd v-if="!touchMode">E</kbd></button>
+  <p v-if="playgroundActive" class="playground-help">{{playgroundKind==='swing'?playgroundText.swingHelp:playgroundKind==='climb'?playgroundText.climbHelp:playgroundText.slideHelp}}</p>
   <div v-if="worldTransition" class="world-transition" aria-live="polite">{{portalText.enter}}</div>
   <button v-if="portalNear&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&!studioModal" class="portal-context" @click="enterLegacy">{{portalNotice||portalText.enter}} <kbd>E</kbd></button>
   <TouchControls v-if="ready&&touchMode&&!duneMenu&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&!studioModal" :label="navCopy.keys" help="" jump-label="↑" @move="(x,z,fast)=>look?.analog(x,z,fast)" @jump="requestJump"/>
@@ -339,6 +356,7 @@ onBeforeUnmount(cleanup);
  </main>
 </template>
 <style scoped>
+.playground-help{position:absolute;top:5rem;left:50%;transform:translateX(-50%);max-width:85vw;padding:.5rem .8rem;border-radius:8px;background:#203332ee;pointer-events:none;text-align:center}
 .dune-context{position:absolute;z-index:3;right:max(18px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + 74px);display:grid;justify-items:end;gap:.45rem;width:max-content;max-width:calc(100vw - 28px)}
 .dune-context .arrival-context{position:static;transform:none;width:max-content;max-width:100%}
 .dune-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem;max-height:47dvh;overflow:auto;background:#203332f2;border:1px solid #d9e2d3bb;border-radius:12px;padding:.45rem}

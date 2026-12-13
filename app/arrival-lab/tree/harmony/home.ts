@@ -2,6 +2,7 @@ import {createTerrarium} from './terrarium';
 import {surfaceTexture,standardMaterial} from '../visual-foundation';
 import {createDomestic} from './domestic';
 import {createActivities} from './activities';
+import {createPlayground} from './playground';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -306,60 +307,8 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  box(4,.04,19.5,0,-.02,27.25,stone,false,exterior);
  for(const x of [-3.4,1.4])for(const z of [19,24,29])box(.08,.035,1.2,x,.045,z,bronze,false,exterior);
 
- // West of the entrance walk, on the flat Tiferet cap (y = -.10).
- const playground=new T.Group();playground.name='Harmony · outdoor playground';exterior.add(playground);
- const bark=material('#ad9574',.98),sand=material('#dfc29a',.94),playTeal=material('#497e7b',.58);
- const turf=object(disc,bark,-8.3,-.086,26.8,5.65,.034,4.7,playground);
- turf.name='Playground · wood-chip bed';
-
- const towerX=-11.2,towerZ=25.7;
- for(const x of [towerX-.70,towerX+.70])for(const z of [towerZ-.63,towerZ+.63])
-  box(.16,2.77,.16,x,1.285,z,oak,true,playground);
- round(1.63,.18,1.52,towerX,1.2,towerZ,oak,true,playground).name='Playground · tower deck';
- // Gabled shade roof with slightly projecting boards and a timber ridge.
- for(const side of [-1,1]){
-  const roofPanel=box(1.03,.095,1.94,towerX+side*.466,2.68,towerZ,playTeal,false,playground);
-  roofPanel.rotation.z=-side*.42;
- }
- box(.13,.12,2.01,towerX,2.88,towerZ,endgrain,false,playground);
- for(const side of [-1,1]){
-  box(.075,.52,1.27,towerX+side*.69,1.61,towerZ,sage,true,playground);
-  box(.12,.10,1.49,towerX+side*.69,1.91,towerZ,oak,false,playground);
- }
- // Fixed ladder on the house side, with the slide descending away from it.
- for(const x of [towerX-.38,towerX+.38]){
-  const stile=box(.10,1.43,.10,x,.61,towerZ-.98,endgrain,false,playground);
-  stile.rotation.x=.40;
-  collider(stile);
- }
- for(let step=0;step<4;step++)box(.74,.08,.105,towerX,.17+step*.255,towerZ-1.17+step*.108,oak,true,playground);
- const slideStart=new T.Vector3(towerX,1.27,towerZ+.71);
- const slideEnd=new T.Vector3(towerX,.08,towerZ+2.72);
- const run=slideEnd.clone().sub(slideStart),slideMid=slideStart.clone().lerp(slideEnd,.5);
- for(const [x,y,width,height,finish] of [
-  [towerX,slideMid.y,.66,.07,playTeal],
-  [towerX-.36,slideMid.y+.09,.08,.14,playTeal],
-  [towerX+.36,slideMid.y+.09,.08,.14,playTeal],
- ] as const){
-  const board=box(width,height,run.length(),x,y,slideMid.z,finish,false,playground);
-  board.rotation.x=Math.atan2(-run.y,run.z);
-  collider(board);
- }
- round(.80,.075,.46,towerX,.066,towerZ+2.86,playTeal,true,playground).name='Playground · slide exit';
- box(.58,.14,.26,towerX,-.03,towerZ+2.75,endgrain,false,playground);
-
- const sandX=-5.4,sandZ=27.8;
- box(2.46,.22,2.02,sandX,.015,sandZ,sand,false,playground).name='Playground · sandbox';
- for(const side of [-1,1]){
-  round(2.87,.29,.26,sandX,.045,sandZ+side*1.1,oak,true,playground);
-  round(.26,.29,1.96,sandX+side*1.303,.045,sandZ,oak,true,playground);
-  round(.58,.095,.46,sandX+side*1.10,.213,sandZ-side*.90,clay,false,playground);
- }
- const benchX=-6.4,benchZ=23.45;
- for(const x of [benchX-.80,benchX+.80])box(.13,.49,.40,x,.145,benchZ,endgrain,true,playground);
- round(2.12,.13,.51,benchX,.43,benchZ,oak,true,playground).name='Playground · garden bench';
- round(2.12,.26,.085,benchX,.75,benchZ-.25,oak,true,playground);
- for(const x of [benchX-.80,benchX+.80])box(.09,.50,.085,x,.57,benchZ-.25,endgrain,false,playground);
+ // Playground owns its resources; house retains collision and support authority.
+ const playground=createPlayground(exterior,obstacles,supportMeshes);
 
  // Domestic furniture vocabulary. Every substantial piece has body-height collision.
  function rug(x:number,z:number,w:number,d:number,y=0,m:T.Material=sage){round(w,.025,d,x,y+.018,z,linen);round(w-.16,.028,d-.16,x,y+.02,z,m);for(const dz of [-d/2+.14,d/2-.14])box(w-.28,.008,.035,x,y+.039,z+dz,cream);}
@@ -622,7 +571,8 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  const local=new T.Vector3(),inverse=new T.Matrix4(),worldPoint=new T.Vector3();
  function toLocal(p:T.Vector3){root.updateWorldMatrix(true,false);inverse.copy(root.matrixWorld).invert();return local.copy(p).applyMatrix4(inverse);}
  function nearby(p:T.Vector3,margin=0){const q=toLocal(p);return insideRect(q.x,q.z,[-24,27,-19,37],margin);}
- function floorEye(p:T.Vector3,offset=0){const q=toLocal(p);return localSupport(q.x,q.z,q.y-1.65-offset)+1.65;}
+ function support(x:number,z:number,feet:number){return playground.support(x,z,feet)??localSupport(x,z,feet);}
+ function floorEye(p:T.Vector3,offset=0){const q=toLocal(p);return support(q.x,q.z,q.y-1.65-offset)+1.65;}
  function canCarryDune(p:T.Vector3,probe:T.Vector3){
   probe.copy(toLocal(p));
   return Math.abs(probe.y-(upperHeight+1.65))<.45&&insideRect(probe.x,probe.z,[9,18,-14,-3],-playerRadius);
@@ -636,7 +586,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   toLocal(p);const q=local.clone(),d=delta.clone().transformDirection(inverse).multiplyScalar(delta.length());d.y=0;
   let feet=q.y-1.65-offset;const n=Math.max(1,Math.ceil(d.length()/.1));d.divideScalar(n);
   for(let step=0;step<n;step++)for(const axis of ['x','z'] as const){
-   const x=q.x+(axis==='x'?d.x:0),z=q.z+(axis==='z'?d.z:0),h=localSupport(x,z,feet);
+   const x=q.x+(axis==='x'?d.x:0),z=q.z+(axis==='z'?d.z:0),h=support(x,z,feet);
    // Prevent stepping off the gallery or dropping through the stair void, including while jumping.
    if(h<feet-.3)continue;
    if(h>feet+.3)continue;
@@ -654,6 +604,6 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function activate(id:string,camera?:T.Camera){if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=houseLevels.reduce((a,b)=>Math.abs(b.y+1.65-q.y)<Math.abs(a.y+1.65-q.y)?b:a).id;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
- function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;activities.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {terrarium,dragon:dune.dragon,dune,activities,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;playground.dispose();activities.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ return {playground,terrarium,dragon:dune.dragon,dune,activities,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

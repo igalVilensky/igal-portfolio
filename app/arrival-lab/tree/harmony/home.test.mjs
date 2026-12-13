@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','home','plan','terrarium','activities','domestic','companion-copy']){
+for(const name of ['visual-foundation','playground','home','plan','terrarium','activities','domestic','companion-copy']){
  const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./playground'","'./playground.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,houseLevels,houseFlights,treadHeight,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
@@ -164,7 +164,7 @@ test('basketball preserves the six-cube activity, photo references and all room 
 
 test('procedural surfaces are deterministic, repeat at domestic scale and release once',()=>{
  const h=make(),maps=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map?.isDataTexture)maps.add(m.map);});
- assert.ok(maps.size>=10);for(const t of maps){assert.ok([128,256].includes(t.image.width));assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
+ assert.ok(maps.size>=10);for(const t of maps){assert.ok([64,128,256].includes(t.image.width));assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
  const floor=h.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor');assert.deepEqual(floor.material[0].map.repeat.toArray(),[9,18]);
  for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Harmony · window treatments','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
  const lights=[];h.interior.traverse(o=>{assert.equal(o.castShadow,false);assert.equal(o.receiveShadow,false);if(o.isSpotLight)lights.push(o);});assert.equal(lights.length,2,'warm room lamp and terrarium spotlight remain');assert.ok(lights.some(light=>light.intensity===65));assert.ok(lights.every(light=>light.shadow.map===null));
@@ -212,4 +212,55 @@ test('window treatments cover existing glazing with static opaque batches and ow
  assert.ok(triangles<20000,'bounded static geometry for the entire house');
  let releases=0;const owned=[...geometries,...materials,...textures];for(const asset of owned)asset.addEventListener('dispose',()=>releases++);
  h.dispose();h.dispose();assert.equal(releases,owned.length,'shared and dedicated resources dispose exactly once');assert.equal(h.root.parent,null);
+});
+
+test('playground climbs wait for intent, support deck walking, descend and release safely',()=>{
+ const h=make(),pg=h.playground,cam=new T.PerspectiveCamera(),allowed=p=>h.canWalk(p);
+ const at=(x,y,z)=>cam.position.copy(pg.root.localToWorld(new T.Vector3(x,y+1.65,z)));
+ for(const wall of [false,true]){
+  at(wall?-3:-4.5,.08,wall?-.55:-2);assert.ok(pg.interact(cam,allowed));
+  for(let i=0;i<30;i++)pg.update(1/60,0,cam,allowed,true);
+  assert.equal(pg.kind,'climb','waiting without input does not terminate');
+  for(let i=0;i<100&&pg.active;i++)pg.update(1/60,1,cam,allowed,true);
+  assert.equal(pg.active,false);assert.ok(h.canWalk(cam.position));assert.ok(Math.abs(h.floorEye(cam.position)-cam.position.y)<1e-8);
+  const start=cam.position.clone();cam.position.y=h.move(cam.position,new T.Vector3(.07,0,0));assert.ok(cam.position.distanceTo(start)>.05);
+  for(let i=0;i<40;i++)pg.update(1/60,0,cam,allowed,true);
+  at(wall?-3:-3.48,1.2,wall?-1.6:-2);assert.ok(pg.interact(cam,allowed));
+  for(let i=0;i<100&&pg.active;i++)pg.update(1/60,-1,cam,allowed,true);
+  assert.equal(pg.active,false);assert.ok(h.canWalk(cam.position));assert.ok(Math.abs(h.root.worldToLocal(cam.position.clone()).y-1.65)<1e-8);
+  for(let i=0;i<40;i++)pg.update(1/60,0,cam,allowed,true);
+ }
+ h.dispose();
+});
+test('both swings pump, brake, dismount and settle exactly without idle motion',()=>{
+ const h=make(),pg=h.playground,cam=new T.PerspectiveCamera(),allowed=p=>h.canWalk(p);
+ for(const i of [0,1]){
+  cam.position.copy(pg.root.localToWorld(new T.Vector3(i?4.1:2.9,1.73,2.5)));
+  assert.ok(pg.interact(cam,allowed));for(let n=0;n<240;n++)pg.update(1/120,1,cam,allowed,true);
+  assert.equal(pg.kind,'swing');const amplitude=Math.abs(pg.swings[i].group.rotation.x);assert.ok(amplitude>.05);
+  for(let n=0;n<360;n++)pg.update(1/120,-1,cam,allowed,true);
+  assert.ok(Math.abs(pg.swings[i].group.rotation.x)<amplitude);
+  assert.ok(pg.exit(cam,allowed));assert.ok(h.canWalk(cam.position));assert.equal(pg.interact(cam,allowed),false,'cooldown blocks repeated activation');
+  for(let n=0;n<100;n++)pg.update(1/60,0,cam,allowed,true);
+  assert.equal(pg.swings[i].group.rotation.x,0);assert.equal(pg.swings[i].settle,0);
+ }
+ h.dispose();
+});
+test('slide follows its actual arc, finishes on valid ground and allows immediate walking',()=>{
+ const h=make(),pg=h.playground,cam=new T.PerspectiveCamera(),allowed=p=>h.canWalk(p);
+ cam.position.copy(pg.root.localToWorld(new T.Vector3(-2.45,2.85,-2)));assert.ok(pg.interact(cam,allowed));
+ let frames=0,previous=-Infinity;
+ while(pg.active&&frames++<1200){pg.update(1/60,0,cam,allowed,true);const p=pg.root.worldToLocal(cam.position.clone());assert.ok(p.x>=previous-1e-8);previous=p.x;if(pg.active){assert.ok(Math.abs(p.z+2)<1e-8);assert.ok(p.y>=1.13);}}
+ assert.ok(frames<1200);assert.equal(pg.active,false);assert.ok(h.canWalk(cam.position));const start=cam.position.clone();cam.position.y=h.move(cam.position,new T.Vector3(.15,0,0));assert.ok(cam.position.distanceTo(start)>.1);h.dispose();
+});
+test('playground anchors and seat camera survive translated and rotated world parents',()=>{
+ const scene=new T.Scene(),group=new T.Group();scene.add(group);group.position.set(123,0,-432);group.rotation.y=.6;
+ const h=createHarmonyHome(group,{photoLoader:{load(){}}}),pg=h.playground,cam=new T.PerspectiveCamera();scene.updateMatrixWorld(true);
+ cam.position.copy(pg.root.localToWorld(new T.Vector3(2.9,1.73,2.5)));assert.equal(pg.nearest(cam.position).id,'swing0');assert.ok(pg.interact(cam,p=>h.canWalk(p)));
+ pg.update(.05,1,cam,p=>h.canWalk(p),true);const expected=pg.swings[0].group.localToWorld(new T.Vector3(0,-1,.0));assert.ok(expected.distanceTo(cam.position)<1e-8);
+ assert.ok(pg.exit(cam,p=>h.canWalk(p)));pg.update(.05,0,cam,p=>h.canWalk(p),false);assert.equal(pg.swings[0].settle,0);assert.equal(pg.swings[0].group.rotation.x,0);h.dispose();
+});
+test('playground resources dispose once, no lights, shadows, loop or listeners',()=>{
+ const h=make(),pg=h.playground,assets=new Set();pg.root.traverse(o=>{assert.ok(!o.isLight);assert.equal(o.castShadow,false);if(o.isInstancedMesh)assets.add(o);if(o.geometry)assets.add(o.geometry);if(o.material){assets.add(o.material);if(o.material.map)assets.add(o.material.map);}});
+ const counts=new Map([...assets].map(a=>[a,0]));for(const a of assets)a.addEventListener('dispose',()=>counts.set(a,counts.get(a)+1));h.dispose();h.dispose();for(const n of counts.values())assert.equal(n,1);
 });

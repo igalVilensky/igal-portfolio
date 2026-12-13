@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'tree-preview-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','harmony-domestic','harmony-companion-copy','harmony-activities','harmony-home','harmony-terrarium','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
+for(const name of ['visual-foundation','harmony-playground','harmony-domestic','harmony-companion-copy','harmony-activities','harmony-home','harmony-terrarium','harmony-plan','architecture','lightstream-patterns','lightstream-effects','lightstream','topology','world','firmament','passenger','boarding','jumping','traversal']){
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace("'./terrarium'","'./harmony-terrarium.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./playground'","'./harmony-playground.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./activities'","'./harmony-activities.mjs'").replace("'./terrarium'","'./harmony-terrarium.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
 const {islands,routes,islandById,onGround,progress,travelProgress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
@@ -200,11 +200,11 @@ test('Tiferet playground is grounded, with solid fixtures and open circulation',
   const hits=groundRay.intersectObject(w.root,true);
   assert.ok(hits.some(({object})=>object===pad));
   assert.ok(hits.some(hit=>Math.abs(hit.point.y+.1)<1e-5),'existing terrain is directly beneath the bed');
-  for(const [x,z] of [[-11.9,25.07],[-11.2,27.5],[-5.4,28.9],[-6.4,23.45]])assert.equal(w.canWalk(local(x,z)),false);
+  for(const [x,z] of [[-12.08,24.02],[-8.3,24.8],[-3.7,29.75],[-8.8,30.9]])assert.equal(w.canWalk(local(x,z)),false,`solid fixture ${x}, ${z}`);
   for(const [a,b] of [
    [[0,34],[0,13]], [[18,5],[21,5]], [[-2.8,20],[-2.8,33]],
    [[-2.8,33],[-15,33]], [[-15,33],[-15,21]], [[-15,21],[-2.8,21]],
-   [[-8.7,21],[-8.7,33]],
+   [[-9.7,27],[-4.7,27]],
   ]){
    const start=local(...a),end=local(...b),p=start.clone(),step=end.clone().sub(start).multiplyScalar(.01);
    for(let i=0;i<100;i++){

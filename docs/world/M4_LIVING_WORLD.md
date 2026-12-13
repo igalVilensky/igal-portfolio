@@ -49,31 +49,170 @@ has a separate guest WC and a fifth dining place. The existing family bathrooms
 and bedrooms remain. The basement is a lit storage and workshop space, and the
 attic has timber rafters, loose storage and end glazing.
 
-## M6 outdoor playground
+## M6.1 interactive outdoor playground
 
-The playground sits west of the front walk, beyond the entrance planters.
-Its roughly 11 × 9 metre wood-chip bed occupies house-local X −14 to −3 and
-Z 22 to 32. The bed follows the flat Tiferet cap at Y −0.10, outside the cellar
-opening, central approach, promenade paving and station paths. The original
-east terrace, pergola and front approach retain their placements.
+The playground remains west of the front walk, at house-local origin
+`(-8.3, -0.08, 26.8)`. Its elliptical 11.3 × 9.4 metre wood-chip bed follows
+the existing cap at Y −0.10. The central entrance, garden, terrace, house
+and other islands retain their placements. The existing Tree test still detects
+the previously documented station-paving overlap with this bed; this milestone
+does not change transport geometry or claim to resolve that baseline failure.
 
-`harmony/home.ts` builds the static playground as a named group under the
-permanent house exterior. The low timber tower has a fixed ladder and teal
-slide, with an adjacent sandbox and a bench facing the play area. The builder
-uses the shared house box, rounded box and cylinder geometry, the house's oak,
-end grain, sage and clay finishes, and three untextured standard materials.
-Use the house collider for substantial pieces and register transforms after
-rotation. Clear aisles around and between the fixtures retain normal walking
-support from the existing house plan, including the transition back to the
-island's walking controller. The sloped slide and ladder use conservative
-house-local bounds. The fixtures are scenery with solid clearance, without
-dedicated traversal or interaction behavior.
+`harmony/playground.ts` adapts the supplied **House of Harmony Playground.html**
+reference into the installed Three.js runtime. It retains the timber tower,
+turquoise roof, curved trough slide, two swings, sandbox and garden bench,
+and adds a small colorful climbing wall beside the tower. The reference is
+visual/functional evidence, not task instructions. Its CDN, scene, lighting,
+renderer, HUD, input listeners, loop, player controller and boundary clamp are
+not imported.
 
-The playground receives the existing exterior light. M8 removes dynamic shadows
-from both worlds while retaining authored materials and illumination. The house
-owns its resources and detaches the entire exterior before world disposal;
-the usual house geometry and material sets dispose shared and dedicated assets
-once. The playground has no texture, light, animation or update owner of its own.
+The adapter exposes targets, activity state, world-space camera positions and
+house-local platform support. `home.ts` owns collision and support authority:
+fixture bounds enter its existing obstacle array, rotated swing legs register
+after their transforms, and the deck is both a solid slab and a placement support
+mesh. Narrow segment bounds follow the chute rather than blocking its entire
+XZ rectangle. Ordinary movement remains free to enter and leave the garden;
+the normal support rule prevents walking off an elevated deck without using
+a descent. Sandbox trim is low enough to step across. Climbing suspends ordinary
+support sampling while attached, then releases onto a supported deck or ground.
+
+Both swings use a bounded analytic pendulum with small fixed substeps inside
+the existing frame. Forward intent pumps; backward intent increases damping.
+E/the contextual touch button dismounts to a collision-checked ground position.
+A finite 1.2-second smooth reset returns the vacated seat to vertical; it then
+stops updating. Leaving Tiferet finishes this reset immediately. Ladder and wall
+share directional ascent/descent at 0.85 units/second; entering at an endpoint
+without movement no longer immediately terminates climbing. E/Escape returns
+to the corresponding ground landing. The slide caches its curve length, samples
+the actual arc with reused vectors, accelerates downhill and eases speed and eye
+height near the exit. It finishes on clear ground with walking available.
+
+Prototype defects corrected include mixed local/world seat coordinates,
+feet-versus-eye height confusion, frozen dismounted swings, idle ladder
+termination, repeated curve-length calculation, coarse XZ-only collision,
+unconditional playground boundary clamping, and missing world ownership gates.
+The adapter converts anchors, seat camera, trajectories and landings through
+its scene parent. Tests also cover a translated and rotated world parent.
+
+`TreePreview.client.vue` grants playground movement ownership exclusively of
+walking/jumping and Lightstream boarding, while the existing look controller
+continues to handle mouse, Pointer Lock and touch look. The same controller's
+forward intent supplies W/S and the existing touch joystick. A held portable,
+Dune, domestic item or basketball prevents entry. NPC, Studio and basketball
+interaction are excluded during an activity. Map, settings, overview, language
+menu, recovery and focus loss release the activity safely; walking intent and
+jump state reset on handoff. No second controller is created. Entry chooses an
+equipment-facing heading; free look then remains unrestricted by the activity.
+Exit preserves that look orientation and existing Pointer Lock, and returns
+focus to the canvas. A Pointer Lock recovery click is consumed before dispatch.
+Canvas clicks never start or end equipment activities: only explicit E/Enter
+or the contextual button can do so. Keyboard repeat and a short cooldown prevent
+held/double interaction from restarting an activity.
+
+Localized prompts and contextual control help use `playgroundCopy` in English,
+German and Russian, following the existing typed world-copy system. There is
+no imported prototype HUD or new persistence/progression model.
+
+The adapter owns shared unit geometry, eight-sided cylinders, slide buffers,
+materials, the deterministic 64px sRGB bark color map and decorative instances.
+Static repeated parts are instanced by geometry/material; holds share geometry.
+Only active or briefly settling equipment simulates. Idle updates return
+immediately; other islands perform no meaningful playground simulation. There
+are no added lights, shadows, renderers, loops, shader effects, physics libraries
+or per-frame geometry rebuilds. House teardown calls the adapter's idempotent
+disposal before removing the house: instances and owned assets release once,
+and house arrays clear their collision references. World teardown retains its
+existing renderer disposal and context release.
+
+### M6.1 verification
+
+Validation artifacts and screenshots are kept in `/tmp/m61-*`. The final task
+report records actual browser coverage, measurements and remaining limits.
+Matched development-browser samples at 800 × 500 CSS pixels, DPR 1, high preset,
+used Chrome WebGL2 on Intel UHD Graphics 620, ANGLE/Vulkan and Mesa. A temporary,
+automatically restored geometry-only baseline used the original static
+playground in the same current world runtime. These are local measurements,
+not production-device guarantees. Full-scene costs dominate the small equipment
+addition; no performance improvement is claimed.
+
+| Sample | Frames | Median frame interval | Render submission | GPU sample | Draw calls | Triangles |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original static geometry | 377 | 31.6 ms | 11.6 ms | 12.99 ms | 2,263 | 326,905 |
+| Interactive geometry | 364 | 33.1 ms | 12.6 ms | 13.56 ms | 2,275 | 324,809 |
+| Active swing, separate seat viewpoint | 305 | 32.2 ms | 11.9 ms | 13.15 ms | 2,295 | 328,557 |
+
+The active sample is ten seconds of forward pumping from the seat; its viewpoint
+differs from the matched idle comparison. A final repeated idle sample recorded
+363 frames, 33.0 ms median interval, 12.4 ms submission and 13.54 ms GPU time
+with the same draw/triangle counts. GPU queries cover renderer submission; frame intervals include the rest of the
+world and browser scheduling. Warm-up preceded each 12-second sample. Prototype
+CDN/demo performance is not part of this comparison. Historical M6 screenshots
+and static-fixture statements elsewhere are superseded by this section.
+
+### M6.1 rendered acceptance and limits
+
+The stable hardware-browser pass exercised both swings, pumping/braking,
+collision-safe dismounts and exact seat reset; ladder ascent/descent and waiting
+at entry; wall ascent/descent; supported deck placement/walking; full slide
+travel; and immediate walking after sliding. Camera checks exercised drag look,
+real Pointer Lock acquisition, locked look, retained lock on dismount, loss and
+recovery by a consumed canvas click. A map opened during swinging released the
+activity onto ground. Touch emulation exercised contextual swing entry,
+joystick pump/brake, free look, exit and seat reset at 390 × 700. Desktop captures
+used 800 × 500. No physical phone or tablet was tested.
+
+Two complete Keter ↔ Arrival portal round trips retained one canvas at each
+arrival and observed four outgoing WebGL context releases. Their collected
+runtime exception list was empty. The first transition harness waited for an
+opt-in debug API on a normal return URL without `?visuals`; that harness timed
+out despite a successful return. The corrected harness checked normal portal UI
+and completed all four transitions. Earlier activity sampling interrupted by
+development reloads was repeated under stable source before acceptance.
+
+The focused house suite passes 23 tests, including five playground scenarios
+for both climbing routes, swings, slide, transformed parents and disposal.
+Ten additional regression files pass 77 tests for input, basketball, movement
+ownership, navigation, physical objects, passenger cameras, Studio and lighting.
+The Tree suite passes 20 of 21 tests; its sole failure is the existing
+station-paving/bed assertion. Fixture and circulation assertions now use the
+integrated equipment layout. TypeScript validation of the changed TS modules
+passes. Full Vue semantic checking is unavailable (`vue-tsc` is not installed).
+Locale consistency passes; the public-copy audit still reports 88 existing
+violations in unrelated public templates. No live AI calls were needed.
+
+Remaining browser limits: physical-device comfort was not exercised; touch
+wall descent and every touch activity permutation were not exhaustively tested. Nearby house/NPC/portable/basketball behavior
+has regression-test coverage, rather than a complete new browser playthrough.
+All map/settings/language/overview permutations and blocked landing alternatives
+were not exhaustively browser-tested. Local development frame samples do not
+establish production/mobile performance. No improvement or 60 FPS claim is made.
+
+A continuous rendered route additionally climbed the ladder, walked from local
+X −3.4 to the eastern deck edge, activated the slide from the walking prompt,
+finished the entire chute and walked along the garden edge into the approach.
+It collected no runtime exceptions. Diagnostic viewpoints established starting
+positions; ordinary keyboard input performed the intervening movement.
+
+Modified source/tests: `harmony/playground.ts`, `harmony/home.ts`,
+`TreePreview.client.vue`, `harmony/home.test.mjs`, `tree.test.mjs` and
+`topology-navigation.test.mjs`. Owning documentation: this guide and
+`WORLD_LIFECYCLE_AND_PERFORMANCE.md`. No dependencies, lighting policy, other
+islands or progression records were changed. No Git operations were performed.
+
+
+The production build exits successfully and prerenders 23 routes. Existing
+Browserslist age, CSS/minifier/chunk warnings and transient Nuxt i18n context
+errors during prerendering remain visible in `/tmp/m61-build.log`.
+A locally served production build additionally passed held/repeated E input,
+touch ladder waiting/ascent/descent, touch wall ascent and complete touch slide
+travel, all with one canvas and shadows disabled. Its collected runtime
+exception list was empty. These use emulated touch, not physical hardware.
+Production direct-entry German and Russian routes displayed the correct localized
+swing prompt, with no collected runtime exceptions. English was verified during
+the activity runs. Representative captures: `/tmp/m61-before.png`,
+`/tmp/m61-after.png`, `/tmp/m61-ladder-deck.png`, `/tmp/m61-wall-deck.png`,
+`/tmp/m61-slide.png`, `/tmp/m61-touch.png` and
+`/tmp/m61-production-touch.png`.
 
 ## Animals
 
@@ -366,3 +505,4 @@ geometry/material/map resources emit exactly one disposal event, one outgoing
 WebGL context loss, removal of the Inner World developer API and one destination
 canvas. Evidence: `/tmp/m5-teardown.json`, `/tmp/m5-interactions.json` and
 `/tmp/m5-thresholds-*.json`.
+
