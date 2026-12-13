@@ -4,9 +4,7 @@ export function illuminate(scene: T.Scene) {
   const fill = new T.HemisphereLight(); scene.add(fill);
   const sun = new T.DirectionalLight();
   sun.position.set(-12, 56, -31); sun.target.position.set(8, 0, -8);
-  sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536);
-  Object.assign(sun.shadow.camera, { left: -54, right: 54, top: 72, bottom: -60, near: 1, far: 160 });
-  sun.shadow.bias = -.00015; sun.shadow.normalBias = .07;
+
   scene.add(sun, sun.target);
   const portal = new T.PointLight('', 40, 30, 2); portal.position.set(0, 6, -67); scene.add(portal);
   const atrium = new T.PointLight('', 250, 60, 2); atrium.position.set(0, 18, -96); scene.add(atrium);
@@ -25,5 +23,5 @@ export function illuminate(scene: T.Scene) {
     grazes.forEach(l=>{l.color.set(dark?'#80bfe6':'#fff1d8');l.intensity=dark?240:100;});
   }
   setTheme(false);
-  return { portal, sun, fill, bounce, setTheme, dispose() { sun.shadow.dispose(); } };
+  return { portal, sun, fill, bounce, setTheme, dispose() {  } };
 }

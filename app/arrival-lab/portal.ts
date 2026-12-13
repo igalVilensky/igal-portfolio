@@ -13,7 +13,7 @@ export function createTerminal(scene: T.Scene, solids: T.Mesh[]) {
   const glow = new T.MeshBasicMaterial({color:'#8eafff',toneMapped:false}); materials.push(metal,edge,glow);
   function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material) {
     const geometry=new T.BoxGeometry(w,h,d); geometries.push(geometry);
-    const mesh=new T.Mesh(geometry,m);mesh.position.set(x,y,z);group.add(mesh);solids.push(mesh);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData.terminal=true;return mesh;
+    const mesh=new T.Mesh(geometry,m);mesh.position.set(x,y,z);group.add(mesh);solids.push(mesh);mesh.userData.arrivalSilhouette=true;mesh.userData.terminal=true;return mesh;
   }
   // Wall-backed chassis, floor-bearing uprights and a deep, chamfer-like outer reveal.
   box(7.2,5.6,.6,0,0,-.35,metal);

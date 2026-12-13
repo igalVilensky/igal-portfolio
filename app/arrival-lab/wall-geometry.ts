@@ -9,7 +9,7 @@ export function createWall(scene: T.Scene) {
   const channel = new T.MeshStandardMaterial({ color: '#9e8251', emissive: '#efbd75', emissiveIntensity: .08, metalness: .55, roughness: .4 });
   materials.add(mineral); materials.add(frame); materials.add(channel);
   const solids: T.Mesh[] = [], panels: T.Mesh[] = [], signals: T.MeshStandardMaterial[] = [];
-  function mesh(g: T.BufferGeometry, m: T.Material, parent: T.Object3D = root) { geometries.add(g); const o = new T.Mesh(g,m); o.castShadow = true; o.receiveShadow = true; parent.add(o); solids.push(o); return o; }
+  function mesh(g: T.BufferGeometry, m: T.Material, parent: T.Object3D = root) { geometries.add(g); const o = new T.Mesh(g,m); o.userData.arrivalSilhouette = true;  parent.add(o); solids.push(o); return o; }
   function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=frame,parent:T.Object3D=root) { const o=mesh(new T.BoxGeometry(w,h,d),m,parent);o.position.set(x,y,z);return o; }
   const carriages = [-1,1].map(() => { const g=new T.Group();root.add(g);return g; });
   for (const side of [-1,1]) {

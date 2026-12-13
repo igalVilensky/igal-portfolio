@@ -41,7 +41,7 @@ test('sparse p95 is unavailable; rendering outside handler is separate; inherite
  }finally{console.table=table;}
 });
 
-test('Arrival view culling preserves nearby content and restores layers after a failed render', () => {
+test('Arrival keeps light membership stable across views and restores distant detail after a failed render', () => {
  const {createArrivalRender}=load('arrival-render',()=>T);
  const scene=new T.Scene(), camera=new T.PerspectiveCamera(65,1,.08,4000);
  const geometry=new T.BoxGeometry(1,1,1),material=new T.MeshBasicMaterial();
@@ -49,7 +49,7 @@ test('Arrival view culling preserves nearby content and restores layers after a 
  near.position.z=-10;
  far.position.z=-1000;
  shadow.position.z=-1000;
- shadow.castShadow=true;
+ shadow.userData.arrivalSilhouette=true;
  const outside=new T.PointLight(0xffffff,1,10),overlap=new T.PointLight(0xffffff,1,15);
  outside.position.set(100,0,-10);
  overlap.position.set(15,0,-10);
@@ -69,9 +69,14 @@ test('Arrival view culling preserves nearby content and restores layers after a 
  const view=createArrivalRender(renderer,scene,camera);
  try {
   assert.throws(()=>view.render(),/render failed/);
-  assert.deepEqual(masks,[1,1,1,0,1]);
+  assert.deepEqual(masks,[1,1,1,1,1]);
+  for(const yaw of [Math.PI/2,Math.PI,-Math.PI/2,0]){
+   camera.rotation.y=yaw;
+   assert.throws(()=>view.render(),/render failed/);
+   assert.deepEqual(masks.slice(3),[1,1],'camera orientation never changes shader light counts');
+  }
   assert.throws(()=>view.render(true),/render failed/);
-  assert.deepEqual(masks,[1,0,1,0,1]);
+  assert.deepEqual(masks,[1,0,1,1,1]);
   assert.deepEqual(objects.map(object=>object.layers.mask),[1,1,1,1,1]);
   assert.throws(()=>renderer.render(),/render failed/);
   assert.deepEqual(masks,[1,1,1,1,1]);

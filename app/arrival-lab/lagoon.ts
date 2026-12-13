@@ -12,7 +12,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
  const submersion={value:0};
  const mat=(color:string,extra:T.MeshStandardMaterialParameters={})=>{const m=new T.MeshStandardMaterial({color,roughness:.75,...extra});m.onBeforeCompile=shader=>{shader.uniforms.lagoonSubmersion=submersion;shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nuniform float lagoonSubmersion;').replace('#include <opaque_fragment>','outgoingLight=mix(outgoingLight,vec3(.035,.32,.36),min(.65,max(0.,length(vViewPosition)-3.)*.025)*lagoonSubmersion);\n#include <opaque_fragment>');};materials.add(m);return m;};
  const stone=mat('#e5d8bd'),dark=mat('#466c73'),mint=mat('#78bfb0'),gold=mat('#c5a263',{metalness:.4}),sand=mat('#b3cdb7');
- function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,solid=false){const o=new T.Mesh(own(g),m);o.position.set(x,y,z);o.receiveShadow=true;root.add(o);if(solid){o.userData.room='living-lagoon';solids.push(o);}return o;}
+ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,solid=false){const o=new T.Mesh(own(g),m);o.position.set(x,y,z);root.add(o);if(solid){o.userData.room='living-lagoon';solids.push(o);}return o;}
  const cube=own(new T.BoxGeometry(1,1,1));
  function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,solid=false){const o=mesh(cube,m,x,y,z,solid);o.scale.set(w,h,d);return o;}
  function rail(a:T.Vector3,b:T.Vector3){const o=box(a.distanceTo(b),.9,.25,(a.x+b.x)/2,.45,(a.z+b.z)/2,stone,true);o.rotation.y=-Math.atan2(b.z-a.z,b.x-a.x);o.userData.safetyBarrier=true;}
@@ -176,7 +176,7 @@ export function createLagoon(scene:T.Scene,solids:T.Mesh[]){
   const part=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();part.applyMatrix4(o.matrixWorld);batches.get(key)!.parts.push(part);batches.get(key)!.objects.push(o);
  }
  for(const batch of batches.values()){
-  if(batch.parts.length>1){const g=mergeGeometries(batch.parts);if(g){const m=new T.Mesh(own(g),batch.material);m.receiveShadow=true;root.add(m);batch.objects.forEach(o=>o.removeFromParent());}}
+  if(batch.parts.length>1){const g=mergeGeometries(batch.parts);if(g){const m=new T.Mesh(own(g),batch.material);root.add(m);batch.objects.forEach(o=>o.removeFromParent());}}
   batch.parts.forEach(g=>g.dispose());
  }
  const supportBounds:T.Box3[]=[];

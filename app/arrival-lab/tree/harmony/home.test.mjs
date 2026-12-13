@@ -167,7 +167,7 @@ test('procedural surfaces are deterministic, repeat at domestic scale and releas
  assert.ok(maps.size>=10);for(const t of maps){assert.equal(t.image.width,256);assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
  const floor=h.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor');assert.deepEqual(floor.material[0].map.repeat.toArray(),[9,18]);
  for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Gathered linen window curtain','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
- const lights=[];h.interior.traverse(o=>{if(o.castShadow&&o.isLight)lights.push(o);});assert.equal(lights.length,1);assert.equal(lights[0].shadow.mapSize.x,1024);
+ const lights=[];h.interior.traverse(o=>{assert.equal(o.castShadow,false);assert.equal(o.receiveShadow,false);if(o.isSpotLight)lights.push(o);});assert.equal(lights.length,2,'warm room lamp and terrarium spotlight remain');assert.ok(lights.some(light=>light.intensity===65));assert.ok(lights.every(light=>light.shadow.map===null));
  const batches=[];
  for(const person of ['Nataniel','Adriel']){
   const display=h.root.getObjectByName(`${person} · Christmas decorations`);

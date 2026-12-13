@@ -9,7 +9,7 @@ export function createExpansion(scene:T.Scene,solids:T.Mesh[]){
  const accents=['#c3a264','#baad9a','#829ca5','#9da88d'].map(material);
  function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,room='gallery'){
  const key=[w,h,d].join(',');let g=geometries.get(key);if(!g){g=new T.BoxGeometry(w,h,d);geometries.set(key,g);}
- const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.receiveShadow=true;mesh.castShadow=true;mesh.userData.room=room;root.add(mesh);solids.push(mesh);return mesh;
+ const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.arrivalSilhouette=true;mesh.userData.room=room;root.add(mesh);solids.push(mesh);return mesh;
  }
  // Gallery sides are precisely replaced by room thresholds below.
  box(.5,1,6,-25.75,-.5,19); // Meet the existing slab edge at x=-25.5.

@@ -74,3 +74,16 @@ depend on the provider, browser or GPU.
 The M1.2 Node-server build exited successfully. Its output included CSS
 minification warnings for the Living Index and transient Nuxt i18n context
 errors during prerendering. Browser impact remains unverified.
+
+
+M8 removes camera-frustum light masking from Arrival after reproducing shader
+variant stalls, and removes dynamic shadow rendering from both worlds under
+explicit user approval. Authored lights, materials, DPR and antialiasing are
+retained. See [M8 investigation](../world/M8_PERFORMANCE_INVESTIGATION.md) for
+matched measurements, the remaining fullscreen bottlenecks and production limits.
+The final M8 serial Node run passed 43 of 46 files; intelligence, spatial
+integrity and the published Tree paving conflict remain. A baseline Mango
+integration assertion failed intermittently in earlier runs and passed this final
+run. Locale consistency and the production build passed; the existing public-copy
+localization audit still fails. No live AI provider or production deployment was
+verified.

@@ -69,7 +69,8 @@ island's walking controller. The sloped slide and ladder use conservative
 house-local bounds. The fixtures are scenery with solid clearance, without
 dedicated traversal or interaction behavior.
 
-The playground receives the existing exterior light and shadows. The house
+The playground receives the existing exterior light. M8 removes dynamic shadows
+from both worlds while retaining authored materials and illumination. The house
 owns its resources and detaches the entire exterior before world disposal;
 the usual house geometry and material sets dispose shared and dedicated assets
 once. The playground has no texture, light, animation or update owner of its own.

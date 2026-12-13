@@ -8,7 +8,7 @@ export function createPrintLab(scene:T.Scene,solids:T.Mesh[],carry?:ReturnType<t
  const ink=new T.MeshStandardMaterial({color:'#293d58',roughness:.4});
  const mint=new T.MeshStandardMaterial({color:'#6cdbcc',emissive:'#308f86',emissiveIntensity:.3});
  const pink=new T.MeshStandardMaterial({color:'#c1a0ec'});
- const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=cream,solid=true)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;o.userData.room='print-lab';o.userData.noCollision=!solid;root.add(o);solids.push(o);return o;};
+ const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=cream,solid=true)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.userData.arrivalSilhouette=true;o.userData.room='print-lab';o.userData.noCollision=!solid;root.add(o);solids.push(o);return o;};
  const textures:T.Texture[]=[];
  const glow=new T.PointLight('#b8ffdf',90,24,2);glow.position.set(-66,4.8,57);root.add(glow);
  function sign(text:string,x:number,y:number,z:number,w:number,rotation=0){const c=document.createElement('canvas');c.width=1024;c.height=160;const ctx=c.getContext('2d')!;ctx.fillStyle='#293d58';ctx.fillRect(0,0,1024,160);ctx.fillStyle='#b4f5dc';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.fillText(text,512,100);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;textures.push(t);const o=new T.Mesh(new T.PlaneGeometry(w,w*160/1024),new T.MeshBasicMaterial({map:t}));o.position.set(x,y,z);o.rotation.y=rotation;root.add(o);}

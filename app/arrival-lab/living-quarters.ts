@@ -15,7 +15,7 @@ export function createLivingQuarters(scene:T.Scene,solids:T.Mesh[]){
  const geometry:T.BufferGeometry[]=[],materials:T.Material[]=[],textures:T.Texture[]=[];let disposed=false;
  const mat=(color:string,glow=false)=>{const m=new T.MeshStandardMaterial({color,roughness:.75,emissive:glow?color:'#000000',emissiveIntensity:glow?.6:0});materials.push(m);return m;};
  const stone=mat('#e4d8c5'),oak=mat('#9b7656'),floor=mat('#c9baa0'),light=mat('#ffe0a6',true),bronze=mat('#605143');
- function box(w:number,h:number,d:number,x:number,y:number,z:number,m=stone,solid=true){const g=new T.BoxGeometry(w,h,d);geometry.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData={room:'living-quarters',noCollision:!solid};mesh.receiveShadow=true;mesh.castShadow=solid;root.add(mesh);if(solid)solids.push(mesh);return mesh;}
+ function box(w:number,h:number,d:number,x:number,y:number,z:number,m=stone,solid=true){const g=new T.BoxGeometry(w,h,d);geometry.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData={room:'living-quarters',noCollision:!solid};mesh.userData.arrivalSilhouette=solid;root.add(mesh);if(solid)solids.push(mesh);return mesh;}
  // A six metre real passage through the east wall of Little Explorer.
  box(5,1,6,62.5,-.5,19,floor);for(const z of [15.8,22.2])box(5,5,.4,62.5,2.5,z,oak);box(5,.3,6,62.5,5.2,19);
  box(38,1,14,84,-.5,19,floor);box(38,.3,14,84,6.2,19);

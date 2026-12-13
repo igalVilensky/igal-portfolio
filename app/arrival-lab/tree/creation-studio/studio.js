@@ -51,9 +51,9 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     const wood = M('#b98757', .6), dwood = M('#6b4a30', .55), metal = M('#aeb2b7', .3, .9), stone = M('#8e8a84', .8), dark = M('#26272a', .5, .3), warm = new T.MeshBasicMaterial({ color: '#ffd9a0' });
     const occluders=[], geometryCache=new Map();
     const cachedGeometry=(key,build)=>{if(!geometryCache.has(key))geometryCache.set(key,build());return geometryCache.get(key);};
-    const bx = (w, h, d, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`box:${w},${h},${d}`,()=>new T.BoxGeometry(w,h,d)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o);if(h>2.3&&(w<.3||d<.3))occluders.push(o); return o; };
-    const cy = (rt, rb, h, x, y, z, m, p = W, sg = 20) => { const o = new T.Mesh(cachedGeometry(`cylinder:${rt},${rb},${h},${sg}`,()=>new T.CylinderGeometry(rt,rb,h,sg)), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
-    const sph = (r, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`sphere:${r}`,()=>new T.SphereGeometry(r,14,10)), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; };
+    const bx = (w, h, d, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`box:${w},${h},${d}`,()=>new T.BoxGeometry(w,h,d)), m); o.position.set(x, y, z);  p.add(o);if(h>2.3&&(w<.3||d<.3))occluders.push(o); return o; };
+    const cy = (rt, rb, h, x, y, z, m, p = W, sg = 20) => { const o = new T.Mesh(cachedGeometry(`cylinder:${rt},${rb},${h},${sg}`,()=>new T.CylinderGeometry(rt,rb,h,sg)), m); o.position.set(x, y, z);  p.add(o); return o; };
+    const sph = (r, x, y, z, m, p = W) => { const o = new T.Mesh(cachedGeometry(`sphere:${r}`,()=>new T.SphereGeometry(r,14,10)), m); o.position.set(x, y, z);  p.add(o); return o; };
     // ---------- architecture
     (function () {
         const c = document.createElement('canvas');
@@ -76,7 +76,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         t.anisotropy = 4;
         const f = new T.Mesh(new T.PlaneGeometry(8, 6), M('#fff', .55, 0, { map: t }));
         f.rotation.x = -PI / 2;
-        f.receiveShadow = true;
+        
         W.add(f);
     })();
     const plaster = M('#ece3d3', .95);
@@ -105,10 +105,6 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     const hemi = new T.HemisphereLight('#fff3df', '#6a5238', .6);
     W.add(hemi);
     const sun = new T.DirectionalLight('#ffd9a8', 1.5);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 5, bottom: -5, near: 1, far: 30 });
-    sun.shadow.bias = -.0006;
     W.add(sun, sun.target);
     for (const [x, y, z, i] of [[-2.4, 2.4, -1.2, .5], [2.5, 2.3, -1.4, .5], [0, 2.4, 1.8, .3]]) {
         const l = new T.PointLight('#ffcf9a', i, 8);
@@ -163,7 +159,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
     cy(.75, .75, .05, 0, .78, 1.1, stone, W, 32);
     cy(.08, .08, .75, 0, .38, 1.1, metal);
     cy(.3, .3, .03, 0, .015, 1.1, metal, W, 24);
-    cy(1.8, 1.8, .012, 0, .006, 1.0, M('#a6573f', 1), W, 40).castShadow = false;
+    cy(1.8, 1.8, .012, 0, .006, 1.0, M('#a6573f', 1), W, 40);
     cy(.18, .14, .3, -3.4, .15, 2.4, M('#c8c0b4'), W, 14);
     for (let i = 0; i < 6; i++)
         sph(.22, -3.4 + Math.sin(i * 2) * .16, .55 + i * .1, 2.4 + Math.cos(i * 2) * .16, M('#4f8a48'));
@@ -604,7 +600,7 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
         if (PR.st !== 'idle' || !validParts(parts))
             return false;
         const m = makeModel(parts, [CP]);
-        m.g.traverse(o => { o.castShadow = false; });
+        
         m.g.position.set(0, .013, 0);
         BG.add(m.g);
         PR.st = 'print';
@@ -943,6 +939,6 @@ export function createStudio(scene, worldCamera, renderer, ui, callbacks) {
                     for (const v of Object.values(m))
                         if (v?.isTexture)
                             ts.add(v);
-                } }); model.geometries.forEach(g => gs.delete(g)); gs.forEach(g => g.dispose()); ms.forEach(m => m.dispose()); ts.forEach(t => t.dispose()); sun.shadow.dispose(); model.dispose(); W.removeFromParent();W.clear(); ES.clear(); ui.replaceChildren(); for(const id of OBJ.keys())registry.remove(id); OBJ.clear(); geometryCache.clear(); portableRoot.removeFromParent(); }
+                } }); model.geometries.forEach(g => gs.delete(g)); gs.forEach(g => g.dispose()); ms.forEach(m => m.dispose()); ts.forEach(t => t.dispose());  model.dispose(); W.removeFromParent();W.clear(); ES.clear(); ui.replaceChildren(); for(const id of OBJ.keys())registry.remove(id); OBJ.clear(); geometryCache.clear(); portableRoot.removeFromParent(); }
     };
 }

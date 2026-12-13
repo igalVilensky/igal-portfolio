@@ -146,7 +146,7 @@ artifact folders with maintained reports, application assets, private reference
 prototypes and test fixtures were preserved. New diagnostics live in `/tmp`;
 both world validation artifact paths are ignored to prevent future accumulation.
 
-A Node construction audit (without GPU rendering or loaded photo textures) counted:
+A historical M1 Node construction audit (without GPU rendering or loaded photo textures) counted:
 
 | Scope | Meshes | Unique geometry | Unique materials | Shadow casters | Lights | Shadow lights |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -167,7 +167,9 @@ broad phase. Registry visibility reads do not clone reconstruction data each
 frame. Carry placement still allocates ray hits and target vectors; dynamic
 physics has bounded small-object work. No claim is made of zero allocations.
 
-Quality/DPR/shadow size selection remains M1's device-dependent foundation.
+The following evidence records M1. M8 later removes shadow rendering, map
+configuration and caster/receiver flags under explicit user approval; DPR and
+anisotropy presets remain. See the [Visual Foundation](WORLD_VISUAL_FOUNDATION.md).
 No lamps, shadow casters, material appearance or global rendering settings were
 removed or changed. No physical GPU or mobile device benchmark was available;
 software WebGL observations cannot establish real-device improvements.

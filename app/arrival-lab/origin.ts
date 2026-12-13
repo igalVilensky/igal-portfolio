@@ -9,7 +9,7 @@ export function createOrigin(scene:T.Scene,solids:T.Mesh[]) {
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
  const mat=(color:string,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness:.78,metalness});materials.add(m);return m;};
  const stone=mat('#d6cbb4'),pale=mat('#eee6d4'),basalt=mat('#535f66'),bronze=mat('#8e7550',.55),path=mat('#a6b6b6'),green=mat('#516c58');
- function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,solid=false,parent:T.Object3D=root){geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;o.userData.room='origin';o.userData.noCollision=!solid;parent.add(o);solids.push(o);return o;}
+ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,solid=false,parent:T.Object3D=root){geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.userData.arrivalSilhouette=true;o.userData.room='origin';o.userData.noCollision=!solid;parent.add(o);solids.push(o);return o;}
  const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,solid=false,parent:T.Object3D=root)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,solid,parent);
  function slab(points:readonly (readonly number[])[],depth:number,y:number,m:T.Material){const shape=new T.Shape(points.map(p=>new T.Vector2(p[0]!,p[1]!)));const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false});g.rotateX(Math.PI/2);return mesh(g,m,0,y,0);}
  slab(originBoundary,4,-.06,stone);
@@ -67,7 +67,7 @@ export function createOrigin(scene:T.Scene,solids:T.Mesh[]) {
  fragment(-170,12,205,23,0);fragment(150,-15,255,18,1);fragment(225,35,-20,27,2);
  // One opaque sky and two procedural opaque cloud decks: bounded fill cost, no ray marching.
  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{top:{value:new T.Color()},horizon:{value:new T.Color()}},vertexShader:'varying vec3 v; void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;uniform vec3 top;uniform vec3 horizon;void main(){float h=normalize(v).y;gl_FragColor=vec4(mix(horizon,top,smoothstep(-.16,.75,h)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}'});materials.add(skyMaterial);
- const sky=mesh(new T.SphereGeometry(1800,32,16),skyMaterial,0,0,0);sky.castShadow=sky.receiveShadow=false;sky.renderOrder=-10;
+ const sky=mesh(new T.SphereGeometry(1800,32,16),skyMaterial,0,0,0);sky.userData.arrivalSilhouette=false;sky.renderOrder=-10;
  const cloudMaterial=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{time:{value:0},light:{value:new T.Color()},shade:{value:new T.Color()}},vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 v;uniform float time;uniform vec3 light;uniform vec3 shade;
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
@@ -75,7 +75,7 @@ export function createOrigin(scene:T.Scene,solids:T.Mesh[]) {
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});materials.add(cloudMaterial);
- const clouds=mesh(new T.PlaneGeometry(12000,12000,1,1),cloudMaterial,0,-112,0);clouds.rotation.x=-Math.PI/2;clouds.castShadow=clouds.receiveShadow=false;
+ const clouds=mesh(new T.PlaneGeometry(12000,12000,1,1),cloudMaterial,0,-112,0);clouds.rotation.x=-Math.PI/2;clouds.userData.arrivalSilhouette=false;
  const cloudStone=mat('#e6e6dc');
  const bankGeometry=new T.SphereGeometry(1,32,20);geometries.add(bankGeometry);
  const vertices=bankGeometry.attributes.position!;

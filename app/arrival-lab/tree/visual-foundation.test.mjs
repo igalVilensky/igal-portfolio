@@ -11,10 +11,16 @@ test('configuration rejects invalid values, unknown qualities and nonfinite numb
 test('quality changes retain light ratios and own no room-dependent renderer state',()=>{
  const renderer={shadowMap:{},capabilities:{getMaxAnisotropy:()=>2},setPixelRatio(v){this.ratio=v;}},scene=new T.Scene();
  const foundation=api.createVisualFoundation(renderer,scene,true),lamp=new T.PointLight('white',12);scene.add(lamp);foundation.register(lamp);
- assert.equal(renderer.ratio,1);assert.equal(renderer.shadowMap.type,T.PCFShadowMap);
+ assert.equal(renderer.ratio,1);assert.deepEqual(renderer.shadowMap,{enabled:false,autoUpdate:false,needsUpdate:false});
  foundation.apply({...foundation.config,interior:2});assert.equal(lamp.intensity,24);foundation.apply(foundation.config);assert.equal(lamp.intensity,24);
  const before={exposure:renderer.toneMappingExposure,tone:renderer.toneMapping,color:renderer.outputColorSpace};
- for(const p of [new T.Vector3(270,1.65,-800),new T.Vector3(270,1.65,-802),new T.Vector3(270,1.65,-804)])foundation.update(p);
+ const sun=scene.children.find(o=>o.isDirectionalLight),pose=sun.position.clone(),target=sun.target.position.clone();
+ assert.equal(foundation.update,undefined,'there is no camera-following shadow projection');
+ foundation.apply({...foundation.config,quality:'high'});
+ assert.ok(sun.position.equals(pose)&&sun.target.position.equals(target));
+ assert.equal(sun.castShadow,false);assert.equal(sun.shadow.map,null);
+ assert.throws(()=>foundation.apply({...foundation.config,shadows:true}),/Dynamic shadows/);
+ assert.equal(Object.hasOwn(foundation.config,'shadows'),false);
  assert.deepEqual({exposure:renderer.toneMappingExposure,tone:renderer.toneMapping,color:renderer.outputColorSpace},before);
  assert.equal(JSON.parse(foundation.exportJSON()).version,1);foundation.dispose();assert.deepEqual(scene.children,[lamp]);
 });

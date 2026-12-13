@@ -61,7 +61,7 @@ export function createModelFactory() {
         x.clippingPlanes = clip; return x; }
     function mkPart(p, clip, i) {
         const g = new T.Group(), t = p.t, m1 = mat(p.c, p.m, clip);
-        const add = (ge, x = 0, y = 0, z = 0, mm = m1) => { const o = new T.Mesh(ge, mm); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.userData.pi = i; g.add(o); return o; };
+        const add = (ge, x = 0, y = 0, z = 0, mm = m1) => { const o = new T.Mesh(ge, mm); o.position.set(x, y, z);  o.userData.pi = i; g.add(o); return o; };
         if (t == 'eye') {
             add(geo('sphere'));
             add(geo('sphere'), 0, 0, .34, mat('#111', 'glossy', clip)).scale.setScalar(.5);

@@ -41,6 +41,12 @@ preserve camera, collision, interaction and resource ownership. Use external
 prototypes as visual references or sources of reusable visual elements within
 the existing architecture. Developer and visual controls stay opt-in.
 
+M8 uses lightweight stylized lighting in both worlds. Preserve fixed sunlight
+direction, authored materials and warm local lamps. Dynamic shadow rendering,
+camera-following shadow coverage and local shadow maps were explicitly removed.
+Do not reintroduce them through presets, prototypes or mesh helpers; follow the
+[Visual Foundation](docs/world/WORLD_VISUAL_FOUNDATION.md).
+
 Use the [README commands](README.md#development-and-verification) and relevant
 subsystem checks. For world changes run relevant Node tests and a production
 build, and inspect thresholds in both directions in a real browser when possible.

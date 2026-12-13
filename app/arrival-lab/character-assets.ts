@@ -103,7 +103,7 @@ export async function loadCharacterAssets() {
     let material:T.MeshStandardMaterial;
     if(body){o.geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));material=new T.MeshStandardMaterial({vertexColors:true,roughness:.88});}
     else {material=old.clone();if(/Eyebrow/.test(o.name)){material.map=null;material.color.set(spec.hair);}}
-    materials.add(material);o.material=material;o.castShadow=false;o.frustumCulled=false;
+    materials.add(material);o.material=material;o.frustumCulled=false;
    });
    // Parent-first traversal preserves the original rest orientation and new joint spacing.
    for(const bone of bones){const parent=bone.parent;parent?.updateWorldMatrix(true,false);const local=worlds.get(bone)!.clone();if(parent)local.premultiply(parent.matrixWorld.clone().invert());local.decompose(bone.position,bone.quaternion,bone.scale);bone.updateWorldMatrix(false,false);}

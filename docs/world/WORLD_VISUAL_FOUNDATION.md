@@ -1,4 +1,4 @@
-# World Visual Foundation — M1
+# World Visual Foundation — M8
 
 ## Maintenance contract
 
@@ -10,9 +10,11 @@ and gameplay.
 
 Keep global exposure, tone mapping, color management and lighting fixed on
 building entry. Keep interiors and exterior views stable across doorways with
-architectural shadows and fixed local lamps. Register new local lights with the
+fixed sunlight and local lamps. Dynamic shadows are disabled in both worlds. Register new local lights with the
 visual foundation. Use sRGB for color maps, NoColorSpace for scalar maps and
-PCFShadowMap with r186. Dispose all owned GPU resources.
+the installed r186 renderer. Dispose all owned GPU resources. Do not reintroduce
+camera-following shadow coverage, local shadow lights or shadow quality controls
+without a new approved milestone.
 ## Scope and audit
 
 The active Inner World is `/arrival-lab/tree-preview`, implemented by
@@ -32,11 +34,10 @@ player's room, hid interiors at proximity boundaries and caused neighboring
 island detail to disappear. These camera-dependent visual changes were removed.
 The Studio's warm plank floor, architecture, animated pendant, local sunlight,
 editor, printer and object systems remain. The home's procedural surfaces,
-architecture, portraits and local shadow spotlight remain.
+architecture, portraits and warm spotlight remain; M8 removes its shadow pass.
 
-Three.js r186's own `WebGLShadowMap.js` explicitly warns that PCFSoftShadowMap
-has been removed and falls back to PCFShadowMap. The foundation uses PCFShadowMap.
-The legacy route still contains old settings and needs a separate migration.
+M8 removes dynamic shadow rendering from both worlds, including local Studio,
+house, gallery and threshold lights. No shadow render targets are created.
 
 ## Shared architecture
 
@@ -49,16 +50,16 @@ configuration changes do not compound multipliers. Register newly created light
 subtrees explicitly. The scene and existing renderer are supplied by the caller.
 No second renderer, animation loop or Three.js version is introduced.
 
-`update(camera.position)` moves only the world's shadow projection, keeping the
-sun direction fixed. A texel-snapped 130-unit shadow region follows the visitor;
-local Studio and house shadow frusta preserve detail. Shadow resources are
-released on resolution changes and teardown. No room-entry event changes global
-exposure, tone mapping, color space, lighting intensity or shadow quality.
+The global sun stays at its authored position and target. There is no per-frame
+visual-foundation update or camera-following shadow projection. Renderer shadow
+rendering and automatic updates are disabled. Meshes and local lights no longer
+request shadows. No room-entry event changes global exposure, tone mapping, color
+space or lighting intensity. The Studio retains its existing local sun animation.
 
 ## Lighting principles
 
-Use permanent local lamps and actual architectural occlusion. Global sunlight
-casts shadows, while the hemispheric fill supplies a modest stylized ambient
+Use permanent local lamps, authored surfaces and directional shading. Global
+sunlight supplies fixed directional illumination, while hemispheric fill supplies a stylized ambient
 term (default .6, rather than the old outdoor 2.7). Studio lamps remain on when
 viewed through the doorway. House room fills have fixed positions; approaching
 another room does not move a light. Interior visibility follows island activity,
@@ -93,8 +94,8 @@ must dispose textures, including scalar clones, separately from materials.
 
 ## Quality and developer controls
 
-Presets: low DPR cap 1, shadows 512, anisotropy 2; medium DPR cap 1.25, shadows
-1024, anisotropy 4; high DPR cap 1.7, shadows 1024, anisotropy 4. Anisotropy is
+Presets: low DPR cap 1, anisotropy 2; medium DPR cap 1.25, anisotropy 4;
+high DPR cap 1.7, anisotropy 4. Presets contain no shadow allocation or resolution. Anisotropy is
 also capped by device capability. Coarse-pointer devices default to low and
 request no MSAA; desktops default to high. These are conservative starting
 settings, not a hardware benchmark or automatic GPU classification.
@@ -105,12 +106,13 @@ adds no controls to the immersive player interface:
 ```js
 innerWorldVisuals.config
 innerWorldVisuals.apply({ ...innerWorldVisuals.config, exposure: 1.15,
-  sun: 2.5, ambient: .6, interior: 1, shadows: true, quality: 'high' })
+  sun: 2.5, ambient: .6, interior: 1, quality: 'high' })
 const json = innerWorldVisuals.exportJSON()
 innerWorldVisuals.apply(JSON.parse(json))
 ```
 
-Values are validated before application. Changes are session-only and do not
+Values are validated before application. Old exports containing `shadows:false`
+are accepted without retaining the obsolete field; `shadows:true` is rejected. Changes are session-only and do not
 alter gameplay persistence. `inspect()` exposes scene/camera/world/renderer for
 development. `view('chokhmah' | 'tiferet', position, lookAt)` sets a diagnostic
 viewpoint without changing atlas discovery. Both vectors are world coordinates.
@@ -139,13 +141,13 @@ balance. No new sky, audio or light paths were added.
 See the final implementation report below for actual check outcomes. Screenshot
 inspection and software WebGL checks cannot establish real mobile GPU performance
 or prove preservation of benchmark quality against historical renders. The
-130-unit sunlight shadow region is not cascaded: distant shadows can leave its
+former 130-unit sunlight shadow region was not cascaded: distant shadows could leave its
 coverage, especially in atlas views. Fixed room fills add active lights in the
 house; real-device profiling is required before increasing this budget.
 
 Future work: visual calibration with approved Studio/home baseline captures;
-real desktop/mobile profiling; budgeted local light clustering or baked lighting;
-world-scale cascaded shadows if justified; calibrated environment reflections;
+real desktop/mobile profiling; budgeted local lighting;
+lightweight authored shading if justified; calibrated environment reflections;
 remaining legacy renderers/material factories. Do not expand gameplay scope in
 this migration.
 
@@ -166,7 +168,7 @@ keys; the test DOM rejects invalid keys to cover this browser behavior.
 - `AGENTS.md` — visual standards for future agents (no existing project AGENTS.md).
 - `app/arrival-lab/tree/visual-foundation.ts` — rendering, quality, texture/material helpers.
 - `app/arrival-lab/tree/visual-foundation.test.mjs` — configuration, resource and lighting invariants.
-- `app/arrival-lab/tree/TreePreview.client.vue` — initialization, shadow updates, optional developer API, cleanup.
+- `app/arrival-lab/tree/TreePreview.client.vue` — initialization, optional developer API, cleanup.
 - `app/arrival-lab/tree/world.ts` — shared outdoor materials and stable neighbor visibility.
 - `app/arrival-lab/tree/creation-studio/studio.js` — shared materials, stable lighting, localization startup fix.
 - `app/arrival-lab/tree/creation-studio/studio.test.mjs` — doorway invariants and realistic dataset validation.
@@ -241,3 +243,20 @@ configuration and had no non-runnable shader-program diagnostics or console
 errors. These are brief keyboard crossings, not exhaustive gameplay sessions.
 Touch-emulated outdoor frame sampling averaged 119 ms over 8 frames in the same
 software renderer. Neither this nor the house sample is a real mobile benchmark.
+
+
+## M8 shadow simplification
+
+The approved M8 direction prioritizes stable, readable architecture and responsive
+play. The former camera-following sun shadow region could bring the house into
+shadow coverage as the player approached. It and all local shadow passes have
+been removed. Sun direction, tone mapping, color management, exposure, textures,
+material colors, lamp colors and intensities are retained. The renderer does no
+shadow regeneration, even during world transitions or weather changes. Arrival's
+`arrivalSilhouette` metadata preserves the previous Horizon detail-culling
+exclusions independently of shadow flags.
+
+See [M8 investigation](M8_PERFORMANCE_INVESTIGATION.md) for separate light-filter
+and shadow measurements, matched screenshots, remaining bottlenecks and limits.
+The earlier M1 verification below records historical behavior, not a requirement
+to restore dynamic shadows.

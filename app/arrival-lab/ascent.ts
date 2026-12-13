@@ -53,7 +53,7 @@ export function createAscent(scene:T.Scene,solids:T.Mesh[]){
  const gs=new Map<string,T.BoxGeometry>(),ms:T.MeshStandardMaterial[]=[];
  const mat=(color:string,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness:.65,metalness});ms.push(m);return m;};
  const stone=mat('#e0e5df'),metal=mat('#526c7a',.65),dark=mat('#899ca8',.25);
- function box(w:number,h:number,d:number,x:number,y:number,z:number,m=stone,solid=true){const key=[w,h,d].join();let g=gs.get(key);if(!g){g=new T.BoxGeometry(w,h,d);gs.set(key,g);}const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;o.userData.room='rooftop';o.userData.noCollision=!solid;root.add(o);solids.push(o);return o;}
+ function box(w:number,h:number,d:number,x:number,y:number,z:number,m=stone,solid=true){const key=[w,h,d].join();let g=gs.get(key);if(!g){g=new T.BoxGeometry(w,h,d);gs.set(key,g);}const o=new T.Mesh(g,m);o.position.set(x,y,z);o.userData.arrivalSilhouette=true;o.userData.room='rooftop';o.userData.noCollision=!solid;root.add(o);solids.push(o);return o;}
  // The corridor roof is now a continuous slab; the stair arrives from Journey.
  box(24,.45,4,-48,10.175,19,stone,false);
  for(const z of [17,21]){

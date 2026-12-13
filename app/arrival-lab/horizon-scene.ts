@@ -10,7 +10,7 @@ export function createHorizonScene(scene:T.Scene,solids:T.Mesh[]){
  const transit=createHorizonTransit();let disposed=false;
  const mat=(color:string,extra:T.MeshStandardMaterialParameters={})=>{const m=new T.MeshStandardMaterial({color,roughness:.7,...extra});ms.add(m);return m;};
  const stone=mat('#d9d6c5'),dark=mat('#384f5b'),brass=mat('#aa9165',{metalness:.55}),glass=mat('#a8ced5',{transparent:true,opacity:.18,roughness:.15,depthWrite:false,side:T.DoubleSide});
- function add(g:T.BufferGeometry,m:T.Material,p:T.Object3D=root,solid=false){gs.add(g);const mesh=new T.Mesh(g,m);p.add(mesh);mesh.receiveShadow=true;mesh.userData={room:'horizon',noCollision:!solid};solids.push(mesh);return mesh;}
+ function add(g:T.BufferGeometry,m:T.Material,p:T.Object3D=root,solid=false){gs.add(g);const mesh=new T.Mesh(g,m);p.add(mesh);mesh.userData={room:'horizon',noCollision:!solid};solids.push(mesh);return mesh;}
  const cube=new T.BoxGeometry(1,1,1);gs.add(cube);
  function box(w:number,h:number,d:number,x:number,y:number,z:number,m=stone,p:T.Object3D=root,solid=false){const o=add(cube,m,p,solid);o.scale.set(w,h,d);o.position.set(x,y,z);return o;}
  function slab(scale:number,top:number,depth:number,m:T.Material){const shape=new T.Shape(horizonBoundary.map(([x,z])=>new T.Vector2(horizonCenter.x+(x-horizonCenter.x)*scale,horizonCenter.z+(z-horizonCenter.z)*scale)));const g=new T.ExtrudeGeometry(shape,{depth,bevelEnabled:false});g.rotateX(Math.PI/2);const o=add(g,m);o.position.y=top;return o;}

@@ -19,7 +19,7 @@ export function figurine(d: PrintDesign) {
  const primary = new T.MeshStandardMaterial({color:d.color, roughness:.4});
  const cream = new T.MeshStandardMaterial({color:'#fff2d8',roughness:.5});
  const ink = new T.MeshStandardMaterial({color:'#253850',roughness:.4});
- const part = (g:T.BufferGeometry,x:number,y:number,z:number,m=primary) => {const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;root.add(o);return o;};
+ const part = (g:T.BufferGeometry,x:number,y:number,z:number,m=primary) => {const o=new T.Mesh(g,m);o.position.set(x,y,z);root.add(o);return o;};
  const ball=(r:number,x:number,y:number,z:number,m=primary)=>part(new T.SphereGeometry(r,20,12),x,y,z,m);
  const box=(w:number,h:number,l:number,x:number,y:number,z:number,m=primary)=>part(new T.BoxGeometry(w,h,l),x,y,z,m);
  if(d.type==='rocket') {part(new T.CylinderGeometry(.32,.4,1.15,24),0,.8,0);part(new T.ConeGeometry(.4,.6,24),0,1.67,0,cream);ball(.18,0,1,.34,ink);for(const x of [-.5,.5])part(new T.ConeGeometry(.24,.7,3),x,.35,0,cream);}

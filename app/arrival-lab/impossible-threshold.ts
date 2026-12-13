@@ -13,7 +13,7 @@ export function createImpossibleThreshold(scene:T.Scene, solids:T.Mesh[]) {
  const hallSolids:T.Mesh[]=[], snowSolids:T.Mesh[]=[];
  const material=(color:string,basic=false)=>{const m=basic?new T.MeshBasicMaterial({color,side:T.DoubleSide}):new T.MeshStandardMaterial({color,roughness:.86,side:T.DoubleSide});materials.push(m);return m;};
  const stone=material('#d8d2c6'),wood=material('#777a74'),metal=material('#a3aaa6'),white=material('#edf2f2',true),snow=material('#e3eaf0'),timber=material('#635249'),roof=material('#d9e2e7'),warm=material('#ffcb85',true),blanket=material('#a89987');
- function box(parent:T.Object3D,list:T.Mesh[],w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material){const g=new T.BoxGeometry(w,h,d);geometries.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.receiveShadow=true;parent.add(mesh);list.push(mesh);return mesh;}
+ function box(parent:T.Object3D,list:T.Mesh[],w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material){const g=new T.BoxGeometry(w,h,d);geometries.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);parent.add(mesh);list.push(mesh);return mesh;}
  function door(parent:T.Group,list:T.Mesh[],x:number,z:number,returning=false){
   const root=new T.Group();root.position.set(x,0,z);parent.add(root);
   for(const side of [-1,1])box(root,list,.16,2.85,.3,side*1.08,1.425,0,metal);
@@ -45,9 +45,9 @@ export function createImpossibleThreshold(scene:T.Scene, solids:T.Mesh[]) {
  // Warm spill is visible in the hall, but the dogleg keeps the coast concealed.
  const spill=new T.PointLight('#ffd07a',28,9,2);spill.position.set(12,2,-68);hall.add(spill);
  const sky=new T.HemisphereLight('#d5eeff','#bc8956',2.4);coast.add(sky);
- const sunlight=new T.DirectionalLight('#fff0c4',3.1);sunlight.position.set(-18,32,12);sunlight.castShadow=true;
- sunlight.shadow.mapSize.set(1024,1024);Object.assign(sunlight.shadow.camera,{left:-35,right:35,top:35,bottom:-35,far:100});sunlight.shadow.bias=-.001;sunlight.shadow.normalBias=.04;coast.add(sunlight,sunlight.target);
- const build=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,solid=true)=>{const mesh=box(coast,solid?coastSolids:[],w,h,d,x,y,z,m);mesh.castShadow=true;if(solid)mesh.userData.room='coastal-architecture';return mesh;};
+ const sunlight=new T.DirectionalLight('#fff0c4',3.1);sunlight.position.set(-18,32,12);
+ coast.add(sunlight,sunlight.target);
+ const build=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material,solid=true)=>{const mesh=box(coast,solid?coastSolids:[],w,h,d,x,y,z,m);mesh.userData.arrivalSilhouette=true;if(solid)mesh.userData.room='coastal-architecture';return mesh;};
  build(108,.3,45,40,-.17,20,paving);
  build(12,4,.4,-7,2,-.5,plaster);build(23,4,.4,12.5,2,-.5,plaster);
  // Entry court, right turn, then a narrow lane out onto the promenade.
@@ -151,8 +151,8 @@ export function createImpossibleThreshold(scene:T.Scene, solids:T.Mesh[]) {
  const shade=new T.Mesh(shadeGeo,warm);shade.position.set(.25,1.45,.6);house.add(shade);
  const glow=new T.PointLight('#ffc078',32,10,2);glow.position.set(.25,1.3,.6);house.add(glow);
  // Shadowed point lighting transmits through the window and open doorway only.
- glow.castShadow=true;glow.shadow.mapSize.set(512,512);glow.shadow.bias=-.002;
- house.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=o.material!==glass;o.receiveShadow=true;}});shade.castShadow=false;
+ 
+ house.traverse(o=>{if(o instanceof T.Mesh){o.userData.arrivalSilhouette=o.material!==glass;}});shade.userData.arrivalSilhouette=false;
  // Soft approach drifts make the field readable at walking height.
  for(let i=0;i<22;i++){const drift=new T.Mesh(ridgeGeo,snow);drift.position.set(Math.sin(i*3.7)*65,-.65,8+i*6);drift.scale.set(9,.75,3);arctic.add(drift);}
  solids.push(...hallSolids,...snowSolids,...coastSolids);
@@ -180,7 +180,7 @@ export function createImpossibleThreshold(scene:T.Scene, solids:T.Mesh[]) {
  // One bounded offscreen pass per nearby open aperture, no recursive portals.
  const targets=[new T.WebGLRenderTarget(768,768),new T.WebGLRenderTarget(768,768)];
  targets.forEach(t=>{t.texture.colorSpace=T.SRGBColorSpace;});
- const portalCamera=new T.PerspectiveCamera(),primedViews=new Set<number>();
+ const portalCamera=new T.PerspectiveCamera();
  const viewFrustum=new T.Frustum(),viewProjection=new T.Matrix4();
  function renderViews(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera){
   camera.updateMatrixWorld();viewFrustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -198,7 +198,7 @@ export function createImpossibleThreshold(scene:T.Scene, solids:T.Mesh[]) {
     for(const d of [entry,sunEntry,exit,sunExit])d.aperture.visible=false;
     if(active){scene.background=savedBackground;scene.fog=savedFog;}else{scene.background=new T.Color(item.index?'#b4def1':dark?'#647e98':'#cbdde8');scene.fog=item.index?new T.Fog('#c5e5ee',150,1100):new T.FogExp2(dark?'#92a7ba':'#dde7ed',.0018);}
     renderer.clippingPlanes=[new T.Plane(new T.Vector3(0,0,1),active?69.49:-.01)];
-    renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=!primedViews.has(item.index);renderer.setRenderTarget(target);renderer.render(scene,portalCamera);primedViews.add(item.index);
+    renderer.setRenderTarget(target);renderer.render(scene,portalCamera);
     item.door.viewMaterial.uniforms.view!.value=target.texture;
    }finally{
     restore();
@@ -237,7 +237,7 @@ for(const doorway of doors){if(doorway.state==='opening'){doorway.progress=Math.
    previous.copy(camera.position);initialized=true;return changed;
   },
   returnToHall(camera:T.PerspectiveCamera){if(active){camera.position.set(0,1.65,-1.01);switchWorld(camera);camera.position.copy(thresholdAnchor);if(sunWorld)camera.position.x=12;previous.copy(camera.position);}},
-  setTheme(value:boolean){primedViews.clear();dark=value;if(active){savedBackground=scene.background;savedFog=scene.fog;}stone.color.set(dark?'#434b57':'#d8d2c6');wood.color.set(dark?'#58616a':'#777a74');appearance();},
-  dispose(){coastalDistrict.dispose();wildlife.dispose();sunlight.shadow.dispose();glow.shadow.dispose();activityTexture.dispose();targets.forEach(t=>t.dispose());hall.removeFromParent();arctic.removeFromParent();coast.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
+  setTheme(value:boolean){dark=value;if(active){savedBackground=scene.background;savedFog=scene.fog;}stone.color.set(dark?'#434b57':'#d8d2c6');wood.color.set(dark?'#58616a':'#777a74');appearance();},
+  dispose(){coastalDistrict.dispose();wildlife.dispose();activityTexture.dispose();targets.forEach(t=>t.dispose());hall.removeFromParent();arctic.removeFromParent();coast.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());}
  };
 }

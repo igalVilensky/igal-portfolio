@@ -32,7 +32,7 @@ export function buildEnvironment(scene: T.Scene) {
   const thresholdLight = own(new T.MeshStandardMaterial({ color: '#f3e1b6', emissive: '#edce93', emissiveIntensity: .6, roughness: .6 }));
   function add(g: T.BufferGeometry, m: T.Material, position = new T.Vector3(), parent: T.Object3D = scene) {
     geometries.add(g);
-    const mesh = new T.Mesh(g, m); mesh.position.copy(position); mesh.castShadow = true; mesh.receiveShadow = true;
+    const mesh = new T.Mesh(g, m); mesh.position.copy(position); mesh.userData.arrivalSilhouette = true; 
     parent.add(mesh); solids.push(mesh); return mesh;
   }
   function box(w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material = stone, parent: T.Object3D = scene) {
@@ -117,9 +117,9 @@ export function buildEnvironment(scene: T.Scene) {
   box(24, 2, 36, 0, 47, -90, pale);
   // Long vertical fins frame a recessed luminous wall, rather than a freestanding object.
   for (const x of [-7, -3.5, 3.5, 7]) box(.7, 40, 2, x, 20, -104.6, satin);
-  box(3, 36, .12, 0, 26, -105.85, daylight).castShadow = false;
+  box(3, 36, .12, 0, 26, -105.85, daylight).userData.arrivalSilhouette = false;
   box(18, .38, 2.8, 0, .19, -103.2, pale);
-  box(19.9, .12, 20, 0, 45.9, -91, daylight).castShadow = false;
+  box(19.9, .12, 20, 0, 45.9, -91, daylight).userData.arrivalSilhouette = false;
 
   return {
     solids, doors, cues, thresholdLight, wall,

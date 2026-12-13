@@ -77,8 +77,8 @@ test('North cabin entrance is traversable both ways while glazing remains solid'
   move(player,new T.Vector3(0,0,4));assert(Math.abs(player.z-78)<.01,'walk directly inside');
   move(player,new T.Vector3(0,0,-4));assert(Math.abs(player.z-74)<.01,'walk back outside');
   player.set(13.75,1.65,74);move(player,new T.Vector3(0,0,4));assert(player.z<75.5,'window cannot be walked through');
-  const lamp=scene.getObjectsByProperty('type','PointLight').find(o=>o.castShadow);
-  assert(lamp,'interior has a shadow casting light');assert(lamp.getWorldPosition(new T.Vector3()).z>75.5);
+  const lamp=scene.getObjectsByProperty('type','PointLight').find(o=>o.getWorldPosition(new T.Vector3()).z>75.5);
+  assert(lamp,'interior retains its local lamp');assert(lamp.intensity>0);assert.equal(lamp.castShadow,false);assert.equal(lamp.shadow.map,null);
  }finally{world.dispose();}
 });
 

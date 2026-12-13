@@ -8,7 +8,7 @@ export function createProjectGallery(scene:T.Scene, solids:T.Mesh[]){
  const owned:T.Mesh[]=[];
  const material=(color:string,metalness=0)=>{const m=new T.MeshStandardMaterial({color,roughness:.6,metalness});materials.push(m);return m;};
  const stone=material('#c9cebf'),floor=material('#7d8c85'),blue=material('#284c69',.35),green=material('#22c55e',.3),ink=material('#182f2a',.3),brass=material('#d3b974',.4);
- function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,id?:string){const g=new T.BoxGeometry(w,h,d);geometry.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.room='project-gallery';if(id)mesh.userData.works=id;root.add(mesh);solids.push(mesh);owned.push(mesh);mesh.receiveShadow=true;return mesh;}
+ function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=stone,id?:string){const g=new T.BoxGeometry(w,h,d);geometry.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.room='project-gallery';if(id)mesh.userData.works=id;root.add(mesh);solids.push(mesh);owned.push(mesh);return mesh;}
  const labels:{mesh:T.Mesh;draw:(a:string,b?:string)=>void}[]=[];
  function label(w:number,h:number,x:number,y:number,z:number,rotation=0,id?:string){
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;

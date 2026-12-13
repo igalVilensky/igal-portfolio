@@ -25,7 +25,7 @@ export function createSkyCoaster(scene:T.Scene,solids:T.Mesh[]) {
  const gs=new Set<T.BufferGeometry>(),ms=new Set<T.Material>();
  const mat=(color:string,metalness=0,glow=false)=>{const m=new T.MeshStandardMaterial({color,roughness:.38,metalness,emissive:glow?color:'#000000',emissiveIntensity:glow?.8:0});ms.add(m);return m;};
  const pale=mat('#e9dfcc'),metal=mat('#304957',.75),accent=mat('#f19a50',.5),seat=mat('#244e66'),light=mat('#74f7ed',.3,true);
- function mesh(g:T.BufferGeometry,m:T.Material,parent:T.Object3D=root){gs.add(g);const o=new T.Mesh(g,m);parent.add(o);o.receiveShadow=true;o.userData.noCollision=true;return o;}
+ function mesh(g:T.BufferGeometry,m:T.Material,parent:T.Object3D=root){gs.add(g);const o=new T.Mesh(g,m);parent.add(o);o.userData.noCollision=true;return o;}
  function box(w:number,h:number,d:number,x:number,y:number,z:number,m=pale,parent:T.Object3D=root,solid=false){const o=mesh(new T.BoxGeometry(w,h,d),m,parent);o.position.set(x,y,z);if(solid){o.userData.noCollision=false;o.userData.room='coaster';solids.push(o);}return o;}
  const tangents=Array.from({length:samples+1},(_,i)=>route.getTangentAt(i/samples));
  const rights=[new T.Vector3().crossVectors(tangents[0]!,new T.Vector3(0,1,0)).normalize()];

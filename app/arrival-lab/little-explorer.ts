@@ -24,7 +24,7 @@ export function createLittleExplorer(scene:T.Scene, solids:T.Mesh[]) {
  let locale='en';
  const labels:{text:string,ctx:CanvasRenderingContext2D,texture:T.CanvasTexture}[]=[];
  const cream=mat('#fff0d5'),floor=mat('#eee4ce'),teal=mat('#95c9c7'),gold=mat('#edb75e'),ink=mat('#326b79');
- function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root,solid=false){geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.userData.room='little-explorer';o.userData.noCollision=!solid;o.receiveShadow=true;parent.add(o);solids.push(o);return o;}
+ function mesh(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,parent:T.Object3D=root,solid=false){geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.userData.room='little-explorer';o.userData.noCollision=!solid;parent.add(o);solids.push(o);return o;}
  const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material=cream,parent:T.Object3D=root,solid=false)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,parent,solid);
  function label(text:string,w:number,h:number,x:number,y:number,z:number,parent:T.Object3D=root){const c=document.createElement('canvas');c.width=1024;c.height=192;const ctx=c.getContext('2d')!;ctx.fillStyle='#fff4dc';ctx.fillRect(0,0,1024,192);ctx.fillStyle='#245361';ctx.font='600 92px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,512,100);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;textures.push(t);labels.push({text,ctx,texture:t});const m=new T.MeshBasicMaterial({map:t});materials.add(m);return mesh(new T.PlaneGeometry(w,h),m,x,y,z,parent);}
  // A six-metre opening, level corridor, and a pavilion with a genuinely open west threshold.

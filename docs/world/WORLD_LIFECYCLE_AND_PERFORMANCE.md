@@ -32,11 +32,13 @@ materials and quality.
 
 ## Arrival render workload
 
-`app/arrival-lab/arrival-render.ts` indexes local lights once after scene setup. On
-the main pass it masks visible finite-range, non-shadow-casting point and spot
-lights whose range spheres miss the camera frustum. The main pass from Horizon
-also traverses visible meshes to skip qualifying mainland details projected under
-two pixels. Shadow casters, instanced and skinned meshes remain outside that rule.
+`app/arrival-lab/arrival-render.ts` leaves light membership with Three and the
+subsystems that own the lights. Do not mask lights by camera frustum: M8 reproduced
+camera-dependent shader variants and multi-second render-submission stalls with
+that M1 optimization. Finite light ranges still bound their illumination. The main
+pass from Horizon traverses visible meshes to skip qualifying mainland details projected under
+two pixels. Authored silhouette meshes (marked `arrivalSilhouette`), instanced and skinned
+meshes remain outside that rule.
 The renderer restores layers after each main pass. Portal cameras retain their own
 state. Stationary walking skips the explicit pre-collision scene matrix update. Both
 worlds size the canvas and update the camera projection before the first frame.
@@ -48,10 +50,11 @@ Abyssal Labyrinth retain their shared transition owner in `two-secrets.ts` and
 skip its simulation when inactive. Horizon Express, Cloudbreaker, Sky Explorer,
 the North and Israel thresholds, and Living Lagoon retain their existing owners.
 
-Arrival disables continuous shadow-map updates. Outdoor sun changes request
-updates by wrapped simulation-hour movement in the world loop. Other explicit
-invalidations still cover relevant edits and scene changes. Avoid scheduling
-expensive CPU/GPU work by wall time when the simulation has barely advanced.
+Both worlds disable shadow rendering and automatic shadow updates. M8 removes
+shadow lights' map configuration, cast/receive flags and camera-following shadow
+projection, while preserving the lights and authored surfaces. Weather, edits,
+mechanisms and portal views no longer schedule shadow regeneration. Preserve the
+existing one-renderer ownership and opt-in diagnostics.
 
 ## Historical M1 portal performance evidence
 
@@ -59,7 +62,8 @@ The post-Keter spike was traced to rendering from Horizon Outpost in Original
 Arrival Lab. The outgoing Tree of Life frame loop had already stopped, though
 its WebGL context lacked explicit release. Arrival’s old wall-time outdoor
 shadow scheduling could repeatedly regenerate shadows at low frame rates.
-The portal performance milestone implemented the render filtering, simulation-based shadow scheduling,
+The portal performance milestone implemented render filtering (its light filtering
+was subsequently removed in M8), simulation-based shadow scheduling,
 pre-navigation loop stop and explicit context release described above.
 
 Headless Chrome with SwiftShader recorded roughly 3,240 draw calls at the
@@ -101,6 +105,19 @@ Further work should trace those waits with cold and warm runs held apart.
 Historical M1, M2 and M4 evidence captures individual milestone conditions.
 The matched M7 comparison uses the workspace build from immediately before
 the cleanup and a final M7 production build.
+
+## M8 regression investigation
+
+The independent pre-sequence and M1 source builds reproduce a tradeoff hidden by
+stationary counters: M1 reduces stationary GPU work, but camera-dependent light
+counts select new Three shader programs during rotation. A controlled M7 bypass
+removed the multi-second rotation stalls while increasing GPU lighting cost.
+M8 removes only that light filter; Horizon detail filtering, M7 removals, world lifecycle and Lightstream/input
+ownership remain in place. The approved M8 addendum separately removes dynamic
+shadow rendering and its update scheduling.
+See [M8 measurements and limitations](M8_PERFORMANCE_INVESTIGATION.md). Warm
+fullscreen frame rate and production-device recovery require their own evidence;
+removing shader stalls is not a claim of 60 FPS.
 
 ## Verification
 

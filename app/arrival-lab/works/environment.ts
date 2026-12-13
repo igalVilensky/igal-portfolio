@@ -14,7 +14,7 @@ export function createWorks(scene:T.Scene,solids:T.Mesh[]){
  const shell=own(p.shell,0,.88),floor=own(p.floor,.08,.58),metal=own(p.blue,.22,.36),bronze=own(p.yellow,.28,.42),inset=own(p.inset,.25,.48);
  const red=own(p.red,.12,.48),green=own(p.green,.18,.4),steel=own(p.steel,.65,.3);
  const criterionMaterials=[own(p.green,.2,.38),own('#688bbd',.25,.4),own(p.yellow,.25,.42)];
- function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material= shell,id?:string):T.Mesh{const g=new T.BoxGeometry(w,h,d);geometries.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;if(id)mesh.userData.works=id;root.add(mesh);solids.push(mesh);return mesh;}
+ function box(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material= shell,id?:string):T.Mesh{const g=new T.BoxGeometry(w,h,d);geometries.push(g);const mesh=new T.Mesh(g,m);mesh.position.set(x,y,z);mesh.userData.arrivalSilhouette=true;if(id)mesh.userData.works=id;root.add(mesh);solids.push(mesh);return mesh;}
  function beam(a:T.Vector3,b:T.Vector3,width:number,m:T.Material){const mesh=box(width,1,width,0,0,0,m);mesh.userData.passage=true;const place=(a:T.Vector3,b:T.Vector3)=>{mesh.position.copy(a).add(b).multiplyScalar(.5);mesh.scale.y=a.distanceTo(b);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());};place(a,b);return {mesh,place};}
  let darkTheme=false;
  const labels:{canvas:HTMLCanvasElement;texture:T.CanvasTexture;mesh:T.Mesh;draw:(text:string,sub?:string)=>void}[]=[];
@@ -88,7 +88,7 @@ export function createWorks(scene:T.Scene,solids:T.Mesh[]){
  // A single shadowed daylight source shines through the real open roof bay.
  const daylight=new T.SpotLight('#fff0d6',6500,85,.63,.65,1.5);
  daylight.position.set(30,36,-91);daylight.target.position.set(39,0,-96);
- daylight.castShadow=true;daylight.shadow.mapSize.set(1024,1024);daylight.shadow.bias=-.0003;daylight.shadow.normalBias=.06;
+ 
  root.add(daylight,daylight.target);
  const lamps=[new T.PointLight('#fff0d4',700,38,1.6),new T.PointLight('#ffdfac',220,22,1.7)];
  lamps[0]!.position.set(24,13,-87);lamps[1]!.position.set(44,11,-107);lamps.forEach(l=>root.add(l));
@@ -110,5 +110,5 @@ export function createWorks(scene:T.Scene,solids:T.Mesh[]){
  const sunlit=createSunlitRoom(scene,solids);
  text();update(1,true);
  return {projectGallery,sunlit,entrance, screens:{archive:archiveLabel.mesh,matrix:matrixDetails.mesh},setTheme,setLocale(value:string){locale=value;sunlit.setLocale(value);projectGallery.setLocale(value);text();},setWeights(values:number[],criterion=selected){target=[...values];changing=true;selected=criterion;criterionMaterials.forEach((m,i)=>{m.emissive.set(i===selected?'#a58b58':'#000000');m.emissiveIntensity=i===selected?.2:0;});text();},update,
- dispose(){sunlit.dispose();projectGallery.dispose();daylight.shadow.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}}
+ dispose(){sunlit.dispose();projectGallery.dispose();root.removeFromParent();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());}}
 }

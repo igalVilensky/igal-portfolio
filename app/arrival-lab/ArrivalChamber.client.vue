@@ -43,12 +43,11 @@ import {createArchitecturalRichness} from './architectural-richness';
 import {climateCopy, type Weather, type Period} from './world-climate';
 let outdoor:ReturnType<typeof createOutdoorSky>|undefined,richness:ReturnType<typeof createArchitecturalRichness>|undefined;
 const climateStatus=ref('');
-let shadowHour: number | undefined;
 const selectedWeather=ref<Weather>('auto'),selectedPeriod=ref<Period>('auto'),clockPaused=ref(false),windIntensity=ref(.35);
 const climateText=computed(()=>climateCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
 const weatherOptions:Weather[]=['auto','clear','cloudy','rain','storm','snow'];
 const timeOptions:Period[]=['auto','morning','midday','sunset','night'];
-function updateClimate(){if(!outdoor)return;outdoor.state.setWeather(selectedWeather.value);outdoor.state.setPeriod(selectedPeriod.value);outdoor.state.setPaused(clockPaused.value);outdoor.state.setWind(windIntensity.value);if(renderer)renderer.shadowMap.needsUpdate=true;needsRender=true;}
+function updateClimate(){if(!outdoor)return;outdoor.state.setWeather(selectedWeather.value);outdoor.state.setPeriod(selectedPeriod.value);outdoor.state.setPaused(clockPaused.value);outdoor.state.setWind(windIntensity.value);needsRender=true;}
 import {createHorizonScene} from './horizon-scene';
 import {horizonCanBoard,horizonExits} from './horizon-transit';
 import {onHorizon,containsGround,starBoundary} from './star-geography';
@@ -87,7 +86,7 @@ let activityWorlds:ReturnType<typeof createActivityEnvironments>|undefined,creat
 let activityLagoonSolids:T.Mesh[]=[],activityPrintSolids:T.Mesh[]=[],activityBuildSolids:T.Mesh[]=[];
 const activityActive=ref<ActivityEnvironment|null>(null),activityTransition=ref(false);let activityTransitionUntil=0;
 function activityFade(){activityTransition.value=true;activityTransitionUntil=performance.now()+450;}
-function syncActivityView(){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);look.stop();swimming.reset();look.setSwimming(false);swimmingActive.value=false;jumping?.reset();journey.locate();needsRender=true;renderer.shadowMap.needsUpdate=true;}
+function syncActivityView(){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);look.stop();swimming.reset();look.setSwimming(false);swimmingActive.value=false;jumping?.reset();journey.locate();needsRender=true;}
 function enterActivity(id:ActivityEnvironment){if(!canStartWorldTraversal()||secrets?.busy||threshold?.active||swimmingActive.value||flight?.equipped||jumping?.airborne)return;carry?.cancel();if(activityWorlds?.enter(id,camera,true)){journey.cancel();activityFade();activityActive.value=id;syncActivityView();}}
 function leaveActivity(){closeBuilder();closePrintLab();carry?.cancel();if(activityWorlds?.leave(camera)){activityFade();activityActive.value=null;syncActivityView();}}
 import { createLagoon } from './lagoon';
@@ -106,7 +105,7 @@ const aquaticCopy=computed(()=>expansionCopy[locale.value==='de'||locale.value==
 const buildUI=computed(()=>{buildRevision.value;return {editBlocked:builder?.editBlocked||false,count:builder?.store.pieces.length||0,saved:builder?.store.saved??true,valid:builder?.valid??false,selected:builder?.selected!==null,type:builder?.type||'cube',color:builder?.color||'#ed896a',canUndo:builder?.store.canUndo||false,selecting:builder?.selecting||false,moving:builder?.moving||false};});
 function openBuilder(){if(activityActive.value!=='creation-yard')return;if(!canStartWorldTraversal())return;journey?.cancel();look?.stop();releaseDockPointer();buildPointer.x=buildPointer.y=0;buildOpen.value=true;refreshBuild();nextTick(()=>renderer?.domElement.focus());}
 function closeBuilder(){buildOpen.value=false;builder?.close();look?.stop();nextTick(()=>renderer?.domElement.focus());needsRender=true;}
-function builderAction(action:'place'|'rotate'|'move'|'remove'|'undo'|'reset'|'select'){builder?.[action]();buildRevision.value++;needsRender=true;if(renderer)renderer.shadowMap.needsUpdate=true;}
+function builderAction(action:'place'|'rotate'|'move'|'remove'|'undo'|'reset'|'select'){builder?.[action]();buildRevision.value++;needsRender=true;}
 function choosePiece(type:PieceType){builder?.choose(type);buildRevision.value++;}
 function chooseColor(color:string){builder?.setColor(color);buildRevision.value++;needsRender=true;}
 function recoverBeach(){if(activityWorlds?.active!=='living-lagoon')return;if(!camera||!freeInput.value||guided)return;camera.position.set(-135,1.65,62);swimming.reset();jumping?.reset();look?.stop();needsRender=true;}
@@ -148,7 +147,7 @@ function updateActivityFrame(now:number,dt:number){
  if(buildOpen.value)refreshBuild();
  if(id==='print-lab'){
   if(carry?.update(camera,freeInput.value,dt))carryRevision.value++;
-  if(printProgress.value!==null){printElapsed+=dt;printProgress.value=Math.min(1,printElapsed/6);printLab?.update(printProgress.value,reduced.value);if(printProgress.value>=1){printCollection.value.push({...printDesign.value});printLab?.setCollection(printCollection.value);printLab?.finish();printProgress.value=null;savePrintLab();renderer.shadowMap.needsUpdate=true;}}
+  if(printProgress.value!==null){printElapsed+=dt;printProgress.value=Math.min(1,printElapsed/6);printLab?.update(printProgress.value,reduced.value);if(printProgress.value>=1){printCollection.value.push({...printDesign.value});printLab?.setCollection(printCollection.value);printLab?.finish();printProgress.value=null;savePrintLab();}}
  }
  if(id==='living-lagoon')lagoonWorld?.update(dt,reduced.value,camera,true,'FULL');
  activityWorlds!.enforce();worldActivity.evaluate(camera,dt,true);
@@ -458,7 +457,7 @@ let collide: ReturnType<typeof createCollision>;
 let mechanism: ReturnType<typeof createMechanism>;
 let media: MediaQueryList, lastTime = 0, pointerHover = false, nextTelemetry = 0;
 let hoveredFacet = -1, terminalHover=false;
-let needsRender = true, previousOpening = -1, previousLocale = '';
+let needsRender = true, previousLocale = '';
 let viewValues:number[]=[], previousViewValues:number[]=[];
 const ray = new T.Raycaster(), pointer = new T.Vector2();
 const pickHits:T.Intersection[]=[];
@@ -667,7 +666,7 @@ function animate(now: number) {
   if(sculpture?.update(now,dt,reduced.value,camera,!flight?.equipped&&freeInput.value&&!guided&&!journey.moving&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.busy&&!threshold?.active))needsRender=true;
   if(sculpture){const was=skyfallBusy.value;const previous=ringPhase.value;skyfallBusy.value=sculpture.ownsMotion;ringPhase.value=sculpture.sequence.phase;ringCount.value=sculpture.sequence.count;ringNearby.value=!threshold?.active&&!secrets?.active&&Math.hypot(camera.position.x+49,camera.position.z)<14;if(was!==skyfallBusy.value||previous!==ringPhase.value&&ringPhase.value==='reveal'){look.stop();jumping?.reset();const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);if(!skyfallBusy.value)journey.locate();}}
   diagnostics?.phase('world');
-  if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin',journey.moving||guided,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||camera.position.y>7,!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;renderer.shadowMap.needsUpdate=true;}
+  if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin',journey.moving||guided,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||camera.position.y>7,!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;}
   diagnostics?.enter('movement');
   if(!secrets?.inAbyss&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&freeInput.value&&!guided&&!journey.moving&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
     const floorEye=camera.position.y;
@@ -683,7 +682,7 @@ function animate(now: number) {
   if(outdoor)threshold?.setTime(outdoor.state.hour);
   if(walkingOwnsTraversal&&!mapTrip.value&&!secrets?.busy&&threshold?.update(dt,reduced.value,camera)){
     if(threshold.active!==wasExterior){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x,Math.PI);}
-    needsRender=true;renderer.shadowMap.needsUpdate=true;
+    needsRender=true;
   }
   if(pendingWorks&&['dormant','discovered'].includes(mechanism.state))mechanism.activate(now);
   if(pendingWorks&&mechanism.state==='open'){const id=pendingWorks,room=[...expansionSpaces,...lagoonSpaces].find(s=>s.id===id);startWorks(id,room?new T.Vector3(...room.anchor):id==='sky-explorer'?flightStation.clone():id==='arrival'?spawn:id==='gallery'?worksArrival:new T.Vector3(...worksModules.find(m=>m.id===id)!.destination));}
@@ -711,10 +710,6 @@ function animate(now: number) {
   if(works?.sunlit.update(dt,reduced.value,camera.position,plainWorld))needsRender=true;
 
   if(outdoor?.update(dt,camera.position,!threshold?.active&&!secrets?.active,reduced.value)){
-    // At low FPS, wall time can advance several seconds while the sun barely moves.
-    const hour=outdoor.state.hour;
-    const hourDelta=shadowHour===undefined?Infinity:Math.abs(T.MathUtils.euclideanModulo(hour-shadowHour+12,24)-12);
-    if(hourDelta>=2/45){renderer.shadowMap.needsUpdate=true;shadowHour=hour;}
     climateStatus.value=climateText.value.modes[weatherOptions.indexOf(outdoor.state.actual)]+' · '+Math.floor(outdoor.state.hour).toString().padStart(2,'0')+':'+Math.floor(outdoor.state.hour%1*60).toString().padStart(2,'0');richness?.update(1-Math.max(0,Math.sin((outdoor.state.hour-6)/24*Math.PI*2)));needsRender=true;
   }
 
@@ -724,7 +719,7 @@ function animate(now: number) {
   if(livingQuarters?.update(dt,reduced.value))needsRender=true;
   if(works?.projectGallery.update(dt,reduced.value)){needsRender=true;}
   openMeReceived.value=works?.projectGallery.received??false;openMeRouting.value=works?.projectGallery.routing??false;
-  if(works?.update(dt,reduced.value)){needsRender=true;renderer.shadowMap.needsUpdate=true;}
+  if(works?.update(dt,reduced.value)){needsRender=true;}
 
   if(terminal){const distance=camera.position.distanceTo(terminal.center);portalNear.value=distance<9;terminal.update(distance,terminalHover||portalState.value==='entering');if(!portalBusy.value&&!guided)portalState.value=portalNear.value&&terminalHover?'terminal-focused':'exploring';}
   if (!worksTrip.value && camera.position.distanceTo(spawn) < 3 && mechanism.state === 'open') mechanism.close(now);
@@ -747,7 +742,6 @@ function animate(now: number) {
   for(const p of architecture.wall.panels)viewValues.push(p.position.z);
   let viewChanged=locale.value!==previousLocale||viewValues.length!==previousViewValues.length;
   for(let i=0;i<viewValues.length;i++){viewValues[i]=Math.round(viewValues[i]!*1e5);if(viewValues[i]!==previousViewValues[i])viewChanged=true;}
-  if (Math.abs(mechanism.opening - previousOpening) > .025) { renderer.shadowMap.needsUpdate = true; previousOpening = mechanism.opening; }
   diagnostics?.phase('world');
   if (needsRender || (portalState.value!=='workspace-active' && viewChanged)) { if(!secrets?.active){threshold?.renderViews(renderer,camera);}arrivalRender!.render(onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!secrets?.active); needsRender = false; previousLocale=locale.value;const swap=previousViewValues;previousViewValues=viewValues;viewValues=swap; }
   diagnostics?.phase('other');
@@ -769,7 +763,7 @@ function applyTheme() {
   if (!architecture || !lighting) return;
   horizon?.setTheme(dark.value);lagoonWorld?.setTheme(dark.value);livingQuarters?.setTheme(dark.value);workWing?.setTheme(dark.value);rooftop?.setTheme(dark.value);explorer?.setTheme(dark.value);architecture.setTheme(dark.value); lighting.setTheme(dark.value);works?.setTheme(dark.value);expansion?.setTheme(dark.value);atmosphere?.setTheme(dark.value);threshold?.setTheme(dark.value);origin?.setTheme(dark.value);coaster?.setTheme(dark.value);
   renderer.toneMappingExposure = dark.value ? 1.12 : 1.0;
-  needsRender = true; renderer.shadowMap.needsUpdate = true;
+  needsRender = true;
 }
 watch(flightText,value=>{flightScene?.setLocale(value.name);needsRender=true;});
 watch([freeInput,buildOpen,skyfallBusy],([value,building,falling])=>{look?.setEnabled(value||building||falling);if(!value){candidate.value=false;actionable.value=false;}},{flush:'sync'});
@@ -783,7 +777,7 @@ onMounted(() => {
     scene = new T.Scene();
     renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio, innerWidth < 650 ? 1.35 : 1.65));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+    renderer.shadowMap.enabled = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
     renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.06; renderer.outputColorSpace = T.SRGBColorSpace;
     const canvas = renderer.domElement; canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', c.value.canvas);
     host.value!.appendChild(canvas);
@@ -815,7 +809,6 @@ onMounted(() => {
     if(horizon)aerial.addRoute(horizon.transit.route,3.8);
     flight=createFlight(aerial.move,aerial.support);
     jumping=createJump(architecture.solids); remotePickSolids=threshold.worldSolids;const remoteSolids=new Set(remotePickSolids);hallPickSolids=architecture.solids.filter(m=>!remoteSolids.has(m)); collide = createCollision(hallPickSolids,'player-hall'); applyTheme();
-    if (innerWidth < 650) lighting.sun.shadow.mapSize.set(1024, 1024);
     journey = createJourney(camera, architecture, next => { state.value = next; if (next === 'arrival' && camera.position.distanceTo(spawn) < .1) { mechanism.close(performance.now()); } });
     journey.setReduced(reduced.value);
     look = createLook(camera, canvas, {
