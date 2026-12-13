@@ -137,7 +137,42 @@ function toggleOverview(){if(guardDune())return;studio?.close();if(!ready.value|
 const flightText=computed(()=>({en:{title:'Flight movement',keys:'Optional: WASD move · Shift boost · R upright · drag to look',touch:'Optional movement · drag to look',upright:'Upright'},de:{title:'Flugbewegung',keys:'Optional: WASD bewegen · Umschalt schneller · R aufrichten · Ziehen zum Umsehen',touch:'Optionale Bewegung · Ziehen zum Umsehen',upright:'Aufrichten'},ru:{title:'Управление полётом',keys:'По желанию: WASD движение · Shift ускорение · R выровнять · обзор перетаскиванием',touch:'Движение по желанию · обзор перетаскиванием',upright:'Выровнять'}}[lang.value]));
 const localePath=useLocalePath(),portalNear=ref(false),portalNotice=ref(''),worldTransition=ref(false);
 const portalText=computed(()=>worldPortalCopy[lang.value]);let worldPortal:ReturnType<typeof createWorldPortal>|undefined;
-async function enterLegacy(){if(worldTransition.value||!portalNear.value||!ready.value||riding.value||guardDune())return;if(physicalObjects.held||studio?.held||world?.home?.domestic.carried||world?.home?.activities.held){portalNotice.value=portalText.value.held;return;}worldTransition.value=true;look?.setEnabled(false);releasePointer();await new Promise(resolve=>setTimeout(resolve,reduced.value?0:450));await navigateTo({path:localePath('/arrival-lab'),query:{worldPortal:'keter'}});}
+const router = useRouter();
+let portalTimer: ReturnType<typeof setTimeout> | undefined;
+let disposed = false;
+let runFrame: FrameRequestCallback | undefined;
+function stopLoop() {
+ cancelAnimationFrame(raf);
+ raf = 0;
+}
+function startLoop() {
+ if (raf || !runFrame || disposed || worldTransition.value || document.hidden) return;
+ previous = 0;
+ diagnostics?.reset();
+ raf = requestAnimationFrame(runFrame);
+}
+async function enterLegacy() {
+ if (worldTransition.value || !portalNear.value || !ready.value || riding.value || guardDune()) return;
+ if (physicalObjects.held || studio?.held || world?.home?.domestic.carried || world?.home?.activities.held) {
+  portalNotice.value = portalText.value.held;
+  return;
+ }
+ worldTransition.value = true;
+ look?.setEnabled(false);
+ releasePointer();
+ stopLoop();
+ portalTimer = setTimeout(async () => {
+  try {
+   if (!await router.push({ path: localePath('/arrival-lab'), query: { worldPortal: 'keter' } })) return;
+  } catch (error) {
+   console.error('Inner World portal navigation:', error);
+  }
+  if (disposed) return;
+  worldTransition.value = false;
+  resume();
+  startLoop();
+ }, reduced.value ? 0 : 450);
+}
 const flightKeys=new Set<string>();
 function steerFlight(){passenger.steer(Number(flightKeys.has('KeyD'))-Number(flightKeys.has('KeyA')),Number(flightKeys.has('KeyW'))-Number(flightKeys.has('KeyS')),flightKeys.has('ShiftLeft')||flightKeys.has('ShiftRight'));}
 function key(e:KeyboardEvent){
@@ -208,8 +243,13 @@ onMounted(()=>{
  window.addEventListener('keyup',upBall,true);canvas.addEventListener('pointerdown',downBall,true);canvas.addEventListener('pointermove',aimBall,true);window.addEventListener('pointerup',releaseBall,true);window.addEventListener('pointercancel',pointerCancelBall,true);window.addEventListener('blur',cancelBall);document.addEventListener('visibilitychange',hiddenBall);
  removers.push(()=>{endBasketballAim();window.removeEventListener('keyup',upBall,true);canvas.removeEventListener('pointerdown',downBall,true);canvas.removeEventListener('pointermove',aimBall,true);window.removeEventListener('pointerup',releaseBall,true);window.removeEventListener('pointercancel',pointerCancelBall,true);window.removeEventListener('blur',cancelBall);document.removeEventListener('visibilitychange',hiddenBall);});
  if(world.home)lightState.value={...world.home.activities.state};ready.value=true;
- const frame=(now:number)=>{
- raf=requestAnimationFrame(frame);const dt=Math.min(.05,previous?(now-previous)/1000:0);previous=now;if(document.hidden){diagnostics?.reset();return;}elapsed+=dt;diagnostics?.beginFrame(now);diagnostics?.phase('movement');
+ const visibility = () => { if (document.hidden) stopLoop(); else startLoop(); };
+ document.addEventListener('visibilitychange', visibility);
+ removers.push(() => document.removeEventListener('visibilitychange', visibility));
+ runFrame = function frame(now: number) {
+ raf = 0;
+ if (disposed || worldTransition.value || document.hidden) return;
+ raf=requestAnimationFrame(frame);const dt=Math.min(.05,previous?(now-previous)/1000:0);previous=now;elapsed+=dt;diagnostics?.beginFrame(now);diagnostics?.phase('movement');
  if(passenger.active){const arrived=passenger.update(dt,camera,reduced.value);if(arrived){jump.reset();current.value=arrived;persistDiscovery(arrived);riding.value=false;destination.value=undefined;syncLook();look?.setEnabled(!map.value);if(!map.value)renderer?.domElement.focus({preventScroll:true});}}
  else if(!worldTransition.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){look!.update(dt,reduced.value);const delta=look!.movement(dt,jump.airborne).delta;if(current.value==='chokhmah'&&Math.abs(camera.position.x-studio!.root.position.x)<5&&Math.abs(camera.position.z-studio!.root.position.z)<4.2)delta.multiplyScalar(.46).clampLength(0,3.4*dt);const next=camera.position.clone().add(delta);let floorEye=world!.home?.nearby(camera.position)&&current.value==='tiferet'?world!.home.floorEye(camera.position,jump.offset):1.65;
  const dune=world!.home?.dune;
@@ -232,10 +272,10 @@ onMounted(()=>{
  family?.update(elapsed*1000,dt,reduced.value,camera.position,current.value==='tiferet'&&!riding.value);
  mango?.update(dt,reduced.value,camera.position,family?.people.map(p=>p.person.position)||[],current.value==='tiferet'&&!riding.value);
  diagnostics?.phase('transport');world!.lightstream.setTravelSpeed(passenger.active?passenger.speed:1);world!.lightstream.setPointScale(renderer!.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)));world!.update(elapsed,current.value,camera.position,passenger.route?.id,passenger.destination,reduced.value,passenger.progress,visuals?.config.quality);diagnostics?.phase('atmosphere');firmament!.update(elapsed,reduced.value,camera.position);studio!.update(dt,elapsed,current.value,reduced.value,!world!.home?.dune.held&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value);visuals?.update(camera.position);if(!studio!.renderEditor())renderer!.render(scene,camera);diagnostics?.endFrame(now,'tree-preview');
- };raf=requestAnimationFrame(frame);
+ };startLoop();
  }catch(error){failed.value=true;console.error('Tree preview initialization failed',error);cleanup();}
 });
-function cleanup(){clearTimeout(duneNoticeTimer);worldPortal?.dispose();visuals?.dispose();cancelAnimationFrame(raf);removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();studio?.dispose();world?.dispose();physicalObjects.clear();firmament?.dispose();renderer?.dispose();renderer?.domElement.remove();}
+function cleanup(){if(disposed)return;disposed=true;stopLoop();runFrame=undefined;clearTimeout(portalTimer);clearTimeout(duneNoticeTimer);worldPortal?.dispose();visuals?.dispose();removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();studio?.dispose();world?.dispose();physicalObjects.clear();firmament?.dispose();renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
 onBeforeUnmount(cleanup);
 </script>
 <template>

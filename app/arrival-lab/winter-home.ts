@@ -6,7 +6,7 @@ export function createWinterHome(parent:T.Group,solids:T.Mesh[]){
  const root=new T.Group();root.name='Vilensky Home · winter holidays';parent.add(root);
  const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),colliders:T.Mesh[]=[];
  const material=(color:string,emissive=false)=>{const m=new T.MeshStandardMaterial({color,roughness:.72,metalness:emissive?.15:0,emissive:emissive?color:0,emissiveIntensity:emissive?1.1:0});materials.add(m);return m;};
- const pine=material('#315c50'),tips=material('#577b68'),brass=material('#c8a46b'),ivory=material('#f1e8d5'),blue=material('#698da9'),berry=material('#9f5159'),glow=material('#ffd28a',true),wood=material('#8b6950');
+ const pine=material('#315c50'),brass=material('#c8a46b'),ivory=material('#f1e8d5'),blue=material('#698da9'),berry=material('#9f5159'),glow=material('#ffd28a',true),wood=material('#8b6950');
  const cube=new T.BoxGeometry(1,1,1),ball=new T.SphereGeometry(1,10,7),cylinder=new T.CylinderGeometry(1,1,1,10);[cube,ball,cylinder].forEach(g=>geometries.add(g));
  const add=(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1)=>{geometries.add(g);const o=new T.Mesh(g,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.userData.noCollision=true;root.add(o);return o;};
  const box=(w:number,h:number,d:number,x:number,y:number,z:number,m:T.Material)=>add(cube,m,x,y,z,w,h,d);
@@ -54,20 +54,6 @@ export function createWinterHome(parent:T.Group,solids:T.Mesh[]){
  add(cylinder,brass,100.4,3.46,23.5,.018,.30,.018);
  const starMaterial=material('#f2d394',true);starMaterial.side=T.DoubleSide;add(new T.ShapeGeometry(star),starMaterial,100.4,3.65,23.5);
  for(let i=0;i<3;i++){box(.38+i*.08,.28+i*.06,.35,99.7+i*.5,.14+i*.03,22.75,i%2?blue:berry);box(.045,.29+i*.06,.36,99.7+i*.5,.145+i*.03,22.75,ivory);}
- // Hanukkiah: eight equal candle holders plus a clearly raised central shamash.
- const hanukkiah=new T.Group();hanukkiah.name='Hanukkah · nine-light hanukkiah';root.add(hanukkiah);
- solid(box(2.3,.12,.85,68.1,.86,24.3,wood));for(const x of [67.15,69.05])box(.12,.8,.6,x,.4,24.3,wood);
- const part=(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{const o=add(g,m,x,y,z,sx,sy,sz);hanukkiah.attach(o);return o;};
- part(cube,brass,68.1,.985,24.3,1.7,.13,.22);part(cylinder,brass,68.1,1.13,24.3,.055,.32,.055);
- for(let i=0;i<9;i++){
-  const x=67.3+i*.2,h=i===4?.48:.29;
-  part(cylinder,brass,x,1.02+h/2,24.3,.025,h,.025);
-  part(cylinder,brass,x,1.02+h,24.3,.065,.05,.065);
-  const candle=part(cylinder,i%2?blue:ivory,x,1.18+h,24.3,.035,.28,.035);candle.name=i===4?'Shamash':'Hanukkah candle';
-  const flame=part(ball,glow,x,1.35+h,24.3,.028,.065,.028);flame.name='Warm candle flame';
- }
- // A pair of small dreidels, away from the movement corridor.
- for(const x of [67.35,68.85]){const d=box(.16,.20,.16,x,1.03,24.55,blue);d.rotation.y=Math.PI/4;add(cylinder,brass,x,1.17,24.55,.025,.10,.025);}
  // Snow stays on outdoor canopy/roof tops, never on the indoor walking floor.
  box(5.1,.07,6.1,62.5,5.39,19,ivory);
  for(const [x,w,z] of [[82,36,0],[84,38,38]])box(w!,.07,.7,x!,5.40,z!,ivory);

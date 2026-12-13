@@ -144,14 +144,14 @@ test('nearby adults face each other for a bounded conversational pause',()=>{
  }finally{family.dispose();}
 });
 
-test('winter dressing batches shared decorations, keeps nine candle flames, and disposes resources and collision entries',()=>{
+test('winter dressing batches shared decorations, keeps the Christmas lights, and disposes resources and collision entries',()=>{
  const scene=new T.Scene(),parent=new T.Group();scene.add(parent);const solids=[];
  const winter=module('./winter-home.ts').createWinterHome(parent,solids);
- const geometries=new Set(),materials=new Set();let draws=0,flameVertices=0;
- winter.root.traverse(o=>{if(o.isMesh){draws++;geometries.add(o.geometry);materials.add(o.material);if(!o.isInstancedMesh&&o.material.emissiveIntensity===1.1&&o.material.color.getHexString()==='ffd28a')flameVertices+=o.geometry.attributes.position.count;}});
+ const geometries=new Set(),materials=new Set();let draws=0,bulbs=0;
+ winter.root.traverse(o=>{if(o.isMesh){draws++;geometries.add(o.geometry);materials.add(o.material);if(o.isInstancedMesh&&o.material.emissiveIntensity===1.1)bulbs+=o.count;}});
  assert(draws<20,'decorations remain batched');
- const sphere=new T.SphereGeometry(1,10,7);assert.equal(flameVertices,9*sphere.index.count);sphere.dispose();
- assert.equal(solids.length,3);assert.equal(winter.root.getObjectByName('Hanukkah · nine-light hanukkiah').type,'Group');
+ assert.equal(bulbs,126);
+ assert.equal(solids.length,2);assert.equal(winter.root.getObjectByName('Hanukkah · nine-light hanukkiah'),undefined);
  let released=0;for(const g of geometries)g.addEventListener('dispose',()=>released++);for(const m of materials)m.addEventListener('dispose',()=>released++);
  winter.dispose();assert.equal(released,geometries.size+materials.size);assert.equal(parent.children.length,0);assert.equal(solids.length,0);
 });

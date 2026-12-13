@@ -40,3 +40,44 @@ test('sparse p95 is unavailable; rendering outside handler is separate; inherite
   d.dispose();assert.equal(Object.hasOwn(object,'updateMatrixWorld'),false);
  }finally{console.table=table;}
 });
+
+test('Arrival view culling preserves nearby content and restores layers after a failed render', () => {
+ const {createArrivalRender}=load('arrival-render',()=>T);
+ const scene=new T.Scene(), camera=new T.PerspectiveCamera(65,1,.08,4000);
+ const geometry=new T.BoxGeometry(1,1,1),material=new T.MeshBasicMaterial();
+ const near=new T.Mesh(geometry,material),far=new T.Mesh(geometry,material),shadow=new T.Mesh(geometry,material);
+ near.position.z=-10;
+ far.position.z=-1000;
+ shadow.position.z=-1000;
+ shadow.castShadow=true;
+ const outside=new T.PointLight(0xffffff,1,10),overlap=new T.PointLight(0xffffff,1,15);
+ outside.position.set(100,0,-10);
+ overlap.position.set(15,0,-10);
+ scene.add(near,far,shadow,outside,overlap);
+ const objects=[near,far,shadow,outside,overlap];
+ let masks;
+ const renderer={
+  domElement:{width:500,height:500},
+  render(){
+   scene.updateMatrixWorld();
+   camera.updateMatrixWorld();
+   scene.onBeforeRender(renderer,scene,camera,null);
+   masks=objects.map(object=>object.layers.mask);
+   throw Error('render failed');
+  },
+ };
+ const view=createArrivalRender(renderer,scene,camera);
+ try {
+  assert.throws(()=>view.render(),/render failed/);
+  assert.deepEqual(masks,[1,1,1,0,1]);
+  assert.throws(()=>view.render(true),/render failed/);
+  assert.deepEqual(masks,[1,0,1,0,1]);
+  assert.deepEqual(objects.map(object=>object.layers.mask),[1,1,1,1,1]);
+  assert.throws(()=>renderer.render(),/render failed/);
+  assert.deepEqual(masks,[1,1,1,1,1]);
+ } finally {
+  view.dispose();
+  geometry.dispose();
+  material.dispose();
+ }
+});

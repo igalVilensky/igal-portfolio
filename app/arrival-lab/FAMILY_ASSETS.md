@@ -35,12 +35,12 @@ The siblings periodically meet for a short shared running circuit, then return t
 independent exploration. Conversations interrupt play and hold navigation safely.
 Adults can face nearby family during short pauses. There is no separate AI loop.
 
-`winter-home.ts` adds Hanukkah and Christmas dressing to the existing home.
-The hanukkiah has eight equal candles and a raised central shamash. Tree lights and
+`winter-home.ts` adds Christmas and winter dressing to the existing home.
+Tree lights and
 overhead bulbs are instanced, with slow shader-based twinkling. The tree uses
 clustered boughs, a continuous spiral garland and a restrained ornament palette.
 Other small decorations are merged by material. Reduced motion freezes twinkling.
-Only the tree base/trunk and console join collision. Snow stays on exterior roofs.
+Only the tree base and trunk join collision. Snow stays on exterior roofs.
 The home owns seasonal resource disposal; no extra shadow lights or particle loops
 are introduced. Seasonal dressing is always present, rather than date-controlled.
 
