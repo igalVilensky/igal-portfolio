@@ -34,13 +34,13 @@ test('atlas, world and boarding consume the shared registry; locale routes retai
  const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');for(const file of ['./TreeMap.vue','./world.ts','./boarding.ts','./lightstream.ts']){const source=read(file);assert.match(source,/\broutes\b/);assert.match(source,/from ['"]\.\/topology['"]/);}
  const vue=read('./TreePreview.client.vue');assert.match(vue,/await setLocale\(language\)/);assert.match(vue,/destinationLabel/);assert.ok(vue.indexOf('eligibility().accepted){board();return;}')<vue.indexOf('studio?.act()'),'station activation precedes held placement');assert.doesNotMatch(vue,/Lightstream ·|text\.ride\+' '/);assert.match(read('../../pages/arrival-lab-tree-preview.vue'),/key:'inner-world'/);assert.doesNotMatch(read('./TreeMap.vue'),/\.letter|\.hebrew/); // no extra Hebrew names or path metadata in atlas
 });
-test('world interaction boards before held placement, preserving basketball ownership',()=>{
+test('world interaction boards before held placement, preserving Dune ownership',()=>{
  const vue=readFileSync(new URL('./TreePreview.client.vue',import.meta.url),'utf8'),source=vue.slice(vue.indexOf('function interact('),vue.indexOf('function homeRecovery('));
  // The actual component dispatch function with a held creation and eligible station.
- let boards=0,placements=0,dunePrompts=0;const no={value:false},world={home:{activities:{held:false},dune:{held:false}}};
- const scope={playgroundFree:()=>false,portalNear:no,studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,duneActions:{value:[]},toggleDune:()=>dunePrompts++,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
- const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.dune.held=true;fn();assert.equal(dunePrompts,1);assert.equal(boards,1);world.home.dune.held=false;world.home.activities.held=true;fn();assert.equal(boards,1);assert.equal(placements,0);
- scope.eligibility=()=>({accepted:false});world.home.activities.held=false;new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope))();assert.equal(placements,1);
+ let boards=0,placements=0,dunePrompts=0;const no={value:false},world={home:{dune:{held:false}}};
+ const scope={family:undefined,playgroundFree:()=>false,portalNear:no,studioModal:no,map:no,settings:no,overview:no,riding:no,inspection:no,activePerson:no,ready:{value:true},world,duneActions:{value:[]},toggleDune:()=>dunePrompts++,eligibility:()=>({accepted:true}),board:()=>boards++,studio:{act:()=>{placements++;return true;}}};
+ const fn=new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope));fn();assert.equal(boards,1);assert.equal(placements,0);world.home.dune.held=true;fn();assert.equal(dunePrompts,1);assert.equal(boards,1);world.home.dune.held=false;
+ scope.eligibility=()=>({accepted:false});new Function(...Object.keys(scope),`return (${source})`)(...Object.values(scope))();assert.equal(placements,1);
 });
 test('boarding mouths stay separate while straight routes may intersect',()=>{
  for(const island of islands){const anchors=Object.values(island.stations).map(p=>new T.Vector3(...p));for(let a=0;a<anchors.length;a++)for(let b=a+1;b<anchors.length;b++)assert.ok(anchors[a].distanceTo(anchors[b])>12,`${island.id}: distinct boarding regions`);}

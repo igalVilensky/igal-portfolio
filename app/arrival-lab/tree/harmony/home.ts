@@ -1,7 +1,6 @@
 import {createTerrarium} from './terrarium';
 import {surfaceTexture,standardMaterial} from '../visual-foundation';
 import {createDomestic} from './domestic';
-import {createActivities} from './activities';
 import {createPlayground} from './playground';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -10,7 +9,7 @@ import {homeRooms,homeCopy,photoAssets,personNames,upperHeight,stair,localSuppor
 import type {Locale} from '../topology';
 
 type Obstacle={bounds:T.Box3;mesh:T.Mesh};
-export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|'blocks';position:T.Vector3;person?:PersonId;status?:'loading'|'ready'|'unavailable';mesh:T.Object3D;}
+export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|'blocks'|'curtains';position:T.Vector3;person?:PersonId;status?:'loading'|'ready'|'unavailable';mesh:T.Object3D;}
 export interface PhotoLoader {load:(url:string,onLoad:(texture:T.Texture)=>void,onError:()=>void)=>void;}
 export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoLoader}={}){
  const root=new T.Group();root.name='Tiferet · House of Harmony';parent.add(root);
@@ -55,6 +54,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  // Z toward the room). No update, collision, light or transparency owner.
  const windowTreatments=new T.Group();windowTreatments.name='Harmony · window treatments';exterior.add(windowTreatments);
  const treatmentWindows:{room:string;x:number;z:number;y:number;width:number;sill:number;head:number;side:boolean;style:string}[]=[];
+ const curtains=new Map<string,{closed:boolean;panels:T.Group[];fill?:T.PointLight;brightness:number}>();
  const treatmentParts=new Map<T.Material,T.BufferGeometry[]>();
  const treatmentFabric=new Map<string,T.MeshStandardMaterial>();
  function fabric(color:string,pattern='weave'){
@@ -62,13 +62,18 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   m=material(color,.94);m.side=T.DoubleSide;
   // Small deterministic woven color map; motifs repeat with the fabric UVs.
   const size=128,data=new Uint8Array(size*size*4),base=new T.Color(color).getRGB(new T.Color(),T.SRGBColorSpace),gold=new T.Color('#d7b35c').getRGB(new T.Color(),T.SRGBColorSpace);
+  const carInk=new T.Color('#243b48').getRGB(new T.Color(),T.SRGBColorSpace);
   for(let py=0;py<size;py++)for(let px=0;px<size;px++){
    const x=(px%64)/64,y=(py%64)/64,dx=x-.5,dy=y-.48;
-   let motif=false;
+   let motif=false,carDetail=false;
    if(pattern==='cipher'){
     const triangle=y>.16&&y<.78&&(Math.abs(Math.abs(dx)-(.78-y)*.48)<.025||y>.745&&Math.abs(dx)<.3);
     const eye=Math.abs((dx/.13)**2+(dy/.065)**2-1)<.25||Math.abs(dx)<.018&&Math.abs(dy)<.06;
     motif=triangle||eye||(Math.abs(dx)<.018&&y>.09&&y<.14);
+   }else if(pattern==='cars'){
+    const wheels=Math.hypot(dx-.21,y-.62)<.065||Math.hypot(dx+.21,y-.62)<.065;
+    motif=(y>.42&&y<.60&&Math.abs(dx)<.32)||(y>.29&&y<.43&&Math.abs(dx)<.20)||wheels;
+    carDetail=wheels||(y>.32&&y<.42&&Math.abs(dx)<.16&&Math.abs(dx)>.018);
    }else if(pattern==='confetti'){
     motif=(Math.abs(dx)+Math.abs(dy)<.19)||(x<.13&&y>.74&&y<.81);
    }else if(pattern==='petals'){
@@ -76,16 +81,16 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
     motif=Math.abs(r-(.14+.055*Math.cos(angle*5)))<.025||Math.abs(dx+.28)<.012&&y>.6;
    }else if(pattern==='stripe')motif=px%32<3;
    const weave=1+(((px%3===0?1:0)+(py%3===0?1:0))-.7)*.035;
-   const c=motif?gold:base,i=(py*size+px)*4;data[i]=Math.min(255,c.r*255*weave);data[i+1]=Math.min(255,c.g*255*weave);data[i+2]=Math.min(255,c.b*255*weave);data[i+3]=255;
+   const c=carDetail?carInk:motif?gold:base,i=(py*size+px)*4;data[i]=Math.min(255,c.r*255*weave);data[i+1]=Math.min(255,c.g*255*weave);data[i+2]=Math.min(255,c.b*255*weave);data[i+3]=255;
   }
-  const map=new T.DataTexture(data,size,size);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=2;map.needsUpdate=true;textures.add(map);m.map=map;m.color.set('#ffffff');treatmentFabric.set(key,m);return m;
+  const map=new T.DataTexture(data,size,size);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=2;map.needsUpdate=true;textures.add(map);m.map=map;if(pattern==='cipher'){m.emissiveMap=map;m.emissive.set('#ffe5a0');m.emissiveIntensity=.32;}m.color.set('#ffffff');treatmentFabric.set(key,m);return m;
  }
  function treatmentPart(g:T.BufferGeometry,m:T.Material,frame:T.Matrix4){g.applyMatrix4(frame);const parts=treatmentParts.get(m)||[];parts.push(g);treatmentParts.set(m,parts);}
  function dressWindow(room:string,x:number,z:number,width:number,y:number,side=false,sill=.85,head=3.5,override?:string){
   const styles:Record<string,[string,string,string]>={
    family:['curtain','#d8c6ab','weave'],reflection:['curtain','#c4b8aa','weave'],
    'shared-bedroom':['curtain','#baa69e','weave'],igal:['venetian','#a88860','weave'],
-   nataniel:['roman','#263b59','cipher'],adriel:['roman','#6faaa2','confetti'],
+   nataniel:['roman','#263b59','cipher'],adriel:['roman','#6faaa2','cars'],
    amelia:['curtain','#a7b3bd','petals'],play:['roman','#b6c4a4','confetti'],
    bath:['roller','#e1dccc','weave'],washroom:['roller','#c6d3cc','weave'],
    courtyard:['roman','#c6bea6','stripe'],hall:['roman','#c6bea6','stripe'],loft:['roller','#c6b997','weave']};
@@ -97,6 +102,17 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   function piece(w:number,h:number,d:number,px:number,py:number,pz:number,m:T.Material){const g=new T.BoxGeometry(w,h,d);g.translate(px,py,pz);treatmentPart(g,m,frame);}
   // Mounts stay inside the existing reveal and do not bridge partition walls.
   const span=width-.26,top=head+.12;
+  const interactive=room==='nataniel'||room==='adriel';
+  if(interactive){
+   let state=curtains.get(room);if(!state){state={closed:false,panels:[],brightness:7};curtains.set(room,state);}
+   const panel=new T.Group();panel.name=room+' · adjustable blind';panel.matrix.copy(frame);panel.matrixAutoUpdate=false;windowTreatments.add(panel);
+   const fabricGroup=new T.Group();fabricGroup.position.y=head;panel.add(fabricGroup);state.panels.push(fabricGroup);
+   const h=head-sill-.07,g=ownGeometry(new T.PlaneGeometry(span,h,12,1)),a=g.getAttribute('position');
+   for(let i=0;i<a.count;i++)a.setXYZ(i,a.getX(i),a.getY(i)-h/2,.11+Math.cos(i*Math.PI/3)*.018);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*span/.65,uv.getY(i)*h/.65);g.computeVertexNormals();
+   if(cloth instanceof T.MeshStandardMaterial&&cloth.map)cloth.map.repeat.y=.25;
+   const blind=new T.Mesh(g,cloth);blind.userData={home:true,noCollision:true};fabricGroup.add(blind);fabricGroup.scale.y=.25;
+   piece(span,.065,.065,0,top,.26,wood);return;
+  }
   piece(span,.065,.065,0,top,.26,wood);
   for(const end of [-1,1])piece(.07,.12,.17,end*(span/2-.08),top,.23,bronze);
   function folded(w:number,h:number,px:number,py:number,depth:number,folds:number){
@@ -312,9 +328,10 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
 
  // Domestic furniture vocabulary. Every substantial piece has body-height collision.
  function rug(x:number,z:number,w:number,d:number,y=0,m:T.Material=sage){round(w,.025,d,x,y+.018,z,linen);round(w-.16,.028,d-.16,x,y+.02,z,m);for(const dz of [-d/2+.14,d/2-.14])box(w-.28,.008,.035,x,y+.039,z+dz,cream);}
- function bed(x:number,z:number,w:number,y=0,m:T.Material=sage){round(w,.38,2.25,x,y+.19,z,oak,true);round(w-.1,.23,2.18,x,y+.49,z,cream,true);round(w-.12,.12,1.3,x,y+.65,z+.3,m);round(w-.3,.16,.55,x,y+.68,z-.7,cream);round(w,1.05,.15,x,y+.52,z-1.18,m,true);for(const dx of [-w*.23,w*.23])round(w*.38,.15,.44,x+dx,y+.76,z-.72,linen);for(let j=0;j<5;j++)box(w-.18,.018,.018,x,y+.72,z+.05+j*.19,linen);for(const dx of [-w/2+.12,w/2-.12])box(.08,.14,.08,x+dx,y+.07,z+.88,endgrain);}
+ function bed(x:number,z:number,w:number,y=0,m:T.Material=sage,reverse=false){const start=interior.children.length;round(w,.38,2.25,x,y+.19,z,oak,true);round(w-.1,.23,2.18,x,y+.49,z,cream,true);round(w-.12,.12,1.3,x,y+.65,z+.3,m);round(w-.3,.16,.55,x,y+.68,z-.7,cream);round(w,1.05,.15,x,y+.52,z-1.18,m,true);for(const dx of [-w*.23,w*.23])round(w*.38,.15,.44,x+dx,y+.76,z-.72,linen);for(let j=0;j<5;j++)box(w-.18,.018,.018,x,y+.72,z+.05+j*.19,linen);for(const dx of [-w/2+.12,w/2-.12])box(.08,.14,.08,x+dx,y+.07,z+.88,endgrain);if(reverse)rotateFurniture(start,x,z,Math.PI);}
  function table(x:number,z:number,w:number,d:number,y=0,h=.78){box(w-.15,.12,d-.15,x,y+h-.12,z,endgrain);round(w,.12,d,x,y+h,z,oak,true);for(const dx of [-w/2+.18,w/2-.18])for(const dz of [-d/2+.18,d/2-.18])box(.07,h,.07,x+dx,y+h/2,z+dz,bronze);}
- function chair(x:number,z:number,y=0,m:T.Material=sage){round(1,.25,.95,x,y+.48,z,m,true);round(1,.75,.16,x,y+.9,z+.44,m,true);for(const dx of [-.4,.4])box(.065,.4,.65,x+dx,y+.2,z,oak);}
+ function rotateFurniture(start:number,x:number,z:number,angle:number){for(const piece of interior.children.slice(start)){const dx=piece.position.x-x,dz=piece.position.z-z;piece.position.set(x+dx*Math.cos(angle)+dz*Math.sin(angle),piece.position.y,z-dx*Math.sin(angle)+dz*Math.cos(angle));piece.rotation.y+=angle;const obstacle=obstacles.find(o=>o.mesh===piece);if(obstacle){piece.updateMatrix();obstacle.bounds.copy(obstacle.mesh.geometry.boundingBox!).applyMatrix4(piece.matrix);}}}
+ function chair(x:number,z:number,y=0,m:T.Material=sage,angle=0){const start=interior.children.length;round(1,.25,.95,x,y+.48,z,m,true);round(1,.75,.16,x,y+.9,z+.44,m,true);for(const dx of [-.4,.4])box(.065,.4,.65,x+dx,y+.2,z,oak);if(angle)rotateFurniture(start,x,z,angle);}
  function sofa(x:number,z:number,w:number,y=0,m:T.Material=sage){round(w,.4,1.45,x,y+.3,z,m,true);round(w,.8,.23,x,y+.85,z+.61,m,true);for(const dx of [-w/2+.15,w/2-.15])round(.28,.65,1.45,x+dx,y+.65,z,m,true);for(let j=0;j<3;j++)round((w-.65)/3-.04,.15,1.05,x+(j-1)*(w-.65)/3,y+.55,z-.04,m);for(const dx of [-w/2+.24,w/2-.24])box(.09,.14,.9,x+dx,y+.07,z,endgrain);for(const dx of [-w*.22,w*.22])round(.65,.55,.2,x+dx,y+.8,z+.38,cream);}
  function shelf(x:number,z:number,w:number,y=0,m:T.Material=oak){box(w,2.5,.08,x,y+1.25,z-.18,m,true);for(const dx of [-w/2+.04,w/2-.04])box(.08,2.5,.5,x+dx,y+1.25,z,m,true);for(const yy of [.3,.95,1.6,2.25]){box(w-.12,.065,.6,x,y+yy,z+.1,cream);for(let j=0;j<Math.floor(w*3);j++)box(.14,.38+(j%3)*.08,.23,x-w/2+.22+j*.27,y+yy+.25,z+.31,[sage,clay,blue,cream][j%4]!);}}
  function lamp(x:number,z:number,y=0){object(disc,bronze,x,y+.04,z,.3,.08,.3);box(.045,1.65,.045,x,y+.87,z,bronze);object(disc,cream,x,y+1.78,z,.4,.38,.4);object(disc,glow,x,y+1.58,z,.35,.025,.35);}
@@ -358,7 +375,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  // Existing refrigerator footprint, now with a visible interior and hinged front.
  box(.08,2.5,.8,15,1.25,3.7,linen,true);box(.08,2.5,.8,16.1,1.25,3.7,linen,true);box(1.2,2.5,.08,15.55,1.25,3.32,linen,true);for(const y of [.12,1.02,1.75,2.46])box(1.1,.06,.75,15.55,y,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
  round(3,.9,1.1,13.3,.45,6.8,oak,true);round(3.15,.08,1.2,13.3,.94,6.8,stone,true);
- table(14,10.7,3.2,1.6);for(const x of [13,15]){chair(x,9.3,0,linen);chair(x,12.1,0,linen);}// Fifth family place at the west end; its back faces away from the table.
+ table(14,10.7,3.2,1.6);for(const x of [13,15]){chair(x,9.3,0,linen,Math.PI);chair(x,12.1,0,linen);}// Fifth family place at the west end; its back faces away from the table.
  const endChairStart=interior.children.length;chair(11.9,10.7,0,linen);
  for(const piece of interior.children.slice(endChairStart)){const dx=piece.position.x-11.9,dz=piece.position.z-10.7;piece.position.set(11.9-dz,piece.position.y,10.7+dx);piece.rotation.y=-Math.PI/2;const obstacle=obstacles.find(o=>o.mesh===piece);if(obstacle){piece.updateMatrix();obstacle.bounds.copy(obstacle.mesh.geometry.boundingBox!).applyMatrix4(piece.matrix);}}
  pendant(14,10.7);pendant(13.3,6.8);
@@ -409,7 +426,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  photo('amelia','amelia',portraitPanel('amelia',-11.5,13.76,2.4,u,Math.PI));
 
  // Adriel: low storage, a low bed, soft textures and a small wooden play table.
- rug(11,9,9,7,u,ochre);bed(15.5,10.3,1.2,u,clay);table(11.5,9,1.7,1.1,u,.42);round(1.8,.25,1.1,8.2,u+.16,11,sage,true);wardrobe(15.5,4.2,3,u);shelf(12,13.4,2.5,u);lamp(17,11.5,u);plant(16.8,7.5,.6,interior,u);
+ rug(11,9,9,7,u,ochre);bed(15.5,10.3,1.2,u,clay,true);table(11.5,9,1.7,1.1,u,.42);round(1.8,.25,1.1,8.2,u+.16,11,sage,true);wardrobe(15.5,4.2,3,u);shelf(12,13.4,2.5,u);lamp(17,11.5,u);plant(16.8,7.5,.6,interior,u);
  for(let j=0;j<4;j++)round(.3,.3,.3,11+j*.32,u+.64,9,[oak,sage,clay,ochre][j]!);
  photo('adriel','adriel',portraitPanel('adriel',8,13.76,2.4,u,Math.PI));
 
@@ -487,6 +504,12 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  }
 
  // Adriel's gifts sit on the low bench and the wooden snowman shares the play table.
+ gift(natanielChristmas,16.3,u,-4.25,.48,.42,.45,berry,brass);
+ gift(natanielChristmas,17,u,-4.35,.42,.32,.38,blue,cream);
+ gift(natanielChristmas,16.65,u+.33,-4.35,.29,.26,.28,sage,berry);
+ // Low toy storage against the east wall, clear of the reversed bed and doorway.
+ round(.65,.65,1.6,17.1,u+.325,8.5,oak,true);
+ for(let j=0;j<3;j++){box(.5,.2,.4,17.1,u+.77,8+j*.5,[blue,clay,sage][j]!);object(disc,ink,16.82,u+.69,8+j*.5,.08,.08,.08).rotation.z=Math.PI/2;}
  gift(adrielChristmas,7.77,u+.285,11,.38,.27,.39,berry,cream);
  gift(adrielChristmas,8.27,u+.285,11.06,.40,.23,.36,blue,brass);
  gift(adrielChristmas,8.68,u+.285,10.88,.27,.34,.28,sage,berry);
@@ -549,7 +572,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   pendant(x!,z!,y!);
  }
  // Fixed room fills remain visible from windows and doors.
- for(const room of rooms){const light=new T.PointLight('#ffd6a2',7,9,2);light.position.set((room.bounds[0]+room.bounds[1])/2,houseLevels.find(l=>l.id===room.level)!.y+(room.level===2?2.25:2.9),(room.bounds[2]+room.bounds[3])/2);interior.add(light);}
+ for(const room of rooms){const light=new T.PointLight('#ffd6a2',7,9,2);light.position.set((room.bounds[0]+room.bounds[1])/2,houseLevels.find(l=>l.id===room.level)!.y+(room.level===2?2.25:2.9),(room.bounds[2]+room.bounds[3])/2);interior.add(light);const state=curtains.get(room.id);if(state)state.fill=light;}
  // Reading and circulation fill, no additional shadow maps.
  for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
  for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
@@ -557,7 +580,12 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  const domestic=createDomestic(interior);
  // Conservative foliage footprint; registered before the shared navigation graph is built.
  const treeBounds=new T.Box3(new T.Vector3(15.7,0,7.7),new T.Vector3(17.5,.28,9.5));domestic.stand.userData.noCollision=false;obstacles.push({bounds:treeBounds,mesh:domestic.stand});
- const activities=createActivities(interior,obstacles);
+ // Switches use the same E/touch dispatch and line-of-sight checks as other house targets.
+ for(const [id,x,z] of [['nataniel',15,-3.18],['adriel',8.2,3.18]] as const){
+  const plate=box(.22,.32,.055,x,upperHeight+1.25,z,cream);plate.name=id+' · curtain switch';
+  box(.08,.15,.07,x,upperHeight+1.25,z+(id==='adriel'?.04:-.04),bronze);
+  targets.push({id:'curtains-'+id,kind:'curtains',position:new T.Vector3(x,upperHeight+1.25,z),mesh:plate});
+ }
  const loader:PhotoLoader|undefined=options.photoLoader||(typeof document!=='undefined'?{load(url,onLoad,onError){new T.TextureLoader().load(url,onLoad,undefined,onError);}}:undefined);
  function loadPhotos(){if(loaded||!loader||disposed)return;loaded=true;
   for(const [person,frames] of photoFrames){loader.load(photoAssets[person],texture=>{
@@ -599,11 +627,11 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function nearest(p:T.Vector3,lang:Locale,aim?:T.Raycaster){if(!active||disposed)return undefined;toLocal(p);let best:HomeTarget|undefined,bestDistance=3.5;
   for(const t of targets){if(aim&&!aim.intersectObject(t.mesh,true).length)continue;const distance=t.position.distanceTo(local);if(distance>=bestDistance)continue;const direction=t.position.clone().sub(local).normalize(),ray=new T.Ray(local.clone(),direction),hit=new T.Vector3();const occluded=obstacles.some(({bounds})=>ray.intersectBox(bounds,hit)&&hit.distanceTo(local)<distance-.25);if(!occluded){best=t;bestDistance=distance;}}
   const prop=domestic.nearest(p,lang,aim);if(prop&&(!best||prop.position.distanceTo(p)<bestDistance)){const start=toLocal(p).clone(),end=root.worldToLocal(prop.position.clone()),ray=new T.Ray(start,end.clone().sub(start).normalize()),hit=new T.Vector3();if(!obstacles.some(({bounds,mesh})=>!prop.mesh.getObjectById(mesh.id)&&ray.intersectBox(bounds,hit)&&hit.distanceTo(start)<start.distanceTo(end)-.4))return prop;}
-  if(!best)return undefined;const c=homeCopy[lang];return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
+  if(!best)return undefined;const c=homeCopy[lang];if(best.kind==='curtains'){const closed=curtains.get(best.id.slice(9))!.closed;return {...best,title:closed?c.curtainsOpen:c.curtainsClose,body:''};}return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
  }
- function activate(id:string,camera?:T.Camera){if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
+ function activate(id:string,camera?:T.Camera){if(id.startsWith('curtains-')){const state=curtains.get(id.slice(9));if(!state)return false;state.closed=!state.closed;for(const panel of state.panels){panel.scale.y=state.closed?1:.25;const m=(panel.children[0] as T.Mesh).material as T.MeshStandardMaterial;if(m.map)m.map.repeat.y=state.closed?1:.25;}if(state.fill)state.fill.intensity=state.brightness*(state.closed?.35:1);return true;}if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=houseLevels.reduce((a,b)=>Math.abs(b.y+1.65-q.y)<Math.abs(a.y+1.65-q.y)?b:a).id;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
- function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;playground.dispose();activities.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {playground,terrarium,dragon:dune.dragon,dune,activities,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;playground.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ return {playground,terrarium,dragon:dune.dragon,dune,curtains,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

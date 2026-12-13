@@ -60,7 +60,10 @@ export function createPlayground(parent:T.Group,obstacles:{bounds:T.Box3;mesh:T.
  for(const x of [2.9,4.1]){const group=new T.Group();group.position.set(x,2.35,2.5);root.add(group);for(const dx of [-.23,.23])cyl(.014,1.75,dx,-.875,0,rope,group);box(.5,.06,.25,0,-1.75,0,yellow,false,group);box(.5,.025,.26,0,-1.79,0,sage,false,group);swings.push({group,settle:0,from:0});}
  for(const z of [1.9,3.7])box(2.4,.22,.12,-3.5,.11,z,dark,true);
  for(const x of [-4.7,-2.3])box(.12,.22,1.9,x,.11,2.8,dark,true);
- box(2.3,.08,1.7,-3.5,.09,2.8,sand);
+ const sandbox=box(2.3,.18,1.7,-3.5,.16,2.8,sand);sandbox.name='Playground · raised sand surface';
+ // Sand clears the highest promenade skin; timber trim retains the fill.
+ for(const z of [1.9,3.7])box(2.4,.08,.12,-3.5,.215,z,wood);
+ for(const x of [-4.7,-2.3])box(.12,.08,1.9,x,.215,2.8,wood);
  box(1.7,.08,.45,-.5,.46,4.1,wood,true).name='Playground · garden bench';box(1.7,.38,.07,-.5,.72,4.28,sage,true);for(const x of [-1.15,.15])box(.09,.46,.32,x,.23,4.1,dark,true);
  // Batch only non-colliding static boxes/cylinders. Collision meshes keep their real transforms.
  for(const g of [unit,cylinder])for(const m of [wood,dark,teal,sage,yellow]){const list=staticMeshes.filter(o=>o.geometry===g&&o.material===m&&o.userData.noCollision&&o!==deck);if(list.length<2)continue;const batch=new T.InstancedMesh(g,m,list.length);batch.userData.noCollision=true;list.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix);o.removeFromParent();});batch.computeBoundingSphere();root.add(batch);batches.push(batch);}

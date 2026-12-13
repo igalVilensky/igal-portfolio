@@ -17,8 +17,7 @@ arrow look and touch controls use the shared walking controller.
 `app/arrival-lab/tree/topology.ts` owns the 22 Ari definitions and derived
 geometry. Rendering, boarding, labels and atlas use the registry. Keep Hebrew
 letters internal and retain fixed landmark positions when changing station
-fans. Eligible stations own E before carried-creation placement. Preserve
-specialized basketball interactions. Switch locale through Nuxt i18n and the
+fans. Eligible stations own E before carried-creation placement. Family passengers must be put down before boarding (M9 removes basketball). Switch locale through Nuxt i18n and the
 stable Inner World page key so the scene stays mounted.
 ## Historical reference and verification limits
 

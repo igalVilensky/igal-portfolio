@@ -35,6 +35,13 @@ test('real rigs preserve anatomy, ground seated transitions and raise a connecte
    assert(Math.abs(bounds.min.y)<.015,`${id}: grounded`);
    let body;visual.root.traverse(o=>{if(o instanceof T.SkinnedMesh && o.geometry.attributes.position.count>2000)body=o;});
    assert(body);assert(body.skeleton.bones.length>50);assert(body.geometry.attributes.color);assert(body.geometry.attributes.position.count>5000);
+
+   const gaitVisual=assets.create({id,age,height,hair:'#493326',shirt:'#566878',pants:'#343d45',skin:'#dfaf91'});
+   let gaitFoot;gaitVisual.root.traverse(o=>{if(o.isBone&&o.name==='foot_l')gaitFoot=o;});
+   for(let n=0;n<20;n++)gaitVisual.update(.05,true,false,false);
+   const walk=gaitVisual.mixer._actions.find(a=>a.getClip().name==='walk');
+   walk.time=walk.getClip().duration*.10;gaitVisual.mixer.update(0);gaitVisual.root.updateMatrixWorld(true);const stanceStart=gaitFoot.getWorldPosition(new T.Vector3()).z;
+   walk.time=walk.getClip().duration*.45;gaitVisual.mixer.update(0);gaitVisual.root.updateMatrixWorld(true);assert(gaitFoot.getWorldPosition(new T.Vector3()).z<stanceStart-.08,`${id}: planted foot sweeps backward as body travels forward`);
    const thigh=body.skeleton.bones.find(b=>b.name==='thigh_l');const before=thigh.quaternion.clone();
    visual.update(.1,true,false,false);visual.update(.2,true,false,false);assert(before.angleTo(thigh.quaternion)>.01);
    const time=visual.mixer.time;visual.update(.1,true,false,false);assert(visual.mixer.time>time);
@@ -49,13 +56,13 @@ test('real rigs preserve anatomy, ground seated transitions and raise a connecte
     // Lift and release intentionally pass below the head; measure the held wave.
     if(n<14||n>32)continue;
     const shoulder=point('upperarm_r'),elbow=point('lowerarm_r'),hand=point('hand_r'),head=point('Head');wavePoints.push(hand);
-    assert(elbow.y>shoulder.y+height*.04,`${id}: upper arm rises above shoulder`);
-    assert(hand.y>head.y+height*.04,`${id}: waving hand clears head height`);
+    assert(Math.abs(elbow.y-shoulder.y)<height*.10,`${id}: relaxed upper arm stays near shoulder height`);
+    assert(hand.y>elbow.y+height*.07,`${id}: forearm raises hand above elbow`);
     assert(hand.distanceTo(head)>height*.14,`${id}: hand stays outside head`);
     assert(Math.abs(shoulder.distanceTo(elbow)-armLengths[0])<.001,`${id}: connected upper arm`);
     assert(Math.abs(elbow.distanceTo(hand)-armLengths[1])<.001,`${id}: connected forearm`);
    }
-   assert(Math.max(...wavePoints.map(p=>p.x))-Math.min(...wavePoints.map(p=>p.x))>height*.035,`${id}: visible lateral wave`);
+   assert(Math.max(...wavePoints.map(p=>p.x))-Math.min(...wavePoints.map(p=>p.x))>height*.025,`${id}: visible lateral wave`);
    visual.update(.3,false,false,false);visual.update(.3,false,false,false);visual.root.updateMatrixWorld(true);
    assert(point('hand_r').distanceTo(idleHand)<.02,`${id}: wave returns to idle`);
 

@@ -68,6 +68,7 @@ export function createChildCharacter(spec:CharacterIdentity):CharacterVisual & {
   dt=Math.min(.2,Math.max(0,dt));time+=dt;mixer.update(dt);
   gait=T.MathUtils.damp(gait,walking?1:0,10,dt);seat=T.MathUtils.damp(seat,seated,8,dt);talk=T.MathUtils.damp(talk,activity==='responding'?1:0,8,dt);
   const runPace=T.MathUtils.smoothstep(pace,1.25,1.8);const stride=2*legLength*scale*Math.sin(.30+runPace*.22)/.6;phase+=dt*(pace*.75)/stride*Math.PI*2;if(greeting&&!waving)waveTime=0;waving=greeting;waveTime+=dt;
+  if(activity==='carried'||activity==='carry-release'){gait=0;seat=seated;talk=0;waveTime=3;waving=false;}
   const wave=T.MathUtils.smoothstep(waveTime,0,.45)*(1-T.MathUtils.smoothstep(waveTime,1.75,2.4))*(reduced?.45:1);
   const run=T.MathUtils.smoothstep(pace,1.25,1.8),s=Math.sin(phase);
   for(const leg of legs){const step=(phase/(Math.PI*2)+(leg.side<0?.5:0))%1,sweep=step<.6?1-2*step/.6:-Math.cos((step-.6)/.4*Math.PI);leg.thigh.rotation.x=Math.asin(sweep*Math.sin(.30+run*.22))*gait-seat*1.05;leg.knee.rotation.x=Math.sin(Math.PI*T.MathUtils.clamp((step-.6)/.4,0,1))*(.50+run*.30)*gait+seat*1.1;}

@@ -137,8 +137,7 @@ The House of Harmony owns a `createPlayground` equipment adapter. Its update
 runs inside the existing Tree frame only. Activity translation excludes ordinary
 walking/jumping and boarding, while the existing look controller keeps camera
 orientation and desktop/touch input. Overlays, recovery and focus loss release
-activity ownership; explicit interaction has priority while attached. Carrying
-and basketball prevent equipment entry. See the [Living World integration and
+activity ownership; explicit interaction has priority while attached. Carrying a creation, domestic item, Dune or family passenger prevents equipment entry. See the [Living World integration and
 validation](M4_LIVING_WORLD.md#m61-interactive-outdoor-playground).
 
 Inactive equipment has an immediate-return update; vacated swings run only a

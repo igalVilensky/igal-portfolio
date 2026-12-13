@@ -7,7 +7,7 @@ persistence and reconstruction adapter. Register stable logical IDs and borrow
 one scene representation per ID. Place portable meshes and placement previews
 outside room visibility and cleanup groups. Keep carried objects across room
 and island transitions. Use the existing controller and interaction dispatch.
-Retain specialized basketball and domestic gameplay. Static decorations stay
+Retain domestic gameplay and the shared family-passenger carry reservation (M9 removes basketball). Static decorations stay
 static by default.
 
 Persist validated reconstruction data and a last safe placement for unstable
@@ -127,7 +127,7 @@ saving when the browser denies storage or exhausts quota.
 3. Use world coordinates in metadata, explicitly adapting any local scene frame.
    Keep last-safe transforms separate from held/moving presentation transforms.
 4. Share pickup/carry input ownership and collision/support policy. Register local
-   lamps with the visual foundation. Keep specialized basketball, domestic props,
+   lamps with the visual foundation. Keep family passengers, domestic props,
    editor tools and static decorations in their existing systems unless a specific
    integration is required and tested.
 5. Supply persistence, validation and resource disposal for the type. The current

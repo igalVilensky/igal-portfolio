@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','playground','home','plan','terrarium','activities','domestic','companion-copy']){
+for(const name of ['visual-foundation','playground','home','plan','terrarium','domestic','companion-copy']){
  const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./playground'","'./playground.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./playground'","'./playground.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,houseLevels,houseFlights,treadHeight,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
@@ -160,7 +160,7 @@ test('the shared hall, stair approaches and upper landing retain full visitor cl
  }
  const valid=new Set([...h.rooms.map(r=>r.id),'hall','bath-hall','outside','garden']);for(const d of h.doorways){assert.ok(d.width>2*playerRadius+.8);assert.ok(d.connects.every(id=>valid.has(id)));}h.dispose();
 });
-test('basketball preserves the six-cube activity, photo references and all room identities',()=>{const h=make(),before=h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),rooms=h.rooms.map(r=>[r.id,r.level,r.owners]);const cubes=h.targets.filter(t=>t.id==='play-blocks');assert.equal(cubes.length,1);const first=cubes[0].mesh,p=first.position.clone();h.activate('play-blocks');assert.ok(first.position.distanceTo(p)>0);assert.deepEqual(h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),before);assert.deepEqual(h.rooms.map(r=>[r.id,r.level,r.owners]),rooms);const camera=new T.PerspectiveCamera();camera.position.set(-8,1.65,8);h.activities.update(0,camera,true,true);assert.ok(h.activities.pickup(),'pedestal is reachable with rendered furniture');h.activities.reset();h.activate('play-blocks');assert.equal(h.targets.filter(t=>t.id==='play-blocks').length,1);h.dispose();});
+test('removing basketball preserves the six-cube activity, photo references and all room identities',()=>{const h=make(),before=h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),rooms=h.rooms.map(r=>[r.id,r.level,r.owners]);const cubes=h.targets.filter(t=>t.id==='play-blocks');assert.equal(cubes.length,1);const first=cubes[0].mesh,p=first.position.clone();h.activate('play-blocks');assert.ok(first.position.distanceTo(p)>0);assert.deepEqual(h.mounts.map(m=>[m.person,m.roomId,m.frame.userData.asset]),before);assert.deepEqual(h.rooms.map(r=>[r.id,r.level,r.owners]),rooms);h.activate('play-blocks');assert.equal(h.targets.filter(t=>t.id==='play-blocks').length,1);h.dispose();});
 
 test('procedural surfaces are deterministic, repeat at domestic scale and release once',()=>{
  const h=make(),maps=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map?.isDataTexture)maps.add(m.map);});
@@ -204,7 +204,7 @@ test('window treatments cover existing glazing with static opaque batches and ow
  assert.ok(windows.filter(w=>w.room==='nataniel').every(w=>w.style==='roman'));
  assert.ok(windows.filter(w=>w.room==='bath'||w.room==='washroom').every(w=>w.style==='roller'));
  const geometries=new Set(),materials=new Set(),textures=new Set();let triangles=0;
- assert.ok(group.children.length<=16,'material batching bounds whole-house submissions');
+ assert.ok(group.children.filter(o=>o.isMesh).length<=16,'material batching bounds whole-house submissions');
  group.traverse(o=>{assert.equal(o.isLight,undefined);assert.equal(o.castShadow,false);assert.equal(o.receiveShadow,false);if(!o.isMesh)return;
   assert.equal(o.userData.noCollision,true);assert.ok(!h.obstacles.some(b=>b.mesh===o));assert.ok(!h.targets.some(t=>t.mesh===o));
   assert.equal(o.material.transparent,false);geometries.add(o.geometry);materials.add(o.material);if(o.material.map)textures.add(o.material.map);triangles+=o.geometry.index.count/3;
@@ -263,4 +263,23 @@ test('playground anchors and seat camera survive translated and rotated world pa
 test('playground resources dispose once, no lights, shadows, loop or listeners',()=>{
  const h=make(),pg=h.playground,assets=new Set();pg.root.traverse(o=>{assert.ok(!o.isLight);assert.equal(o.castShadow,false);if(o.isInstancedMesh)assets.add(o);if(o.geometry)assets.add(o.geometry);if(o.material){assets.add(o.material);if(o.material.map)assets.add(o.material.map);}});
  const counts=new Map([...assets].map(a=>[a,0]));for(const a of assets)a.addEventListener('dispose',()=>counts.set(a,counts.get(a)+1));h.dispose();h.dispose();for(const n of counts.values())assert.equal(n,1);
+});
+
+test('bedroom switches toggle only their own opaque blinds and fixed local fill',()=>{
+ const h=make();
+ for(const id of ['nataniel','adriel']){
+  const state=h.curtains.get(id),other=h.curtains.get(id==='adriel'?'nataniel':'adriel');
+  assert.ok(state.panels.length);const baseline=state.fill.intensity;
+  const target=h.targets.find(t=>t.id==='curtains-'+id);h.update(target.position);
+  for(const lang of ['en','de','ru'])assert.equal(h.nearest(target.position,lang).title,homeCopy[lang].curtainsClose);
+  assert.equal(h.activate(target.id),true);assert.equal(state.closed,true);assert.equal(other.closed,false);
+  assert.ok(state.fill.intensity<baseline);assert.ok(state.panels.every(p=>p.scale.y===1));
+  for(const lang of ['en','de','ru'])assert.equal(h.nearest(target.position,lang).title,homeCopy[lang].curtainsOpen);
+  h.activate(target.id);assert.equal(state.fill.intensity,baseline);assert.ok(state.panels.every(p=>p.scale.y===.25));
+ }
+ const glow=h.curtains.get('nataniel').panels[0].children[0].material;assert.ok(glow.emissiveIntensity>0&&glow.emissiveMap);
+ const litter=h.domestic.litterBox;assert.ok(litter.root.position.x>=4&&litter.root.position.x<=9&&litter.root.position.z< -8);
+ assert.ok(h.canWalk(litter.approach.clone().add(new T.Vector3(0,1.65,0))),'Mango approach remains accessible');
+ const sand=h.playground.root.getObjectByName('Playground · raised sand surface');h.root.updateMatrixWorld(true);
+ assert.ok(new T.Box3().setFromObject(sand).max.y>.14,'sand clears station paving');h.dispose();
 });

@@ -180,3 +180,14 @@ test('hidden family advances activity without animating or resetting on return',
  family.update(1100,.1,false,player,true);assert(person.wait<wait);assert.equal(animations,1);
  person.visual=undefined;family.dispose();
 });
+
+test('family carrying pauses one live rig, shares hands, rejects blocked drops and resumes routes',()=>{
+ const records=new Map();const hands={held:undefined,get:id=>records.get(id),register:d=>records.set(d.id,d),pickup(id){assert.equal(this.held,undefined);this.held=id;},update:(id,d)=>Object.assign(records.get(id),d),release(){this.held=undefined;}};
+ const navigation={nodes:[[0,0,0],[4,0,0],[8,0,0],[12,0,0],[16,0,0],[1,1,0]],route:()=>[],spots:[],height:()=>0,move:(p,d)=>p.add(d),gather:[0,1],play:[],childItinerary:[],adultItinerary:[]};
+ const family=out.createFamily(new T.Scene(),[],{},navigation,hands),cam=new T.PerspectiveCamera();cam.position.set(12,1.65,1.5);
+ const p=family.people[3],uuid=p.person.uuid;assert.ok(family.pickup('nataniel',cam.position));assert.equal(hands.held,'harmony.family.nataniel');assert.equal(family.pickup('adriel',cam.position),false);
+ family.converse('nataniel');family.converse(null);family.carry(cam,.05,true);const pose=p.person.position.clone();family.update(50,.05,true,cam.position);assert.deepEqual(p.person.position,pose);assert.equal(p.state,'carried');
+ cam.position.x=30;family.carry(cam,.05,true);assert.equal(family.putDown(),false);assert.equal(family.carried,'nataniel');
+ cam.position.set(1,1.65,1);family.carry(cam,.05,true);navigation.move=()=>{};assert.equal(family.putDown(),true,'exact clear graph node needs no sweep');assert.equal(p.person.uuid,uuid);assert.equal(hands.held,undefined);assert.equal(p.node,5);assert.equal(p.seatBlend,0);
+ cam.position.copy(p.person.position).add(new T.Vector3(0,1.65,.5));assert.ok(family.pickup('nataniel',cam.position));cam.position.set(30,1.65,30);family.carry(cam,.05,true);family.recoverCarry();assert.equal(family.carried,undefined);assert.equal(hands.held,undefined);family.dispose();
+});

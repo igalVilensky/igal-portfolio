@@ -271,3 +271,12 @@ construction buffers are released after batching. No per-frame work, light,
 shadow, exposure or camera-dependent visibility behavior is added. See the
 [Living World window treatment contract](M4_LIVING_WORLD.md#m5--window-treatments)
 for styles, placement and builder ownership.
+
+## M9 room controls
+
+Nataniel and Adriel's curtain switches explicitly scale their own blind panels
+and dim their existing fixed room fill (7 → 2.45), restoring it when opened.
+This is an interaction state, independent of proximity; global exposure, sunlight,
+other rooms and M8 shadow settings remain fixed. Nataniel's patterned material
+uses its owned color map for subtle emissive accents. No new lights or updates
+are introduced. See the M9 section of the Living World guide.

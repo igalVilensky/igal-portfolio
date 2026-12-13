@@ -98,7 +98,7 @@ its scene parent. Tests also cover a translated and rotated world parent.
 walking/jumping and Lightstream boarding, while the existing look controller
 continues to handle mouse, Pointer Lock and touch look. The same controller's
 forward intent supplies W/S and the existing touch joystick. A held portable,
-Dune, domestic item or basketball prevents entry. NPC, Studio and basketball
+Dune, domestic item or family passenger prevents entry. NPC and Studio
 interaction are excluded during an activity. Map, settings, overview, language
 menu, recovery and focus loss release the activity safely; walking intent and
 jump state reset on handoff. No second controller is created. Entry chooses an
@@ -418,7 +418,7 @@ than a separate parents’ suite.
 | Shared family bedroom | Soft muted rose-taupe drapes |
 | Igal’s study/bedroom | Oak Venetian upper slats, including courtyard clerestories |
 | Nataniel | Navy Roman blinds with repeating gold triangular single-eye motifs inspired by Bill Cipher |
-| Adriel | Teal Roman blinds with gold diamond/confetti patterns |
+| Adriel | Teal Roman blinds with gold car motifs (M9) |
 | Amelia | Blue-gray floral side drapes, with raised hems beside furniture |
 | Shared playroom | Sage Roman blinds with small playful geometric motifs |
 | Both family bathrooms | Pale opaque privacy rollers on high glazing |
@@ -443,7 +443,7 @@ ownership sets and idempotent `dispose`. Shared oak and bronze remain owned by
 the house. The `Harmony · window treatments` group carries a `userData.windows`
 inventory of 72 treatment spans; these are not counts of newly created windows.
 The builder has no simulation, update method, animation, light or shadow owner.
-There is no interactive opening/closing mechanism.
+M9 adds event-driven open/close controls for Nataniel and Adriel; other treatments remain static.
 
 
 ### M5 verification
@@ -506,3 +506,151 @@ WebGL context loss, removal of the Inner World developer API and one destination
 canvas. Evidence: `/tmp/m5-teardown.json`, `/tmp/m5-interactions.json` and
 `/tmp/m5-thresholds-*.json`.
 
+
+
+## M9 — House and family polish
+
+Both children's bedrooms have a wall switch beside the door. E or the contextual
+mobile button raises/lowers all blinds belonging to that room. Only those two
+rooms have independently transformed fabric; the rest of the house retains its
+static material batches. At construction, the panel buffers and UVs are prepared
+once. Toggling changes panel scale, texture repeat and the existing fixed room
+fill between 7 and 2.45. No global lighting, shadows, additional lamps, cloth
+simulation or continuous curtain update is introduced. Nataniel's navy single-eye
+triangle design has a restrained emissive color map; Adriel's teal fabric has
+repeating cars. Curtain state is session-only and starts open.
+
+Nataniel's three gifts occupy the south-east corner beside the doorway: to the
+right when facing the east window. The terrarium, wreath, tree and design desk
+remain. Adriel's bed and collision bounds rotate 180 degrees in their existing
+footprint; low toy storage and wooden cars fill the east wall without closing
+circulation. Dining chairs on the north side now face south toward the table.
+Mango's automatic litter box moves to the west wall of the ground-floor family
+bathroom at (4.7, 0, -10.4), with its entrance facing east. Its approach/entrance
+are derived from its transform, preserving toilet behavior and cleaning safety;
+feeding, petting and toy play keep their existing owner.
+
+All five core humans— Igal, Anastasia, Amelia, Nataniel and Adriel—support carrying
+in Inner World. E/the existing contextual button still talks. F or the separate
+Pick up button reserves `harmony.family.<person>` in the shared physical-object
+registry as a nonpersistent passenger. No rig is cloned. The existing camera
+provides a horizontal forward/side attachment adapted to narrow screens; the existing seated pose provides
+a simple bent-leg carry pose. The passenger's routines, greetings, social meetings
+and locomotion pause, while other family members continue. E/Put down selects a
+nearby reachable unoccupied graph node on the same level, sweeping with existing
+house movement before release. If none is clear, the passenger remains held and
+a localized message asks the player to move. Release clears the carry reservation,
+resets seating and restarts the existing routine from that node. Recovery and
+teardown restore a safe pose. Passengers cannot board Lightstreams or fast travel;
+playground, Dune, domestic food and printed-creation pickup share hand exclusion.
+Carrying is session-only; reload restores ordinary family home positions. Legacy
+Arrival Lab does not enable carrying. This is a stylized attachment, with no IK,
+ragdoll, character physics or retargeting framework.
+
+Basketball's dedicated modules, ball/court geometry, state, simulation, input
+listeners, prompts and UI are removed. Building blocks and the remaining family
+and playground activities remain. Earlier basketball references in historical
+validation sections describe those earlier builds, not current functionality.
+
+The larger shared rig reverses its thigh stance sweep so feet move backward
+relative to a forward-moving body. Greeting bends the forearm in the arm's plane
+and uses a modest wrist wave; it no longer combines the large overhead rotation
+with forearm axial twisting. All three larger characters use this correction.
+The sandbox fill and timber lip now sit above the station paving skin. Other
+playground equipment and its finite settling jobs remain unchanged. The wider
+station-paving/wood-chip-bed overlap remains outside this small sandbox fix.
+
+English, German and Russian curtain prompts live in `homeCopy`; carry prompts
+live in `familyCarryCopy` beside the existing domestic copy. No new runtime or
+render loop, renderer, dependency, shadow map or per-frame geometry is added.
+
+
+### M9 verification and performance
+
+The final focused run passes the house, family, real-rig and topology interaction
+suites. Separate family-life, Mango/domestic, terrarium, visual-foundation,
+integration, physical-object, passenger-camera, keyboard and touch suites pass:
+13 relevant files in total. The wider Tree suite passes 20/21; its existing
+station-paving/wood-chip-bed overlap assertion still fails. It is not suppressed.
+Scoped strict TypeScript for the changed runtime modules passes. Locale
+consistency passes; the public localization audit still reports 88 violations
+in existing templates, with none reported for the changed Inner World component.
+
+Chrome keyboard checks close/open both bedrooms' curtains and cross both bedroom
+thresholds in both directions at 1.65 m standing eye height. Touch emulation at
+390 × 844 closes/opens Nataniel's curtains and closes Adriel's. Rendered captures
+show the navy emissive motifs, car fabric, gifts in the south-east corner,
+reversed bed, low toy storage, corrected dining chairs, bathroom litter box and
+exposed sandbox sand. The browser opens Nataniel's existing dialogue, picks him
+up with F, walks while holding the same UUID, and puts him down with E. Browser
+API checks pick up and release all five core family members. Touch-emulated
+Pick up/Put down buttons also reserve and clear the shared slot; the carry
+button sits above the joystick and jump controls. The Mango food-to-
+bowl sequence and playground ladder entry/exit also pass through their actual
+adapters. Browser checks observe one canvas, shadows disabled, WebGL error zero,
+and no captured runtime exceptions. Igal's forearm greeting is visually checked;
+all three larger rigs' stance direction, connected arm motion, head clearance,
+return to idle and seating are covered by the real-asset Node test.
+
+Matched local development views use 800 × 500 CSS pixels, DPR 1, low quality,
+and ANGLE/Vulkan SwiftShader Device (Subzero). Each timing window has eight
+callbacks; the first partial interval is discarded. The final window runs
+without test/build jobs, but inhabitants and shader warmup are not synchronized.
+These are sparse software-renderer observations, not physical GPU frame rates
+or proof of a performance target. No shadow maps are enabled in either sample.
+
+| View | Median callback interval ms, before → after | Draws, before → after | Triangles, before → after |
+| --- | ---: | ---: | ---: |
+| House exterior | 2416.6 → 2199.9 | 2064 → 2050 | 313,289 → 308,177 |
+| Nataniel | 950.0 → 883.4 | 443 → 451 | 160,589 → 161,025 |
+| Adriel | 1450.0 → 1366.6 | 478 → 482 | 163,617 → 161,669 |
+| Kitchen / dining | 1200.0 → 1183.3 | 403 → 401 | 150,417 → 148,041 |
+| Playground | 1433.2 → 1466.5 | 1476 → 1449 | 172,677 → 167,689 |
+
+No material frame regression appears in this short matched software sample;
+playground timing varies slightly upward while its submitted work falls.
+The two bedrooms add a small number of independently movable panel submissions.
+Physical desktop/mobile GPU, thermal behavior, long play sessions, exhaustive
+playground permutations and an uninterrupted natural-entry family playthrough
+remain unverified. Carry poses are stylized attachments without collision-aware
+limbs; put-down remains constrained to the audited house navigation graph.
+Curtain and carried-person state are intentionally not persisted.
+
+Disposable browser harnesses, screenshots, samples and logs are under `/tmp/m9-*`.
+No Git operation, dependency installation, backend change or deployment is part
+of M9.
+
+The final production build passes and prerenders 23 routes. Existing Browserslist
+age and CSS minifier warnings remain. One earlier attempt was interrupted during
+Nitro compilation while development/browser work was running; the final build
+completed with that work stopped. The final strict runtime TypeScript check and
+the carrying/real-rig rerun also pass.
+
+### M9 modified files
+
+- `app/arrival-lab/family.ts` — passenger reservation, pose following, routine
+  suspension, collision-checked graph release and recovery.
+- `app/arrival-lab/character-assets.ts`, `child-character.ts` — gait/wave corrections
+  and immediate carry/release pose handling.
+- `app/arrival-lab/tree/TreePreview.client.vue` — E/F and touch dispatch, shared
+  hands, travel guards, carry UI and basketball removal.
+- `app/arrival-lab/tree/harmony/home.ts` — curtains, room decorations, furniture
+  transforms, switches and removal of the basketball owner.
+- `app/arrival-lab/tree/harmony/plan.ts`, `companion-copy.ts` — localized prompts.
+- `app/arrival-lab/tree/harmony/domestic.ts` — bathroom litter-box transform and bounds.
+- `app/arrival-lab/tree/harmony/playground.ts` — sand surface and trim clearance.
+- `app/arrival-lab/family.test.mjs`, `character-assets.test.mjs`,
+  `tree/harmony/home.test.mjs`, `tree/topology-navigation.test.mjs`,
+  `tree/tree.test.mjs` — relevant regression checks and obsolete fixture removal.
+- Removed `app/arrival-lab/tree/harmony/activities.ts`, `activities.test.mjs`,
+  `activity-copy.ts` — exclusively basketball gameplay, tests and copy.
+- `docs/world/M4_LIVING_WORLD.md`, `WORLD_VISUAL_FOUNDATION.md`,
+  `WORLD_LIFECYCLE_AND_PERFORMANCE.md`, `WORLD_PHYSICS_AND_OBJECT_CONTINUITY.md`,
+  `TREE_OF_LIFE_TOPOLOGY_AND_NAVIGATION.md` — current subsystem contracts and M9 evidence.
+
+A final smoke check against the built production server also opens/closes
+Adriel's curtains, carries Nataniel in the final narrow-screen attachment and
+releases him with the shared slot cleared. Its capture shows the greeting stopped
+and the carried child centered in the phone viewport. It reports one canvas,
+shadows disabled, no WebGL error and no captured runtime exception. Temporary
+preview/browser processes were stopped after verification.

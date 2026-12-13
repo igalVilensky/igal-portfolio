@@ -148,7 +148,7 @@ export async function loadCharacterAssets() {
       // Constant-speed stance sweep; the return step eases through toe-off and landing.
       const step=(t+(side<0?.5:0))%1;
       const sweep=step<.6?1-2*step/.6:-Math.cos((step-.6)/.4*Math.PI);
-      if(bone.startsWith('thigh')&&gait)x=Math.asin(sweep*Math.sin(run?.60:.31));
+      if(bone.startsWith('thigh')&&gait)x=-Math.asin(sweep*Math.sin(run?.60:.31));
       if(bone.startsWith('calf')&&gait)x=Math.sin(Math.PI*T.MathUtils.clamp((step-.6)/.4,0,1))*(run?1.05:.58);
       if(bone.startsWith('foot')&&gait)x=-Math.max(0,-s*side)*.14;
       if(bone==='pelvis'&&gait){y=s*.045;z=Math.cos(phase)*.018;}
@@ -157,9 +157,9 @@ export async function loadCharacterAssets() {
       if(bone==='spine_02'){x=run?.08:s*.009;y=gait?-s*.055:0;if(kind==='idle'&&child)z=s*.012;}
       if(bone==='Head'){y=gait?-s*.025:Math.sin(phase)*(child?.095:.065);x=Math.sin(phase*2)*.012;}
       if(kind==='greet'){
-       if(bone==='upperarm_r'){z=T.MathUtils.lerp(child?1.25:1.35,toddler?-1.12:child?-.85:-.72,envelope);x=-.18*envelope;}
-       if(bone==='lowerarm_r'){x=-.16;z=envelope*((toddler?-.48:-.75)+Math.sin(phase*3)*(child?.30:.24));}
-       if(bone==='hand_r'){z=Math.sin(phase*3)*.19*envelope;y=.12*envelope;}
+       if(bone==='upperarm_r'){z=T.MathUtils.lerp(1.35,.10,envelope);x=0;}
+       if(bone==='lowerarm_r'){x=-.16*(1-envelope);z=(-1.3+Math.sin(phase*3)*.24)*envelope;}
+       if(bone==='hand_r'){z=Math.sin(phase*3)*.12*envelope;y=0;}
        if(bone==='Head'){x=-.035*envelope+Math.sin(phase)*.025*envelope;y=0;}
        if(bone==='spine_02'){x=0;z=.015*envelope;}
       }
@@ -256,6 +256,8 @@ export async function loadCharacterAssets() {
    }
    return {root,mixer,height:spec.height,update(dt,walking,greeting,reduced,seated=0,seatHeight=.48,pace=1,activity='observing'){
     dt=Math.min(.2,Math.max(0,dt));
+    const carried=activity==='carried'||activity==='carry-release';
+    if(carried){gaitWeight=0;runWeight=0;talkWeight=0;waveWeight=0;greet.stop();wasGreeting=false;}
     const blend=1-Math.exp(-dt*9);
     gaitWeight=T.MathUtils.lerp(gaitWeight,walking?1:0,blend);
     runWeight=T.MathUtils.lerp(runWeight,walking?T.MathUtils.smoothstep(pace,1.2,1.7):0,blend);
