@@ -83,16 +83,15 @@ export function onMapGround(p:T.Vector3){
   const a=originBoundary[i]!,b=originBoundary[j]!;if((a[1]>p.z)!==(b[1]>p.z)&&p.x<(b[0]-a[0])*(p.z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
  }
  if(inside&&originHeight(p.x,p.z)<.2)return true;
- return worldSpaces.some(s=>!['origin','loop-vault','living-lagoon'].includes(s.id)&&p.x>=s.bounds[0]&&p.x<=s.bounds[1]&&p.z>=s.bounds[2]&&p.z<=s.bounds[3])||((p.x+182)/53)**2+((p.z-65)/43)**2<=1;
+ return worldSpaces.some(s=>!['origin','living-lagoon'].includes(s.id)&&p.x>=s.bounds[0]&&p.x<=s.bounds[1]&&p.z>=s.bounds[2]&&p.z<=s.bounds[3])||((p.x+182)/53)**2+((p.z-65)/43)**2<=1;
 }
 /** Existing memory-world lanes and return thresholds, in their own coordinate systems. */
 export function planEnvironmentExit(from:T.Vector3,environment:string,clear:(path:T.Vector3[])=>boolean){
  const v=(x:number,z:number)=>new T.Vector3(x,1.65,z);
- const end=environment==='vault'?v(400,419.8):v(0,-.2);
+ const end=v(0,-.2);
  const candidates:T.Vector3[][]=[[from.clone(),end]];
  if(environment==='sun-world')candidates.push([from.clone(),v(12.7,from.z),v(12.7,12),v(0,12),end],[from.clone(),v(12.7,26),v(12.7,12),v(0,12),end]);
  if(environment==='sun-world'&&from.x>24)for(const x of [27,43,58,73,88])candidates.push([from.clone(),v(x,from.z),v(x,33),v(12.7,33),v(12.7,12),v(0,12),end]);
  if(environment==='antipayuta')candidates.push([from.clone(),v(11.4,from.z),v(11.4,74),v(0,3),end]);
- if(environment==='vault')for(const x of [396,404])candidates.push([from.clone(),v(x,from.z),v(x,423),v(400,423),end]);
  return candidates.find(clear);
 }

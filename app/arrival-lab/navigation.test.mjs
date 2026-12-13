@@ -3,7 +3,7 @@ const cache=new Map();function load(file){const url=new URL(file,import.meta.url
 const map=load('./world-map.ts'),travel=load('./map-travel.ts');
 test('atlas projection uses actual coordinates; selection is deliberate and equipment follows its one location',()=>{
  assert.deepEqual(map.projectWorld(-220,-135),{x:0,y:0});assert.deepEqual(map.projectWorld(285,160),{x:100,y:100});assert(map.projectWorld(400,443).x>100);
- assert.equal(new Set(map.mapDestinations.map(d=>d.id)).size,map.mapDestinations.length);assert.equal(map.selectMapDestination('not-a-place'),undefined);assert.equal(map.selectMapDestination('ai-tools').names.en,'Ask Igal');assert.equal(map.selectMapDestination('loop-district').point[0],238);
+ assert.equal(new Set(map.mapDestinations.map(d=>d.id)).size,map.mapDestinations.length);assert.equal(map.selectMapDestination('not-a-place'),undefined);assert.equal(map.selectMapDestination('ai-tools').names.en,'Ask Igal');assert.equal(map.selectMapDestination('loop-district'),undefined);
  const drop=new T.Vector3(-60,1.65,70);assert(map.destinationPoint('sky-explorer',drop).equals(drop.clone().add(new T.Vector3(0,0,2))));assert(map.destinationPoint('north').equals(new T.Vector3(-12,1.65,-67)));
 });
 test('guided travel has one owner, bounded motion, cancellation, invalid input and collision interruption',()=>{
@@ -23,7 +23,7 @@ test('registered map routes validate against actual architecture from Arrival',(
  const scene=new T.Scene(),solids=[],owned=[];
  try{
   const architecture=load('./environment.ts').buildEnvironment(scene);solids.push(...architecture.solids);owned.push(architecture);
-  for(const [file,name] of [['expansion','createExpansion'],['atmosphere','createAtmosphere'],['origin','createOrigin'],['living-quarters','createLivingQuarters'],['intelligence','createIntelligence'],['work-wing','createWorkWing'],['ascent','createAscent'],['little-explorer','createLittleExplorer'],['loop-district','createLoopDistrict'],['skytube','createSkyNetwork'],['sky-coaster','createSkyCoaster'],['works/environment','createWorks'],['abyssal','createAbyssal']])owned.push(load('./'+file+'.ts')[name](scene,solids));
+  for(const [file,name] of [['expansion','createExpansion'],['atmosphere','createAtmosphere'],['origin','createOrigin'],['living-quarters','createLivingQuarters'],['intelligence','createIntelligence'],['work-wing','createWorkWing'],['ascent','createAscent'],['little-explorer','createLittleExplorer'],['sky-coaster','createSkyCoaster'],['works/environment','createWorks'],['abyssal','createAbyssal']])owned.push(load('./'+file+'.ts')[name](scene,solids));
   owned.push(load('./activity-environments.ts').createActivityEnvironments(scene));
   const mechanism=load('./mechanics.ts').createMechanism(architecture.wall);mechanism.activate(0);mechanism.update(2000,false);const origin=owned[3];origin.welcome();for(let i=0;i<100;i++)origin.update(.05,true,new T.Vector3(12,1.65,62),true,true,true);
   scene.updateMatrixWorld(true);const collide=load('./collision.ts').createCollision(solids);const move=(p,d)=>{const y=p.y+d.y;collide(p,d);p.y=y;};const lagoon=load('./lagoon-model.ts');const clear=path=>travel.walkingRouteClear(path,move,travel.onMapGround);
@@ -46,12 +46,6 @@ test('memory-world travel reaches the return doorway and uses the existing trans
    const guide=travel.createMapTravel();assert(guide.start(path));for(let i=0;i<1000&&guide.ownsMotion;i++)guide.update(.05,camera.position,move);assert.equal(guide.state,'arrived');world.update(0,true,camera);assert(!world.active);assert(camera.position.z<-69);
   }finally{world.dispose();}
  }
-});
-test('Impossible House travel uses the real paired return threshold',()=>{
- const scene=new T.Scene(),solids=[],world=load('./loop-district.ts').createLoopDistrict(scene,solids),camera=new T.PerspectiveCamera();
- try{world.activate('impossible-house');camera.position.set(249,1.65,41);world.update(1,true,camera);camera.position.z=39.7;world.update(0,true,camera);assert(world.active);camera.position.set(400,1.65,435);world.update(0,true,camera);scene.updateMatrixWorld(true);
- const move=(p,d)=>world.move(p,d),path=travel.planEnvironmentExit(camera.position,'vault',p=>travel.walkingRouteClear(p,move));assert(path);const guide=travel.createMapTravel();guide.start(path);for(let i=0;i<1000&&guide.ownsMotion;i++)guide.update(.05,camera.position,move);assert.equal(guide.state,'arrived');world.update(0,true,camera);assert(!world.active);assert(Math.abs(camera.position.x-249)<.1);
- }finally{world.dispose();}
 });
 test('one physical flight rig follows valid ground placements without duplicating station equipment',()=>{
  const doc=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})};const scene=new T.Scene(),camera=new T.PerspectiveCamera(),visual=load('./flight-scene.ts').createFlightScene(scene,camera);

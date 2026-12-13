@@ -17,7 +17,7 @@ async function prepare(name){
  await mkdir(dirname(join(dir,name)),{recursive:true});
  await writeFile(join(dir,name+'.mjs'),code.replace(/from ['"](\.\/[^'"]+)['"]/g,"from '$1.mjs'"));
 }
-for(const name of ['atmosphere','skytube','lagoon','sky-coaster','expansion','living-quarters','two-secrets','lagoon-model','creation-yard','carryables','print-model','impossible-threshold'])await prepare(name);
+for(const name of ['atmosphere','lagoon','sky-coaster','expansion','living-quarters','two-secrets','lagoon-model','creation-yard','carryables','print-model','impossible-threshold'])await prepare(name);
 const load=name=>import(join(dir,name+'.mjs'));
 const savedDocument=globalThis.document,savedStorage=globalThis.localStorage;
 const canvas=()=>({width:0,height:0,getContext:()=>({fillRect(){},fillText(){},clearRect(){}})});
@@ -37,14 +37,6 @@ test('office, atrium and domestic windows have real thickness, open sightlines a
    assert(ray.intersectObjects(solids,false).length>0,'retained sill blocks falls');
   }
  }finally{wing.dispose();home.dispose();globalThis.document=savedDocument;}
-});
-test('orbital planes require the correct configuration, reveal over time and reset deterministically',async()=>{
- const {createCelestialAlignment}=await load('two-secrets');const state=createCelestialAlignment();
- assert.equal(state.turn(-1),false);assert.equal(state.turn(NaN),false);
- for(let i=0;i<3;i++)for(let j=0;j<=i;j++)assert(state.turn(i));
- assert.equal(state.phase,'revealing');assert.equal(state.turn(0),false);
- for(let i=0;i<31;i++)state.update(.1);assert.equal(state.phase,'observing');assert.equal(state.progress,1);
- state.reset();assert.equal(state.phase,'tuning');assert.deepEqual(state.planes,[0,0,0]);assert.equal(state.progress,0);
 });
 test('all marine lanes stay submerged, east of the dry tube, above corals and away from the pearl',async()=>{
  const {marineRoute,marinePositionValid,inTunnel,lagoon}=await load('lagoon-model');
@@ -120,8 +112,8 @@ test('hidden lagoon and atmosphere skip presentation buffers and resume without 
  }finally{lagoon.dispose();engine.dispose();globalThis.document=savedDocument;globalThis.matchMedia=previousMedia;}
 });
 test('ride owners release instancing resources on disposal',async()=>{
- const {createSkyCoaster}=await load('sky-coaster'),{createSkyNetwork}=await load('skytube');
- for(const create of [createSkyCoaster,createSkyNetwork]){
+ const {createSkyCoaster}=await load('sky-coaster');
+ for(const create of [createSkyCoaster]){
   const scene=new T.Scene(),ride=create(scene,[]);let owned=0,released=0;
   scene.traverse(o=>{if(o instanceof T.InstancedMesh){owned++;o.addEventListener('dispose',()=>released++);}});
   assert(owned>0);ride.dispose();assert.equal(released,owned);

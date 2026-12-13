@@ -6,7 +6,7 @@ import * as T from 'three';
 const load=name=>{const exports={};new Function('require','exports',ts.transpileModule(readFileSync(new URL(`./${name}.ts`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(()=>T,exports);return exports;};
 const {traversalOwner,canStartTraversal}=load('traversal');
 test('every traversal owner blocks a second activation; release permits walking without position changes',()=>{
- for(const owner of ['flight','skyfall','horizon','skytube','coaster','secret','guided','portal','swim']){
+ for(const owner of ['flight','skyfall','horizon','coaster','secret','guided','portal','swim']){
   assert.equal(traversalOwner({[owner]:true}),owner);assert.equal(canStartTraversal({[owner]:true}),false);
  }
  assert.equal(canStartTraversal({},true),false);assert.equal(canStartTraversal({}),true);assert.equal(traversalOwner({}),'walk');

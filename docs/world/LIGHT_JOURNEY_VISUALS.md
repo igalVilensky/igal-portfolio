@@ -4,6 +4,17 @@
 
 # M3.3 — Light journey visuals
 
+## M7 passenger visuals
+
+Automatic travel retains distance-aware acceleration and deceleration. The
+camera stays on the route centerline, and journey flow follows the automatic
+velocity profile. The optional boost, lateral drift, bank, and relative look
+controls described in older milestones have been removed. The M2 foreign-stream
+mask still clips shells, ribbons, and particle footprints inside the active route
+while retaining its transparency. The existing per-route developer tuning
+continues to apply to automatic travel and stream appearance.
+
+
 ## Maintenance contract
 
 Use the five shared families and authoritative route curves and frames. Physical

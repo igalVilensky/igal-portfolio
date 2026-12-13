@@ -30,7 +30,7 @@ test('connected nonduplicated graph and continuous safe station endpoints',()=>{
 });
 test('bidirectional passenger ownership, monotonic easing, stable arrival and release',()=>{
  let last=0;for(let n=0;n<=100;n++){assert.ok(progress(n/100)>=last);last=progress(n/100);}
- for(const r of routes)for(const reverse of [false,true]){const p=createPassenger(),camera=new T.PerspectiveCamera(),from=reverse?r.to:r.from,to=reverse?r.from:r.to;camera.position.copy(reverse?r.end:r.start);assert.equal(p.owner,'walk');assert.ok(p.start(r,from,camera));assert.equal(p.owner,'skytube');assert.equal(p.start(r,from,camera),false);
+ for(const r of routes)for(const reverse of [false,true]){const p=createPassenger(),camera=new T.PerspectiveCamera(),from=reverse?r.to:r.from,to=reverse?r.from:r.to;camera.position.copy(reverse?r.end:r.start);assert.equal(p.owner,'walk');assert.ok(p.start(r,from,camera));assert.equal(p.owner,'lightstream');assert.equal(p.start(r,from,camera),false);
  let arrived;for(let n=0;n<3000&&!arrived;n++)arrived=p.update(.05,camera,false);assert.equal(arrived,to);assert.equal(p.owner,'walk');assert.ok(camera.position.distanceTo(reverse?r.start:r.end)<1e-8);assert.ok(Math.abs(new T.Euler().setFromQuaternion(camera.quaternion,'YXZ').z)<1e-8);}
  const p=createPassenger();p.start(routes[0],routes[0].from,new T.PerspectiveCamera());p.cancel();assert.equal(p.owner,'walk');
 });
@@ -60,7 +60,7 @@ test('all stations share truthful eligibility and accessible continuous approach
  const context={island:from,position,owner:'walk',map:false,overview:false,airborne:false,ready:true};
  const state=boardingState(context);assert.equal(state.nearest.route.id,r.id);assert.equal(state.accepted,true);assert.equal(state.destination,from===r.from?r.to:r.from);
  assert.ok(onGround(i,position,2));assert.ok(w.canWalk(position));
- for(const [patch,reason] of [[{map:true},'map-open'],[{overview:true},'overview'],[{airborne:true},'airborne'],[{owner:'skytube'},'passenger'],[{ready:false},'not-ready'],[{editing:true},'ui-focus'],[{position:position.clone().addScaledVector(direction,-10)},'outside-platform']]){const rejected=boardingState({...context,...patch});assert.equal(rejected.accepted,false);assert.equal(rejected.reason,reason);}
+ for(const [patch,reason] of [[{arrivalStation:true},'arrival-platform'],[{map:true},'map-open'],[{overview:true},'overview'],[{airborne:true},'airborne'],[{owner:'lightstream'},'passenger'],[{ready:false},'not-ready'],[{editing:true},'ui-focus'],[{position:position.clone().addScaledVector(direction,-10)},'outside-platform']]){const rejected=boardingState({...context,...patch});assert.equal(rejected.accepted,false);assert.equal(rejected.reason,reason);}
  const p=createPassenger(),c=new T.PerspectiveCamera();c.position.copy(position);assert.ok(p.start(r,from,c));const initial=c.position.clone();p.update(0,c,false);assert.ok(c.position.distanceTo(initial)<1e-10);p.update(.05,c,false);assert.ok(c.position.distanceTo(initial)<.02,'no boarding snap');assert.equal(p.start(r,from,c),false);let arrived;for(let n=0;n<3000&&!arrived;n++)arrived=p.update(.05,c,false);assert.equal(arrived,state.destination);assert.equal(p.owner,'walk');assert.ok(onGround(islandById(arrived),c.position,2));assert.ok(w.canWalk(c.position));
  }
  const start=islandById('malkhut'),a=new T.Vector3(...start.spawn),b=new T.Vector3(...start.stations['malkhut-yesod']);for(let n=0;n<=100;n++){const p=a.clone().lerp(b,n/100);assert.ok(onGround(start,p,2));assert.ok(w.canWalk(p),'spawn to station corridor is clear');}w.dispose();
@@ -79,7 +79,7 @@ test('shared jump has gravity, grounded landing, repeat protection, ceiling coll
 test('cancel releases ownership and a reduced-motion round trip remains restartable',()=>{
  const route=routes.find(r=>r.id==='malkhut-yesod'),camera=new T.PerspectiveCamera(),p=createPassenger();camera.position.copy(route.start);assert.ok(p.start(route,'malkhut',camera));p.update(.05,camera,false);p.cancel();assert.equal(p.owner,'walk');assert.equal(p.active,false);
  camera.position.copy(route.start);assert.ok(p.start(route,'malkhut',camera));let arrived;
- let previous=0;for(let n=0;n<3000&&!arrived;n++){p.look(1,-1);arrived=p.update(.05,camera,n%100<50);if(!arrived){assert.ok(p.progress>=previous&&p.progress<=1);previous=p.progress;}}assert.equal(arrived,'yesod');assert.ok(p.start(route,'yesod',camera));arrived=undefined;for(let n=0;n<3000&&!arrived;n++)arrived=p.update(.05,camera,false);assert.equal(arrived,'malkhut');assert.equal(p.owner,'walk');
+ let previous=0;for(let n=0;n<3000&&!arrived;n++){arrived=p.update(.05,camera,n%100<50);if(!arrived){assert.ok(p.progress>=previous&&p.progress<=1);previous=p.progress;}}assert.equal(arrived,'yesod');assert.ok(p.start(route,'yesod',camera));arrived=undefined;for(let n=0;n<3000&&!arrived;n++)arrived=p.update(.05,camera,false);assert.equal(arrived,'malkhut');assert.equal(p.owner,'walk');
 });
 
 test('all station corridors preserve a full walking width and landmarks retain reachable courts',async()=>{
@@ -184,4 +184,44 @@ test('straight passages keep the passenger corridor clear of fixed buildings and
   for(let j=0;j<=400;j++){const p=r.curve.getPointAt(j/400);for(const offset of [-.5,0,.5])assert.ok(w.canWalk(p.clone().addScaledVector(side,offset)),`${r.id} building clearance at ${j}/400`);}
  }
  w.dispose();
+});
+
+test('Tiferet playground is grounded, with solid fixtures and open circulation',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs'));
+ const w=createTreeWorld(new T.Scene());
+ try{
+  const {home}=w,island=islandById('tiferet');
+  const playground=home.exterior.getObjectByName('Harmony · outdoor playground');
+  const bounds=new T.Box3().setFromObject(playground);
+  assert.ok(Math.abs(bounds.min.y+.103)<.005);
+  const local=(x,z)=>home.root.localToWorld(new T.Vector3(x,1.65,z));
+  const pad=playground.getObjectByName('Playground · wood-chip bed');
+  const groundRay=new T.Raycaster(local(-8.5,26),new T.Vector3(0,-1,0));
+  const hits=groundRay.intersectObject(w.root,true);
+  assert.ok(hits.some(({object})=>object===pad));
+  assert.ok(hits.some(hit=>Math.abs(hit.point.y+.1)<1e-5),'existing terrain is directly beneath the bed');
+  for(const [x,z] of [[-11.9,25.07],[-11.2,27.5],[-5.4,28.9],[-6.4,23.45]])assert.equal(w.canWalk(local(x,z)),false);
+  for(const [a,b] of [
+   [[0,34],[0,13]], [[18,5],[21,5]], [[-2.8,20],[-2.8,33]],
+   [[-2.8,33],[-15,33]], [[-15,33],[-15,21]], [[-15,21],[-2.8,21]],
+   [[-8.7,21],[-8.7,33]],
+  ]){
+   const start=local(...a),end=local(...b),p=start.clone(),step=end.clone().sub(start).multiplyScalar(.01);
+   for(let i=0;i<100;i++){
+    p.y=w.move(p,step,'tiferet');
+    assert.ok(onGround(island,p,2)&&w.canWalk(p));
+   }
+   assert.ok(p.distanceTo(end)<.005,'walk through the approach without a detour');
+  }
+  // Check the walkable bed as well as solid clearance in the station-corridor test above.
+  for(const station of Object.values(island.stations)){
+   const end=new T.Vector3(...station),center=new T.Vector3(...island.position);
+   const lateral=end.clone().sub(center).cross(new T.Vector3(0,1,0)).normalize();
+   for(const side of [-1,0,1])for(let i=0;i<=80;i++){
+    const p=center.clone().lerp(end,i/80).addScaledVector(lateral,1.5*side);
+    const q=pad.worldToLocal(p);
+    assert.ok(q.x*q.x+q.z*q.z>1,'station paving does not cross the bed');
+   }
+  }
+ }finally{w.dispose();}
 });

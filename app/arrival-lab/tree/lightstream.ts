@@ -37,10 +37,10 @@ export function createLightstream(root:T.Group){
    }else uniforms.uIsolationLength.value=0;
   }
  }
- let previous=0,travelSpeed=1;
- return {networks,setTravelSpeed(speed:number){travelSpeed=Number.isFinite(speed)?T.MathUtils.clamp(speed,1,1.35):1;},setPointScale(scale:number){if(Number.isFinite(scale)&&scale>0)for(const n of networks)n.uniforms.uPx.value=scale;},update(time:number,current:IslandId,position:T.Vector3,activeRoute?:string,reduced=false,fraction=0,quality:'low'|'medium'|'high'='high'){
+ let previous=0;
+ return {networks,setPointScale(scale:number){if(Number.isFinite(scale)&&scale>0)for(const n of networks)n.uniforms.uPx.value=scale;},update(time:number,current:IslandId,position:T.Vector3,activeRoute?:string,reduced=false,fraction=0,quality:'low'|'medium'|'high'='high'){
  isolate(activeRoute);
  const dt=Math.min(.05,Math.max(0,time-previous));previous=time;
- for(const n of networks){n.update(dt,time,position,n.route.id===activeRoute,fraction,current===n.route.to,reduced,quality,travelSpeed);n.tier=n.route.id===activeRoute||n.uniforms.uRich.value>.1?'FULL':'DORMANT';}
+ for(const n of networks){n.update(dt,time,position,n.route.id===activeRoute,fraction,current===n.route.to,reduced,quality);n.tier=n.route.id===activeRoute||n.uniforms.uRich.value>.1?'FULL':'DORMANT';}
  },dispose(){isolate();networks.forEach(n=>n.dispose());}};
 }

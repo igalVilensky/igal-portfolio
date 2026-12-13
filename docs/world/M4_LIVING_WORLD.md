@@ -49,6 +49,31 @@ has a separate guest WC and a fifth dining place. The existing family bathrooms
 and bedrooms remain. The basement is a lit storage and workshop space, and the
 attic has timber rafters, loose storage and end glazing.
 
+## M6 outdoor playground
+
+The playground sits west of the front walk, beyond the entrance planters.
+Its roughly 11 × 9 metre wood-chip bed occupies house-local X −14 to −3 and
+Z 22 to 32. The bed follows the flat Tiferet cap at Y −0.10, outside the cellar
+opening, central approach, promenade paving and station paths. The original
+east terrace, pergola and front approach retain their placements.
+
+`harmony/home.ts` builds the static playground as a named group under the
+permanent house exterior. The low timber tower has a fixed ladder and teal
+slide, with an adjacent sandbox and a bench facing the play area. The builder
+uses the shared house box, rounded box and cylinder geometry, the house's oak,
+end grain, sage and clay finishes, and three untextured standard materials.
+Use the house collider for substantial pieces and register transforms after
+rotation. Clear aisles around and between the fixtures retain normal walking
+support from the existing house plan, including the transition back to the
+island's walking controller. The sloped slide and ladder use conservative
+house-local bounds. The fixtures are scenery with solid clearance, without
+dedicated traversal or interaction behavior.
+
+The playground receives the existing exterior light and shadows. The house
+owns its resources and detaches the entire exterior before world disposal;
+the usual house geometry and material sets dispose shared and dedicated assets
+once. The playground has no texture, light, animation or update owner of its own.
+
 ## Animals
 
 Nataniel’s terrarium uses articulated legs, neck and tail with a slow repeated

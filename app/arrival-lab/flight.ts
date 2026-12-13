@@ -6,7 +6,7 @@ export type FlightInput={x:number;z:number;vertical:number;boost:boolean};
 export function flightAllowed(s:{skyfall:boolean;passenger:boolean;guided:boolean;otherWorld:boolean;ui:boolean;water:boolean}){return !Object.values(s).some(Boolean);}
 /** Movement ownership audit (Arrival 11.12): camera.ts owns orientation/input only;
  * ArrivalChamber's translation chain owns walking/swimming/journey/other worlds.
- * SkyTube/coaster update passengers later; sculpture.update owns scripted Skyfall.
+ * Horizon Express and Cloudbreaker update passengers later; sculpture.update owns scripted Skyfall.
  * Equipped flight blocks interaction entry to those owners; airborne flight skips
  * ground movement, jump, transport constraints and portal crossing. Origin receives
  * preserveHeight. UI/visibility reset intent and momentum; no second animation loop.

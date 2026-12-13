@@ -1,5 +1,17 @@
 # M3.1 — Tree of Life topology and navigation
 
+## M7 passenger controls
+
+Lightstream travel follows the route centerline automatically. The passenger
+camera follows the tangent and levels toward the destination before handing the
+focused canvas back to walking. Existing Pointer Lock stays held during travel
+when the browser permits it. If lock is lost, the next desktop canvas click
+requests it from that gesture and consumes the click. Boarding eligibility stays
+disarmed until the player walks outside the arrival platform. Re-entering the
+platform enables normal deliberate boarding. Walking WASD, sprint, drag look,
+arrow look and touch controls use the shared walking controller.
+
+
 ## Maintenance contract
 
 `app/arrival-lab/tree/topology.ts` owns the 22 Ari definitions and derived

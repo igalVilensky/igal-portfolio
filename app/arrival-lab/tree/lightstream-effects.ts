@@ -11,7 +11,7 @@ export function streamPreset(route:Route):StreamConfig{
  return {family,colors,intensity:.9+seed*.1,particles:.8+seed*.2,complexity:.45+seed*.25,exterior:.85,journey:1,speed:.7+seed*.4};
 }
 export function journeyState(fraction:number,reverse:boolean,ramp=.2){const physical=travelProgress(fraction,ramp);return {u:reverse?1-physical:physical,direction:reverse?-1:1,velocity:travelVelocity(fraction,ramp)*(1-ramp),energy:Math.sin(Math.PI*T.MathUtils.clamp(fraction,0,1))**1.3};}
-const common=`uniform float uT,uRich,uEn,uLen,uFlow,uInt,uCamU,uDir,uPar,uLocal,uSpeed;uniform vec3 uC0,uC1;`;
+const common=`uniform float uT,uRich,uEn,uLen,uFlow,uInt,uCamU,uDir,uPar,uLocal;uniform vec3 uC0,uC1;`;
 const colorOutput=`
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
@@ -37,7 +37,7 @@ export function createStreamEffect(route:Route,section:(u:number)=>{center:T.Vec
  const samples=Array.from({length:65},(_,i)=>section(i/64));
  const data=new Float32Array(65*3*4);samples.forEach((s,i)=>[s.center,s.normal,s.binormal].forEach((v,row)=>data.set([v.x,v.y,v.z,1],(row*65+i)*4)));
  const texture=new T.DataTexture(data,65,3,T.RGBAFormat,T.FloatType);texture.needsUpdate=true;texture.minFilter=texture.magFilter=T.NearestFilter;texture.colorSpace=T.NoColorSpace;
- const uniforms={uSpeed:{value:1},uT:{value:0},uRich:{value:0},uEn:{value:0},uLen:{value:route.length},uFlow:{value:0},uInt:{value:1},uCamU:{value:0},uDir:{value:1},uPar:{value:0},uLocal:{value:0},uC0:{value:new T.Color()},uC1:{value:new T.Color()},uCurve:{value:texture},uPx:{value:500},uIsolationStart:{value:new T.Vector3()},uIsolationAxis:{value:new T.Vector3()},uIsolationLength:{value:0},uIsolationRadiusSquared:{value:radius*radius}};
+ const uniforms={uT:{value:0},uRich:{value:0},uEn:{value:0},uLen:{value:route.length},uFlow:{value:0},uInt:{value:1},uCamU:{value:0},uDir:{value:1},uPar:{value:0},uLocal:{value:0},uC0:{value:new T.Color()},uC1:{value:new T.Color()},uCurve:{value:texture},uPx:{value:500},uIsolationStart:{value:new T.Vector3()},uIsolationAxis:{value:new T.Vector3()},uIsolationLength:{value:0},uIsolationRadiusSquared:{value:radius*radius}};
  const positions:number[]=[],normals:number[]=[],bins:number[]=[],params:number[]=[],indices:number[]=[];
  for(let strand=0;strand<6;strand++)for(let j=0;j<=128;j++){
   const s=section(j/128);for(const side of [-1,1]){positions.push(...s.center.toArray());normals.push(...s.normal.toArray());bins.push(...s.binormal.toArray());params.push(j/128,strand,side,6);}
@@ -69,7 +69,7 @@ export function createStreamEffect(route:Route,section:(u:number)=>{center:T.Vec
   vPointUp = viewToStream[1] * size;
  }
  vA=q.w*(.5+.5*aS.w)*uRich*smoothstep(0.,.03,u)*(1.-smoothstep(.97,1.,u));vU=u;}`,
- `varying vec3 vPointRight,vPointUp;varying float vA,vU;void main(){float r=length((gl_PointCoord-.5)*vec2(uSpeed,1.))*2.;if(r>1.)discard;
+ `varying vec3 vPointRight,vPointUp;varying float vA,vU;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
  if (uIsolationLength > 0.) {
   vec2 offset = gl_PointCoord - .5;
   clipForeignStream(vStreamPosition + offset.x * vPointRight - offset.y * vPointUp);
@@ -79,10 +79,10 @@ export function createStreamEffect(route:Route,section:(u:number)=>{center:T.Vec
  function apply(value:Partial<StreamConfig>){const next={...config,...value};if(!(next.family in effectPatterns))throw Error('Invalid stream family');for(const key of ['intensity','particles','complexity','exterior','journey','speed'] as const)if(!Number.isFinite(next[key])||next[key]<0||next[key]>(key==='speed'?3:key==='intensity'?1.5:1))throw Error('Invalid stream '+key);if(!Array.isArray(next.colors)||next.colors.length!==2||next.colors.some(c=>!/^#[0-9a-f]{6}$/i.test(c)))throw Error('Invalid endpoint colors');const changed=next.family!==config.family;config={...next,colors:[...next.colors]};if(changed){(ribbon.material as T.Material).dispose();(particles.material as T.Material).dispose();build();}uniforms.uC0.value.set(config.colors[0]);uniforms.uC1.value.set(config.colors[1]);uniforms.uPar.value=config.family==='duality'?1:0;}
  build();apply({});let detail=0,flow=0;
  return {group,shell,ribbon,particles,uniforms,get config(){return {...config,colors:[...config.colors]};},apply,
- update(dt:number,time:number,position:T.Vector3,active:boolean,fraction:number,reverse:boolean,reduced:boolean,quality:'low'|'medium'|'high',travelSpeed=1){
+ update(dt:number,time:number,position:T.Vector3,active:boolean,fraction:number,reverse:boolean,reduced:boolean,quality:'low'|'medium'|'high'){
  let d=Infinity;for(let i=0;i<samples.length;i+=2)d=Math.min(d,position.distanceToSquared(samples[i]!.center));const near=1-T.MathUtils.smoothstep(Math.sqrt(d),12,95),state=journeyState(fraction,reverse,route.flight.ramp);
- uniforms.uSpeed.value=active&&!reduced?T.MathUtils.clamp(travelSpeed,1,1.35):1;
- const target=active?config.journey:near*.85;detail+=(target-detail)*(1-Math.exp(-dt*3));if(!reduced)flow+=dt*config.speed*(active?state.direction*(.35+state.velocity*2*uniforms.uSpeed.value):.45);uniforms.uFlow.value=flow;uniforms.uT.value=reduced?0:time*config.speed;uniforms.uRich.value=detail;uniforms.uEn.value=active?state.energy:0;uniforms.uCamU.value=state.u;uniforms.uLocal.value=active?1:0;uniforms.uDir.value=state.direction;uniforms.uInt.value=config.intensity*(config.exterior+(1-config.exterior)*Math.max(near,detail));
+ 
+ const target=active?config.journey:near*.85;detail+=(target-detail)*(1-Math.exp(-dt*3));if(!reduced)flow+=dt*config.speed*(active?state.direction*(.35+state.velocity*2):.45);uniforms.uFlow.value=flow;uniforms.uT.value=reduced?0:time*config.speed;uniforms.uRich.value=detail;uniforms.uEn.value=active?state.energy:0;uniforms.uCamU.value=state.u;uniforms.uLocal.value=active?1:0;uniforms.uDir.value=state.direction;uniforms.uInt.value=config.intensity*(config.exterior+(1-config.exterior)*Math.max(near,detail));
  const count=Math.floor((quality==='low'?192:quality==='medium'?384:768)*config.particles);pg.setDrawRange(0,Math.min(768,count));particles.visible=detail>.015&&!reduced;geo.setDrawRange(0,(detail<.015?2:2+2*Math.floor(config.complexity*2))*128*6);
  },dispose(){shellGeometry.dispose();shellMaterial.dispose();texture.dispose();geo.dispose();pg.dispose();(ribbon.material as T.Material).dispose();(particles.material as T.Material).dispose();group.removeFromParent();}};
 }

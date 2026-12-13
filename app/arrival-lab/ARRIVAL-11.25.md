@@ -1,5 +1,9 @@
 # Arrival 11.25 review handoff
 
+This is a historical milestone record. In M7 the Print Atelier entrance moved to
+the Origin promenade at (-68, 1.65, 76) when Loop District was removed.
+
+
 The three existing activities now have separate retained scene roots, local collision arrays and a single mutually exclusive owner in `activity-environments.ts`. No renderer or animation loop was added. The existing Print panel preview renderer is unchanged.
 
 ## Physical entrances

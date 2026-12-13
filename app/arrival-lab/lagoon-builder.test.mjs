@@ -8,7 +8,7 @@ import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'arrival-lagoon-'));
 after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../node_modules',import.meta.url).pathname,join(temp,'node_modules'),'dir');
-for(const name of ['npc-passenger','star-geography','lagoon-model','lagoon-copy','lagoon','builder-model','creation-yard','collision','origin','sky-coaster','skytube','geography','camera','spaces','print-lab','print-model']){
+for(const name of ['npc-passenger','star-geography','lagoon-model','lagoon-copy','lagoon','builder-model','creation-yard','collision','origin','sky-coaster','camera','spaces','print-lab','print-model']){
  const source=await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8');
  const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/from '(\.\/[^']+)'/g,"from '$1.mjs'");
  await writeFile(join(temp,`${name}.mjs`),js);
@@ -102,14 +102,14 @@ test('builder scene edits individual pieces, restores saved content and releases
 });
 
 test('expansion architecture clears existing transport paths and bearing masts',async()=>{
- const {createSkyCoaster}=await import(join(temp,'sky-coaster.mjs'));const {createSkyRoute,createScenicRoute}=await import(join(temp,'skytube.mjs'));
+ const {createSkyCoaster}=await import(join(temp,'sky-coaster.mjs'));
  const {createLagoon}=await import(join(temp,'lagoon.mjs'));
  const prev=globalThis.document;globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},fillText(){}})})};
  const scene=new T.Scene(),solids=[];const world=createLagoon(scene,solids),coaster=createSkyCoaster(scene,[]);globalThis.document=prev;
  try{
  world.registerSupports(coaster.root);scene.updateMatrixWorld(true);const bounds=[];world.root.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&m.visible)bounds.push([m,new T.Box3().setFromObject(m)]);});
  const triangle=new T.Triangle(),q=new T.Vector3();
- for(const [name,route,radius] of [['tube',createSkyRoute(),3.4],['scenic',createScenicRoute(),3.4],['coaster',coaster.route,4.5]]){
+ for(const [name,route,radius] of [['coaster',coaster.route,4.5]]){
   const length=route.getLength();for(let d=0;d<length;d+=2){const point=route.getPointAt(d/length);if(point.x> -125||point.z<20||point.z>158)continue;
    for(const [mesh,b] of bounds){if(b.distanceToPoint(point)>radius)continue;const g=mesh.geometry,position=g.attributes.position,index=g.index;
     for(let i=0;i<(index?index.count:position.count);i+=3){for(const [v,k] of [[triangle.a,0],[triangle.b,1],[triangle.c,2]])v.fromBufferAttribute(position,index?index.getX(i+k):i+k).applyMatrix4(mesh.matrixWorld);triangle.closestPointToPoint(point,q);assert.ok(q.distanceTo(point)>=radius,`${name} intersects expansion at ${point.toArray()}`);}

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {createCollision} from './collision';
 export const activityEntrances = [
  {id:'creation-yard',names:{en:'Creation Studio',de:'Kreativstudio',ru:'Студия творчества'},point:[-82,1.65,62],lookAt:[-82,2,59],spawn:[-166,1.65,118]},
- {id:'print-lab',names:{en:'Print Atelier',de:'Druckatelier',ru:'Печатная мастерская'},point:[267,1.65,65],lookAt:[267,2,62],spawn:[-60,1.65,61]},
+ {id:'print-lab',names:{en:'Print Atelier',de:'Druckatelier',ru:'Печатная мастерская'},point:[-68,1.65,76],lookAt:[-68,2,73],spawn:[-60,1.65,61]},
  {id:'living-lagoon',names:{en:'Living Lagoon',de:'Lebendige Lagune',ru:'Живая лагуна'},point:[-120,1.65,62],lookAt:[-123,2,62],spawn:[-134,1.65,62]},
 ] as const;
 export function onLagoonTerrace(x:number,z:number){return ((x+182)/53)**2+((z-65)/43)**2<=1||(x>=-132&&x<=-107&&Math.abs(z-62)<=3);}

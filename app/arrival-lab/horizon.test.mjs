@@ -17,10 +17,10 @@ test('hexagram has six convex points, six recesses, no crossing edges and finite
  const area=Math.abs(T.ShapeUtils.area(shape.getPoints())),tri=T.ShapeUtils.triangulateShape(shape.getPoints(),[]);let sum=0;for(const [a,b,c] of tri)sum+=Math.abs(cross(p[a],p[b],p[c]))/2;assert(Math.abs(sum-area)<1e-6);g.dispose();
 });
 test('existing mainland building bounds and circulation remain supported without coordinate edits',()=>{
- const skip=new Set(['print-lab','origin','living-lagoon','creation-yard','loop-vault','loop-district','skybridge']);
+ const skip=new Set(['print-lab','origin','living-lagoon','creation-yard']);
  for(const s of spaces.worldSpaces.filter(s=>!skip.has(s.id))){for(const x of [s.bounds[0],s.bounds[1]])for(const z of [s.bounds[2],s.bounds[3]])assert(geo.containsGround(geo.starBoundary,x,z,1),`${s.id} ${x},${z}`);}
  for(const [x,z] of [[-104,72],[-104,62],[12,115],[54,112],[-58,92],[-8,91],[76,48],[84,48],[0,158]])assert(geo.containsGround(geo.starBoundary,x,z,1));
- const preserved={arrival:[5,1.65,17],'living-quarters':[76,1.65,19],'living-works':[22,1.65,-87],'print-lab':[267,1.65,65],'living-lagoon':[-120,1.65,62],'creation-yard':[-82,1.65,62],'loop-district':[238,1.65,58]};
+ const preserved={arrival:[5,1.65,17],'living-quarters':[76,1.65,19],'living-works':[22,1.65,-87],'print-lab':[-68,1.65,76],'living-lagoon':[-120,1.65,62],'creation-yard':[-82,1.65,62]};
  for(const [id,point] of Object.entries(preserved))assert.deepEqual(spaces.worldSpaces.find(s=>s.id===id).anchor,point);
  for(let i=0;i<360;i++){const a=i*Math.PI/180;assert(!geo.containsGround(geo.starBoundary,-170+32*Math.cos(a),65+27*Math.sin(a)),'basin must remain open');}
 });
@@ -53,15 +53,15 @@ test('scene disposal releases each owned resource exactly once and removes regis
  try{const scene=new T.Scene(),solids=[],h=load('./horizon-scene.ts').createHorizonScene(scene,solids),resources=new Set(),counts=new Map();h.root.traverse(o=>{if(o.geometry)resources.add(o.geometry);for(const m of [o.material].flat().filter(Boolean)){resources.add(m);if(m.map)resources.add(m.map);}});for(const r of resources)r.addEventListener('dispose',()=>counts.set(r,(counts.get(r)||0)+1));assert(solids.length>0);h.dispose();h.dispose();assert.equal(h.root.parent,null);assert.equal(solids.length,0);for(const r of resources)assert.equal(counts.get(r),1);assert(!h.transit.ownsPassenger);}finally{globalThis.document=original;}
 });
 
-test('Horizon Express corridor clears existing coaster, service tube and scenic tube trajectories',()=>{
- const scene=new T.Scene(),sky=load('./skytube.ts').createSkyNetwork(scene,[]),coaster=load('./sky-coaster.ts').createSkyCoaster(scene,[]);
+test('Horizon Express corridor clears the Cloudbreaker trajectory',()=>{
+ const scene=new T.Scene(),coaster=load('./sky-coaster.ts').createSkyCoaster(scene,[]);
  try{const express=transport.createHorizonRoute().getSpacedPoints(1100);
- for(const [name,curve,radius] of [['coaster',coaster.route,7.5],['tube',sky.transport.route,7],['scenic',sky.scenic.route,7]]){
+ for(const [name,curve,radius] of [['coaster',coaster.route,7.5]]){
   let min=Infinity,where;const other=curve.getSpacedPoints(Math.ceil(curve.getLength()/2));
   for(const p of express)for(const q of other){const d=p.distanceTo(q);if(d<min){min=d;where=[p.toArray(),q.toArray()];}}
   assert(min>radius,`${name}: ${min} at ${JSON.stringify(where)}`);
  }
- }finally{sky.dispose();coaster.dispose();}
+ }finally{coaster.dispose();}
 });
 
 test('terminal launch slots, observation furniture and outpost structures clear the capsule envelope',()=>{

@@ -14,7 +14,7 @@ export function createLook(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
   const keys = new Set<string>();
   const velocity = new T.Vector3();
   let analogX=0, analogZ=0, sprint=false;
-  const reset=()=>{keys.clear();velocity.set(0,0,0);analogX=analogZ=0;sprint=false;verticalAnalog=0;dragging=false;pointers.clear();multiple=false;};
+  const reset=()=>{keys.clear();velocity.set(0,0,0);analogX=analogZ=0;sprint=false;verticalAnalog=0;dragging=false;for(const id of pointers)if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);pointers.clear();multiple=false;};
   let yaw = .0574, pitch = .0855, targetYaw = yaw, targetPitch = pitch;
   let enabled = true, climbing=false, swimming=false, flying=false, verticalAnalog=0;
   let dragging = false, distance = 0, lastX = 0, lastY = 0, multiple = false;
@@ -93,7 +93,7 @@ export function createLook(camera: T.PerspectiveCamera, canvas: HTMLCanvasElemen
   listen(window,'blur',reset as EventListener);
   listen(document,'visibilitychange',reset as EventListener);
   return {
-    setEnabled(value: boolean) { enabled = value; reset(); if(!value && document.pointerLockElement===canvas)document.exitPointerLock(); },
+    setEnabled(value: boolean, keepPointerLock = false) { enabled = value; reset(); if(!value && !keepPointerLock && document.pointerLockElement===canvas)document.exitPointerLock(); },
     analog(x:number,z:number,fast=false) { if(!enabled)return;analogX=x;analogZ=z;sprint=fast;if(x||z)callbacks.manual();else velocity.set(0,0,0); },
     reset,
     setFlying(value:boolean){if(flying===value)return;flying=value;reset();},

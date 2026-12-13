@@ -6,9 +6,9 @@ export const familyNodes = [
  [-20,19],[-28,19],[-32,19],[-48,19],[-57,19],[-32,24],[-32,27],[-48,24],[-48,28],[-48,14],[-48,10],[46,17],[78,23.15],[91,23.15],[-32,31.5],[79.15,6],[93,7],[-35,27],[-35,31.5],[5,8],
  [12,19],[12,38],[65,50],[35,50],[35,62],[12,62],[-35,62],[-35,90],[12,115],[35,90],[65,58],
  [80,20.5],[84,20.5],[73,21],[94,21],
- [-58,92],[-82,62],[-84.45,60],[-45,72],[-82,72],
+ [-58,92],[-82,62],[-82,72],[-45,72],
 ] as const;
-export const familyEdges = [[0,5],[1,6],[2,7],[3,8],[4,9],[5,8],[8,6],[6,9],[9,7],[5,10],[10,11],[11,12],[12,13],[13,14],[14,15],[15,16],[16,17],[17,18],[18,19],[19,20],[20,21],[19,22],[22,23],[20,24],[24,25],[20,26],[26,27],[12,28],[5,29],[7,30],[23,34],[34,35],[35,31],[1,32],[2,33],[16,36],[16,37],[37,38],[38,42],[39,40],[40,41],[41,42],[42,43],[43,44],[44,45],[45,46],[46,41],[39,47],[6,48],[48,49],[49,9],[8,50],[50,48],[9,51],[51,49],[44,52],[43,55],[55,56],[56,53],[53,54]] as const;
+export const familyEdges = [[0,5],[1,6],[2,7],[3,8],[4,9],[5,8],[8,6],[6,9],[9,7],[5,10],[10,11],[11,12],[12,13],[13,14],[14,15],[15,16],[16,17],[17,18],[18,19],[19,20],[20,21],[19,22],[22,23],[20,24],[24,25],[20,26],[26,27],[12,28],[5,29],[7,30],[23,34],[34,35],[35,31],[1,32],[2,33],[16,36],[16,37],[37,38],[38,42],[39,40],[40,41],[41,42],[42,43],[43,44],[44,45],[45,46],[46,41],[39,47],[6,48],[48,49],[49,9],[8,50],[50,48],[9,51],[51,49],[44,52],[43,55],[55,54],[54,53]] as const;
 export function familyRoute(from:number,to:number){
  return circulationRoute(from,to,familyEdges);
 }
@@ -17,9 +17,8 @@ export type ActivitySpot={node:number;room:string;activity:'observing'|'sitting'
 /** Nodes remain approach positions. Seat anchors mark hip support near the front
  * of the existing cushions (18 cm behind the front edge), leaving knees and shins beyond the slab. */
 export const familySpots:ActivitySpot[]=[
- {node:45,room:'cloud-whale-overlook',activity:'observing',facing:.43,stay:28,capacity:1},
+ {node:45,room:'origin',activity:'observing',facing:.43,stay:28,capacity:1},
  {node:52,room:'coaster',activity:'observing',facing:Math.PI,stay:8,capacity:1},
- {node:54,room:'skytube',activity:'observing',facing:Math.PI,stay:8,capacity:1},
  {node:48,room:'living-quarters',activity:'observing',facing:Math.PI/2,stay:16,capacity:1},
  {node:49,room:'living-quarters',activity:'observing',facing:-Math.PI/2,stay:18,capacity:1},
  {node:50,room:'living-quarters',activity:'observing',facing:1.2,stay:7,capacity:1},

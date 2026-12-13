@@ -82,7 +82,7 @@ export function createAscent(scene:T.Scene,solids:T.Mesh[]){
  }
  box(.12,1.1,7.6,-87,5.75,16.6,metal);
  for(const x of [-85,-74,-64])box(.22,5,.22,x,2.5,19.2,metal,false);
- // Continuous shallow skybridge incline; geometry and surface resolver share endpoints.
+ // Continuous shallow rooftop walkway incline; geometry and surface resolver share endpoints.
  const slope=Math.atan2(4,22),length=Math.hypot(22,4);
  const bridge=box(4,.45,length,-40,12.175,32,dark,false);bridge.rotation.x=-slope;
  for(const x of [-42,-38]){const rail=box(.22,1.1,length,x,12.95,32,stone);rail.rotation.x=-slope;}

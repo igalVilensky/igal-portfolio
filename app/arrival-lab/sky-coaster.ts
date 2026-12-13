@@ -1,6 +1,9 @@
 import { createNpcPassenger } from './npc-passenger';
 import * as T from 'three';
-import { skyEase, createSkyRoute, createScenicRoute } from './skytube';
+function skyEase(t:number){
+ const u=T.MathUtils.clamp(t,0,1);
+ return u*u*u*(10+u*(-15+6*u));
+}
 
 /** Arc-length motion and parallel-transport frames keep rails, train and rider in sync. */
 export function createSkyCoaster(scene:T.Scene,solids:T.Mesh[]) {
@@ -12,7 +15,7 @@ export function createSkyCoaster(scene:T.Scene,solids:T.Mesh[]) {
   [-60,62,155],[-135,25,100],[-158,12,25],[-160,10,-68],
   [-137,36,-145],[-80,65,-175],[-15,76,-145],[0,65,-80],
   [0,58,-20],[40,52,20],[76,35,-15],[147,8,-38],[155,6,-5]);
- // Second real vertical loop over the eastern cloud ocean, clear of the scenic tube.
+ // Second real vertical loop over the eastern cloud ocean.
  for(let i=1;i<=24;i++){const a=i/24*Math.PI*2;points.push([155+i*.25,27-21*Math.cos(a),-5+21*Math.sin(a)]);}
  points.push([163,8,32],[164,28,80],[150,48,127],[120,35,170],
   [79,15,195],[30,10,190],[-5,22,171],[-29,25,151],
@@ -52,9 +55,8 @@ export function createSkyCoaster(scene:T.Scene,solids:T.Mesh[]) {
  const tieCount=Math.ceil(length/2),ties=new T.InstancedMesh(tieG,metal,tieCount);gs.add(tieG);root.add(ties);
  const tiePose=new T.Object3D();for(let i=0;i<tieCount;i++){const u=i*2/length;route.getPointAt(u,tiePose.position);orientation(u,tiePose.quaternion);tiePose.updateMatrix();ties.setMatrixAt(i,tiePose.matrix);}
  // Offset masts bear on the underside of the spine, never the vehicle centerline.
- // Test the whole mast and remote arm against the other occupied ride corridors.
+ // Test the whole mast against the ride corridor.
  const supportSamples=route.getSpacedPoints(Math.ceil(length/2));
- const tubeSamples=[createSkyRoute(),createScenicRoute()].flatMap(c=>c.getSpacedPoints(Math.ceil(c.getLength()/2)));
  const line=new T.Line3(),closest=new T.Vector3();
  function nearSegment(p:T.Vector3,a:T.Vector3,b:T.Vector3,r:number){line.set(a,b).closestPointToPoint(p,true,closest);return closest.distanceToSquared(p)<r*r;}
  for(let d=18;d<length;d+=72){
@@ -68,7 +70,6 @@ export function createSkyCoaster(scene:T.Scene,solids:T.Mesh[]) {
    // Keep bearing foundations outside the lagoon, its promenade and the build surface.
    if(((top.x+170)/43)**2+((top.z-65)/41)**2<1||(top.x>-192&&top.x<-140&&top.z>98&&top.z<154))continue;
    if(supportSamples.some((p,i)=>nearSegment(p,base,top,4.8)||(Math.min(Math.abs(i/(supportSamples.length-1)-u),1-Math.abs(i/(supportSamples.length-1)-u))*length>20&&nearSegment(p,bearing,top,4.8))))continue;
-   if(tubeSamples.some(p=>nearSegment(p,base,top,4.3)||nearSegment(p,bearing,top,4.3)))continue;
    box(.65,top.y-base.y,.65,top.x,(top.y+base.y)/2,top.z,metal).name='Cloudbreaker · offset bearing mast';
    box(4,.3,4,top.x,-20,top.z,metal);
    const arm=mesh(new T.CylinderGeometry(.14,.14,top.distanceTo(bearing),8),metal);arm.position.copy(top).add(bearing).multiplyScalar(.5);arm.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),bearing.clone().sub(top).normalize());arm.name='Cloudbreaker · underside bearing arm';

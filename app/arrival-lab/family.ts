@@ -108,7 +108,7 @@ export function createFamily(scene:T.Scene,solids:T.Mesh[]=[],rides:Partial<Reco
      });
      const seat=p.cycle===1||(p.cycle+index)%3===1?nearbySeats[0]:undefined;
      const child=p.spec.age<10,playing=child&&playPhase==='playing';
-     const itinerary=child?(navigation?.childItinerary||[50,28,51,42,6,39]):(navigation?.adultItinerary||[48,49,52,42,54,45,44,28]);
+     const itinerary=child?(navigation?.childItinerary||[50,28,51,42,6,39]):(navigation?.adultItinerary||[48,49,52,42,45,44,28]);
      const preferred=itinerary[(Math.floor(p.cycle/2)+index)%itinerary.length]!;
      const leader=siblings[0]!;const following=playing&&p===siblings[1];
      const node=playNodes[(following?Math.max(0,leader.playStep-1):p.playStep++)%playNodes.length]!;

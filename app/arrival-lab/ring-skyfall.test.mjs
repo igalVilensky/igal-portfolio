@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';import {join} from 'node:path';
 import ts from 'typescript';import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'ring-skyfall-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../node_modules',import.meta.url).pathname,join(temp,'node_modules'),'dir');
-for(const name of ['npc-passenger','star-geography','ring-skyfall','orbital-sculpture','child-character','winter-home','sky-coaster','skytube','collision','geography','origin','camera']){
+for(const name of ['npc-passenger','star-geography','ring-skyfall','orbital-sculpture','child-character','winter-home','sky-coaster','collision','origin','camera']){
  const code=ts.transpileModule(await readFile(new URL(`./${name}.ts`,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace(/from '(\.\/[^']+)'/g,"from '$1.mjs'");await writeFile(join(temp,name+'.mjs'),code);
 }
 const {createRingSkyfall,skyfall,brakeSeconds}=await import(join(temp,'ring-skyfall.mjs'));
@@ -52,13 +52,13 @@ test('every owned phase can safely cancel, long frames are bounded, and reduced 
 });
 
 test('skyfall column clears existing transport corridors and lands on the Origin terrace',async()=>{
- const {createSkyCoaster}=await import(join(temp,'sky-coaster.mjs'));const {createSkyRoute,createScenicRoute,createSkyNetwork}=await import(join(temp,'skytube.mjs'));const {createOrigin}=await import(join(temp,'origin.mjs'));
- const scene=new T.Scene(),coaster=createSkyCoaster(scene,[]),solids=[],origin=createOrigin(scene,solids),sky=createSkyNetwork(scene,[]),line=new T.Line3(new T.Vector3(12,1.65,115),new T.Vector3(12,320,115)),closest=new T.Vector3();
+ const {createSkyCoaster}=await import(join(temp,'sky-coaster.mjs'));const {createOrigin}=await import(join(temp,'origin.mjs'));
+ const scene=new T.Scene(),coaster=createSkyCoaster(scene,[]),solids=[],origin=createOrigin(scene,solids),line=new T.Line3(new T.Vector3(12,1.65,115),new T.Vector3(12,320,115)),closest=new T.Vector3();
  try{
-  for(const route of [coaster.route,createSkyRoute(),createScenicRoute()])for(const p of route.getSpacedPoints(Math.ceil(route.getLength()))){line.closestPointToPoint(p,true,closest);assert(closest.distanceTo(p)>5,'skyfall clears occupied ride envelope');}
-  scene.updateMatrixWorld(true);const descentRay=new T.Raycaster(new T.Vector3(12,320,115),new T.Vector3(0,-1,0),0,318);for(const root of [coaster.root,sky.transport.root,sky.scenic.root])assert.equal(descentRay.intersectObject(root,true).length,0,'fall column clears actual rails, supports and vehicles');const ray=new T.Raycaster(new T.Vector3(12,10,115),new T.Vector3(0,-1,0),0,12),hits=ray.intersectObjects(origin.root.children.filter(o=>o.isMesh),false);
+  for(const route of [coaster.route])for(const p of route.getSpacedPoints(Math.ceil(route.getLength()))){line.closestPointToPoint(p,true,closest);assert(closest.distanceTo(p)>5,'skyfall clears occupied ride envelope');}
+  scene.updateMatrixWorld(true);const descentRay=new T.Raycaster(new T.Vector3(12,320,115),new T.Vector3(0,-1,0),0,318);for(const root of [coaster.root])assert.equal(descentRay.intersectObject(root,true).length,0,'fall column clears actual rails, supports and vehicles');const ray=new T.Raycaster(new T.Vector3(12,10,115),new T.Vector3(0,-1,0),0,12),hits=ray.intersectObjects(origin.root.children.filter(o=>o.isMesh),false);
   assert(hits.some(hit=>Math.abs(hit.point.y)<.1),'landing terrace exists');
- }finally{coaster.dispose();sky.dispose();origin.dispose();}
+ }finally{coaster.dispose();origin.dispose();}
 });
 
 test('purpose-built boys have distinct child silhouettes, grounded animated feet and independent disposable resources',()=>{

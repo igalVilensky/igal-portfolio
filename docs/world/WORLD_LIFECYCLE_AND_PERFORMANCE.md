@@ -32,13 +32,21 @@ materials and quality.
 
 ## Arrival render workload
 
-`app/arrival-lab/arrival-render.ts` masks eligible objects for the main camera
-pass and restores layers afterward. From Horizon it skips qualifying distant
-meshes projected under two pixels, while keeping shadow casters, instanced and
-skinned meshes outside that rule. Finite-range, non-shadow-casting point and
-spot lights whose range spheres miss the main camera frustum are excluded from
-that pass. Portal cameras retain their own render state. Preserve silhouettes,
-collision and interactions when optimizing draw work.
+`app/arrival-lab/arrival-render.ts` indexes local lights once after scene setup. On
+the main pass it masks visible finite-range, non-shadow-casting point and spot
+lights whose range spheres miss the camera frustum. The main pass from Horizon
+also traverses visible meshes to skip qualifying mainland details projected under
+two pixels. Shadow casters, instanced and skinned meshes remain outside that rule.
+The renderer restores layers after each main pass. Portal cameras retain their own
+state. Stationary walking skips the explicit pre-collision scene matrix update. Both
+worlds size the canvas and update the camera projection before the first frame.
+
+M7 removed Loop District, its bridge and door render targets, the original SkyTube
+and Grand Scenic Loop, Adriel’s whale journey, and Nataniel’s Universe. Print
+Atelier opens from the Origin promenade at (-68, 1.65, 76). The Tidal Archive and
+Abyssal Labyrinth retain their shared transition owner in `two-secrets.ts` and
+skip its simulation when inactive. Horizon Express, Cloudbreaker, Sky Explorer,
+the North and Israel thresholds, and Living Lagoon retain their existing owners.
 
 Arrival disables continuous shadow-map updates. Outdoor sun changes request
 updates by wrapped simulation-hour movement in the world loop. Other explicit
@@ -59,6 +67,40 @@ Horizon threshold before M1 and 1,527 afterward, about a 53% reduction in that
 sample. A final repeated portal run observed one canvas and four outgoing
 context releases across four transitions. These are historical software-rendered
 observations. Physical desktop and mobile GPU performance remain unverified.
+
+## M7 performance evidence
+
+Matched local production previews used Chrome at 800 × 500 CSS pixels, DPR 1,
+with ANGLE/Vulkan on Intel UHD Graphics 620. In the last four complete stationary
+Arrival windows, the median window averaged about 42 ms per callback before M7
+and 33 ms afterward. Handler CPU fell from about 18 to 12 ms and median hardware
+GPU timer samples from the latter half fell from 15.8 to 14.4 ms. Render counters
+averaged about 624 to 619 draws and 291,137 to 241,008 triangles per handler.
+There was one main render per handler and no offscreen aperture pass at spawn.
+These totals include shadow work when submitted by Three during a render.
+The local pre-M7 build and the final M7 build both stalled for seconds at cold
+entry. A final warm renderer, one resolution and one driver do not establish
+recovery on the reported production device.
+
+At the Horizon threshold, the warm median GPU sample fell from 35.5 to 26.4 ms
+and the median window fell from roughly 1,542 to 1,335 draws. Warm callback
+intervals were roughly 72 and 71 ms. The reduced submission had little effect on
+measured threshold FPS. Cold threshold samples used the driver cache and are
+unsuitable for comparing startup.
+
+
+The Tree of Life repeat in reverse build order measured roughly 18.5 ms,
+54 FPS, 1,427 draws, and 157,672 triangles for both builds at Malkhut.
+The first matched Tree run was slower after M7. The repeat did not reproduce
+the slowdown. End-to-end timing is sensitive to the test conditions.
+
+The first two Arrival frames linked 32 programs before M7 and 20 afterward.
+Synchronous link calls are brief because the driver can defer work. Render
+submission may include compilation, resource upload, and driver waits.
+Further work should trace those waits with cold and warm runs held apart.
+Historical M1, M2 and M4 evidence captures individual milestone conditions.
+The matched M7 comparison uses the workspace build from immediately before
+the cleanup and a final M7 production build.
 
 ## Verification
 

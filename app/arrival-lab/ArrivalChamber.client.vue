@@ -30,7 +30,7 @@ async function returnInnerWorld() {
 
 import {discoveryCopy} from './discovery-copy';
 const discoveryText=computed(()=>discoveryCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
-const voyagePhase=ref('sleeping'),voyageRemote=ref(false),voyageReturning=ref(false),voyagePercent=ref(0),depthActive=ref(false);
+const depthActive=ref(false);
 import {destinationCopy} from './destination-state';
 const destinationText=computed(()=>destinationCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
 const nearbyExperience=ref(''),experienceRevision=ref(0),scoop=ref(-1);
@@ -56,11 +56,11 @@ import {horizonCopy,horizonLanguage} from './horizon-copy';
 let horizon:ReturnType<typeof createHorizonScene>|undefined;
 const horizonPassenger=ref(false),horizonPhase=ref('docked'),horizonNotice=ref('');
 const horizonText=computed(()=>horizonCopy[horizonLanguage(locale.value)]);
-function horizonAvailable(){return horizonCanBoard({passenger:!!skytube?.ownsPassenger||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,flight:!!flight?.equipped,swimming:swimmingActive.value,skyfall:skyfallBusy.value,guided:guided||!!journey?.moving,otherWorld:!!threshold?.active||!!district?.active||!!secrets?.active,builder:buildOpen.value,airborne:!!jumping?.airborne,carrying:!!carry?.held});}
+function horizonAvailable(){return horizonCanBoard({passenger:!!coaster?.ownsPassenger||!!secrets?.ownsMotion,flight:!!flight?.equipped,swimming:swimmingActive.value,skyfall:skyfallBusy.value,guided:guided||!!journey?.moving,otherWorld:!!threshold?.active||!!secrets?.active,builder:buildOpen.value,airborne:!!jumping?.airborne,carrying:!!carry?.held});}
 function cancelHorizon(){if(horizon?.transit.cancel(camera)){horizonPassenger.value=false;horizonPhase.value='docked';look?.stop();jumping?.reset();needsRender=true;}}
 import * as T from 'three';
 import {canStartTraversal, traversalOwner} from './traversal';
-function traversalState(){return {flight:!!flight?.equipped,skyfall:!!sculpture?.ownsMotion,horizon:!!horizon?.transit.ownsPassenger,skytube:!!skytube?.ownsPassenger,coaster:!!coaster?.ownsPassenger,secret:!!secrets?.ownsMotion,guided:guided||!!journey?.moving,portal:portalBusy.value,swim:swimmingActive.value};}
+function traversalState(){return {flight:!!flight?.equipped,skyfall:!!sculpture?.ownsMotion,horizon:!!horizon?.transit.ownsPassenger,coaster:!!coaster?.ownsPassenger,secret:!!secrets?.ownsMotion,guided:guided||!!journey?.moving,portal:portalBusy.value,swim:swimmingActive.value};}
 function canStartWorldTraversal(){return canStartTraversal(traversalState(),!freeInput.value||!!carry?.held||!!jumping?.airborne);}
 
 import {Map as MapIcon,MousePointer2,Scan,Settings2,LogOut,Sun,Moon,Undo2,X} from 'lucide-vue-next';
@@ -78,8 +78,8 @@ const flightPhase=ref<FlightPhase>('docked'),flightAltitude=ref(0),flightSpeed=r
 const flightText=computed(()=>flightCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en']);
 const flightEquipped=computed(()=>flightPhase.value!=='docked'&&flightPhase.value!=='dropped');
 const deviceLocation=ref({x:flightStation.x,z:flightStation.z});
-function flightPermitted(){return flightAllowed({skyfall:!!sculpture?.ownsMotion,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.busy,guided:guided||!!journey?.moving,otherWorld:!!threshold?.active||!!district?.active||!!secrets?.active,ui:!freeInput.value,water:swimmingActive.value});}
-function flightAction(){if(!flight||!freeInput.value)return;if(flight.equipped){if(!flight.unequip(camera.position,!threshold?.active&&!district?.active&&!secrets?.active&&!swimmingActive.value)){flightNotice.value=navCopy.value.dropUnsafe;return;}}else if(flight.equip(camera.position,flightPermitted())){journey.cancel();jumping?.reset();swimming.reset();}flightNotice.value='';flightPhase.value=flight.phase;look.setFlying(flight.airborne);look.stop();nextTick(()=>renderer.domElement.focus());needsRender=true;}
+function flightPermitted(){return flightAllowed({skyfall:!!sculpture?.ownsMotion,passenger:!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger||!!secrets?.busy,guided:guided||!!journey?.moving,otherWorld:!!threshold?.active||!!secrets?.active,ui:!freeInput.value,water:swimmingActive.value});}
+function flightAction(){if(!flight||!freeInput.value)return;if(flight.equipped){if(!flight.unequip(camera.position,!threshold?.active&&!secrets?.active&&!swimmingActive.value)){flightNotice.value=navCopy.value.dropUnsafe;return;}}else if(flight.equip(camera.position,flightPermitted())){journey.cancel();jumping?.reset();swimming.reset();}flightNotice.value='';flightPhase.value=flight.phase;look.setFlying(flight.airborne);look.stop();nextTick(()=>renderer.domElement.focus());needsRender=true;}
 function recoverFlight(){if(!flight?.equipped)return;flight.recover(camera.position);flightPhase.value=flight.phase;look.stop();jumping?.reset();journey.locate();flightNotice.value=flightText.value.recovered;needsRender=true;}
 
 import {createActivityEnvironments,buildCreationStudio,onLagoonTerrace,type ActivityEnvironment} from './activity-environments';
@@ -88,7 +88,7 @@ let activityLagoonSolids:T.Mesh[]=[],activityPrintSolids:T.Mesh[]=[],activityBui
 const activityActive=ref<ActivityEnvironment|null>(null),activityTransition=ref(false);let activityTransitionUntil=0;
 function activityFade(){activityTransition.value=true;activityTransitionUntil=performance.now()+450;}
 function syncActivityView(){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);look.stop();swimming.reset();look.setSwimming(false);swimmingActive.value=false;jumping?.reset();journey.locate();needsRender=true;renderer.shadowMap.needsUpdate=true;}
-function enterActivity(id:ActivityEnvironment){if(!canStartWorldTraversal()||secrets?.busy||threshold?.active||district?.active||swimmingActive.value||flight?.equipped||jumping?.airborne)return;carry?.cancel();if(activityWorlds?.enter(id,camera,true)){journey.cancel();activityFade();activityActive.value=id;syncActivityView();}}
+function enterActivity(id:ActivityEnvironment){if(!canStartWorldTraversal()||secrets?.busy||threshold?.active||swimmingActive.value||flight?.equipped||jumping?.airborne)return;carry?.cancel();if(activityWorlds?.enter(id,camera,true)){journey.cancel();activityFade();activityActive.value=id;syncActivityView();}}
 function leaveActivity(){closeBuilder();closePrintLab();carry?.cancel();if(activityWorlds?.leave(camera)){activityFade();activityActive.value=null;syncActivityView();}}
 import { createLagoon } from './lagoon';
 import { createSwimming, inExpansion, onExpansionApproach, inBasin, inTunnel, inDryMaze, inMazeAccess, mazeBlocked, dryFloor, tunnelFloor, expansionGround, waterState, motionOwner } from './lagoon-model';
@@ -121,7 +121,6 @@ import { defaultDesign, readPrints, storageKey, type PrintDesign } from './print
 import { createCarryables, carryCopy } from './carryables';
 let carry:ReturnType<typeof createCarryables>|undefined;
 let carryRevision=ref(0);
-const observatoryStatus=ref('');
 let printLab:ReturnType<typeof createPrintLab>|undefined;
 const printOpen=ref(false),printDesign=ref<PrintDesign>({...defaultDesign}),printCollection=ref<PrintDesign[]>([]),printProgress=ref<number|null>(null),printNotice=ref('');
 let printElapsed=0;
@@ -162,11 +161,11 @@ import IslandMap from './IslandMap.vue';
 const mapOpen=ref(false),mapPosition=ref({x:0,y:1.65,z:0,yaw:0}),mapEnvironment=ref('hall'),mapNotice=ref(''),mapTrip=ref('');
 const mapTravel=createMapTravel();let mapQueued='',mapReadyAt=0,mapSampleAt=0,mapReturning=false;
 const mapTurn=new T.Quaternion(),mapAngles=new T.Euler(),mapPrevious=new T.Vector3();
-function currentMapEnvironment(){if(activityWorlds?.active)return 'secret';return onHorizon(camera.position.x,camera.position.z)?'horizon':horizon?.transit.ownsPassenger?'horizon-express':secrets?.active?'secret':threshold?.active?threshold.environment:district?.active?'vault':district?.contains(camera.position)?'loop':'hall';}
+function currentMapEnvironment(){if(activityWorlds?.active)return 'secret';return onHorizon(camera.position.x,camera.position.z)?'horizon':horizon?.transit.ownsPassenger?'horizon-express':secrets?.active?'secret':threshold?.active?threshold.environment:'hall';}
 function mapSnapshot(){if(flight)deviceLocation.value={x:flight.devicePosition.x,z:flight.devicePosition.z};mapPosition.value={x:camera.position.x,y:camera.position.y,z:camera.position.z,yaw:look.yaw};mapEnvironment.value=currentMapEnvironment();}
 
 function mapMove(p:T.Vector3,d:T.Vector3){
- if(mapReturning){if(threshold?.active){threshold.move(p,d,collide);return;}if(district?.active){district.move(p,d);return;}}
+ if(mapReturning&&threshold?.active){threshold.move(p,d,collide);return;}
  const y=p.y+d.y;collide(p,d);p.y=y;
 }
 function mapRouteClear(path:T.Vector3[]){return walkingRouteClear(path,mapMove,onMapGround);}
@@ -182,10 +181,10 @@ function travelFromMap(id:string){
  }
 
  if(flight?.equipped){mapNotice.value=navCopy.value.equipment;return;}
- if(secrets?.active||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||skyfallBusy.value||swimmingActive.value||jumping?.airborne){mapNotice.value=navCopy.value.unavailable;return;}
+ if(secrets?.active||horizon?.transit.ownsPassenger||coaster?.ownsPassenger||skyfallBusy.value||swimmingActive.value||jumping?.airborne){mapNotice.value=navCopy.value.unavailable;return;}
  closeMap();journey.cancel();look.stop();releaseDockPointer();guided=true;look.setEnabled(false);mapTrip.value=id;needsRender=true;
- if(threshold?.active||district?.active){
-  mapReturning=true;scene.updateMatrixWorld(true);const environment=threshold?.active?threshold.environment:'vault';
+ if(threshold?.active){
+  mapReturning=true;scene.updateMatrixWorld(true);const environment=threshold.environment;
   const route=planEnvironmentExit(camera.position,environment,path=>walkingRouteClear(path,mapMove));
   if(!route||!mapTravel.start(route)){stopMapTravel(navCopy.value.blocked);mapOpen.value=true;mapSnapshot();}return;
  }
@@ -205,8 +204,8 @@ function updateMapTravel(now:number,dt:number){
   const dx=camera.position.x-mapPrevious.x,dz=camera.position.z-mapPrevious.z,d=selectMapDestination(mapTrip.value),end=destinationPoint(mapTrip.value,flight?.devicePosition);
   if(!reduced.value&&(dx*dx+dz*dz)>.00001){const close=!mapReturning&&end&&camera.position.distanceTo(end)<7;const aim=d?mapDestinationLook(d.id):undefined;const yaw=close&&aim?Math.atan2(camera.position.x-aim.x,camera.position.z-aim.z):Math.atan2(-dx,-dz);mapTurn.setFromEuler(mapAngles.set(0,yaw,0,'YXZ'));camera.quaternion.slerp(mapTurn,1-Math.exp(-dt*7));}
   if(result==='arrived'&&mapReturning){
-   const wasThreshold=!!threshold?.active;if(wasThreshold)threshold?.update(0,true,camera);else district?.update(0,true,camera);mapReturning=false;
-   if(threshold?.active||district?.active){stopMapTravel(navCopy.value.blocked);return;}prepareMapRoute(now);return;
+   threshold?.update(0,true,camera);mapReturning=false;
+   if(threshold?.active){stopMapTravel(navCopy.value.blocked);return;}prepareMapRoute(now);return;
   }
   if(result==='arrived'){const d=selectMapDestination(mapTrip.value);if(d){const target=camera.clone();target.lookAt(mapDestinationLook(d.id));camera.quaternion.copy(target.quaternion);}stopMapTravel();}
   else if(result==='blocked')stopMapTravel(navCopy.value.safe);
@@ -238,18 +237,12 @@ import { createJump } from './jumping';
 import { createSkyCoaster } from './sky-coaster';
 import { createTwoSecrets } from './two-secrets';
 let secrets:ReturnType<typeof createTwoSecrets>|undefined;
-const secretPassenger=ref(false),secretBusy=ref(false);
+const secretBusy=ref(false);
 let jumping:ReturnType<typeof createJump>|undefined;
 let coaster:ReturnType<typeof createSkyCoaster>|undefined;
 const coasterPassenger=ref(false);
-function requestJump(){if(activityWorlds?.active){if(activityWorlds.active==='creation-yard'&&freeInput.value)jumping?.request();return;}if(flight?.equipped){if(freeInput.value&&!swimmingActive.value)flight.takeoff();return;}if(swimmingActive.value)return;if(freeInput.value&&!guided&&!journey?.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion)jumping?.request();}
+function requestJump(){if(activityWorlds?.active){if(activityWorlds.active==='creation-yard'&&freeInput.value)jumping?.request();return;}if(flight?.equipped){if(freeInput.value&&!swimmingActive.value)flight.takeoff();return;}if(swimmingActive.value)return;if(freeInput.value&&!guided&&!journey?.moving&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.ownsMotion)jumping?.request();}
 import TouchControls from './TouchControls.vue';
-import { createSkyNetwork, skyCopy, skyStations, type TransitPhase, type StationId } from './skytube';
-let skytube:ReturnType<typeof createSkyNetwork>|undefined;
-const transitPassenger=ref(false),transitPhase=ref<TransitPhase>('docked'),transitDestination=ref<StationId>('district');
-const skyLanguage=computed(()=>locale.value==='de'||locale.value==='ru'?locale.value:'en');
-const skyText=computed(()=>skyCopy[skyLanguage.value]);
-const transitStatus=computed(()=>skyText.value[transitPhase.value]+' · '+(skytube?.serviceName==='Grand Scenic Loop'?'Grand Scenic Loop':skyStations[transitDestination.value].names[skyLanguage.value]));
 import { createAscent, accessHeight, inStairHall, ascent } from './ascent';
 let rooftop:ReturnType<typeof createAscent>|undefined;
 
@@ -259,8 +252,8 @@ const ic=computed(()=>interactionCopy[locale.value as keyof typeof interactionCo
 const touchMode=ref(false), inputReady=ref(false), candidate=ref<string|false>(false), actionable=ref(false);
 let interactables:ReturnType<typeof createInteractables>|undefined;
 const freeInput=computed(()=>!returnTransition.value&&!activityTransition.value&&inputReady.value&&!skyfallBusy.value&&!buildOpen.value&&!printOpen.value&&!mapOpen.value&&!mapTrip.value&&!activeEntity.value&&!failed.value&&!textMode.value&&!portalBusy.value&&!worksUI.value&&!worksTrip.value&&!controlsOpen.value);
-const touchVisible=computed(()=>touchMode.value&&(freeInput.value||buildOpen.value)&&!transitPassenger.value&&!coasterPassenger.value&&!horizonPassenger.value&&!secretPassenger.value&&!guided);
-const hint=computed(()=>{voyagePhase.value;voyageRemote.value;carryRevision.value;observatoryStatus.value;const cc=carryCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];if(carry?.held)return carry.valid?cc.place:cc.blocked;if(candidate.value==='carryable')return cc.pick;const id=candidate.value;if(id==='horizon:observe')return horizonText.value.observe;if(id&&id.startsWith('horizon:'))return actionable.value?(id==='horizon:cancel'?horizonText.value.cancel:id==='horizon:1'?horizonText.value.return:horizonText.value.depart)+' · '+horizonText.value.express:horizonText.value.unavailable;if(id==='sky-explorer')return flightText.value.name+' · '+flightText.value.equip;if(id==='sculpture')return ringStatus.value;if(id&&id.startsWith('activity:'))return activityEntranceName(id.slice(9))+' · '+activityEnterLabel();if(id==='creation-yard')return aquaticCopy.value.build;if(!id)return '';if(id.startsWith('atmosphere:')){const c=atmosphereCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];return c.select+' · '+c.states[Number(id.split(':')[1])];}if(id.startsWith('works:openme'))return actionable.value?getRoomCopy(locale.value).action:ic.value.approach;if(id.startsWith('secret:'))return secrets?.hint(id.slice(7),locale.value)||'';if(id==='print-lab')return actionable.value?'Print Lab · Choose / make / print':'Approach the Print Lab station';if(id.startsWith('entity:'))return encounterCopy.value.names[entityOrder.indexOf(id.slice(7) as EntityId)]+' · '+encounterCopy.value.talk;if(id.startsWith('npc:'))return (family?.people.find(p=>p.spec.id===id.slice(4))?.spec.name||'')+' · '+encounterCopy.value.talk;if(id==='coaster')return coasterPassenger.value?(({de:'Aussteigen',ru:'Выйти'} as Record<string,string>)[locale.value]||'Exit carriage'):(({de:'Sky Coaster · Einsteigen',ru:'Небесные горки · Сесть'} as Record<string,string>)[locale.value]||'Cloudbreaker · Ride coaster');if(id.startsWith('skytube:'))return !actionable.value?(skytube?.phase==='docked'?skyText.value.approach:skyText.value.unavailable):id==='skytube:exit'?skyText.value.exit:id.includes('scenic:')?'Grand Scenic Loop · '+skyText.value.board:id==='skytube:board'?'Loop District · '+skyText.value.board:skyText.value.call;if(id.startsWith('loop:'))return ({de:'Tür öffnen · hindurchgehen',ru:'Открыть дверь · пройти'} as Record<string,string>)[locale.value]||'Open door · walk through';if(!actionable.value)return (id==='key'||id==='facet')&&['activated','propagating','opening','closing'].includes(wallState.value)?ic.value.busy:ic.value.approach;return id.startsWith('explorer:')?(({de:'Berühren',ru:'Коснуться'} as Record<string,string>)[locale.value]||'Touch')+' · '+explorerCountryName(id.slice(9),locale.value):id==='origin-door'?ic.value.originDoor:id==='threshold'?ic.value.threshold:id==='key'||id==='facet'?wallState.value==='open'?ic.value.passage:ic.value.wall:id==='passage'?ic.value.passage:id==='terminal'?ic.value.terminal:id.startsWith('atmosphere:')?ic.value.atmosphere:id==='sculpture'?ic.value.sculpture:id==='works:archive'?ic.value.archive:id==='works:matrix-details'?ic.value.details:id.startsWith('works:matrix:')?ic.value.criterion:id==='works:gallery'?ic.value.gallery:ic.value.matrix;});
+const touchVisible=computed(()=>touchMode.value&&(freeInput.value||buildOpen.value)&&!coasterPassenger.value&&!horizonPassenger.value&&!guided);
+const hint=computed(()=>{carryRevision.value;const cc=carryCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];if(carry?.held)return carry.valid?cc.place:cc.blocked;if(candidate.value==='carryable')return cc.pick;const id=candidate.value;if(id==='horizon:observe')return horizonText.value.observe;if(id&&id.startsWith('horizon:'))return actionable.value?(id==='horizon:cancel'?horizonText.value.cancel:id==='horizon:1'?horizonText.value.return:horizonText.value.depart)+' · '+horizonText.value.express:horizonText.value.unavailable;if(id==='sky-explorer')return flightText.value.name+' · '+flightText.value.equip;if(id==='sculpture')return ringStatus.value;if(id&&id.startsWith('activity:'))return activityEntranceName(id.slice(9))+' · '+activityEnterLabel();if(id==='creation-yard')return aquaticCopy.value.build;if(!id)return '';if(id.startsWith('atmosphere:')){const c=atmosphereCopy[locale.value==='de'||locale.value==='ru'?locale.value:'en'];return c.select+' · '+c.states[Number(id.split(':')[1])];}if(id.startsWith('works:openme'))return actionable.value?getRoomCopy(locale.value).action:ic.value.approach;if(id.startsWith('secret:'))return secrets?.hint(id.slice(7),locale.value)||'';if(id==='print-lab')return actionable.value?'Print Lab · Choose / make / print':'Approach the Print Lab station';if(id.startsWith('entity:'))return encounterCopy.value.names[entityOrder.indexOf(id.slice(7) as EntityId)]+' · '+encounterCopy.value.talk;if(id.startsWith('npc:'))return (family?.people.find(p=>p.spec.id===id.slice(4))?.spec.name||'')+' · '+encounterCopy.value.talk;if(id==='coaster')return coasterPassenger.value?(({de:'Aussteigen',ru:'Выйти'} as Record<string,string>)[locale.value]||'Exit carriage'):(({de:'Sky Coaster · Einsteigen',ru:'Небесные горки · Сесть'} as Record<string,string>)[locale.value]||'Cloudbreaker · Ride coaster');if(!actionable.value)return (id==='key'||id==='facet')&&['activated','propagating','opening','closing'].includes(wallState.value)?ic.value.busy:ic.value.approach;return id.startsWith('explorer:')?(({de:'Berühren',ru:'Коснуться'} as Record<string,string>)[locale.value]||'Touch')+' · '+explorerCountryName(id.slice(9),locale.value):id==='origin-door'?ic.value.originDoor:id==='threshold'?ic.value.threshold:id==='key'||id==='facet'?wallState.value==='open'?ic.value.passage:ic.value.wall:id==='passage'?ic.value.passage:id==='terminal'?ic.value.terminal:id.startsWith('atmosphere:')?ic.value.atmosphere:id==='sculpture'?ic.value.sculpture:id==='works:archive'?ic.value.archive:id==='works:matrix-details'?ic.value.details:id.startsWith('works:matrix:')?ic.value.criterion:id==='works:gallery'?ic.value.gallery:ic.value.matrix;});
 function mobileMove(x:number,z:number,sprint:boolean){if(freeInput.value||buildOpen.value)look?.analog(x,z,sprint);else look?.stop();}
 
 import { buildEnvironment, spawn } from './environment';
@@ -268,8 +261,6 @@ import { illuminate } from './lighting';
 import { createImpossibleThreshold } from './impossible-threshold';
 let pickedSunDoor=false;
 let threshold:ReturnType<typeof createImpossibleThreshold>|undefined;
-import { createLoopDistrict } from './loop-district';
-let district:ReturnType<typeof createLoopDistrict>|undefined;
 import { createOrigin } from './origin';
 let origin:ReturnType<typeof createOrigin>|undefined;
 import { createCollision } from './collision';
@@ -328,7 +319,7 @@ function changeWeight(index:number,value:number){selectedCriterion.value=index;w
 function resetMatrix(){weights.value=[...initialWeights];selectedCriterion.value=0;works?.setWeights(weights.value,0);needsRender=true;}
 function selectCriterion(index:number){selectedCriterion.value=index;works?.setWeights(weights.value,index);needsRender=true;}
 function closeWorks(){worksUI.value=null;look?.setEnabled(!portalBusy.value);nextTick(()=>{if(failed.value||textMode.value)document.querySelector<HTMLButtonElement>('[data-action=map]')?.focus();else renderer?.domElement.focus();});}
-function goWorks(id:string){if(activityWorlds?.active)return;if(flight?.equipped)return;if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
+function goWorks(id:string){if(activityWorlds?.active)return;if(flight?.equipped)return;if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
  if(threshold?.active&&camera){threshold.returnToHall(camera);const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);}
  if(portalBusy.value||guided)return;
  worksUI.value=null;controlsOpen.value=false;
@@ -381,7 +372,7 @@ function saveView() {
   if(document.pointerLockElement)document.exitPointerLock();
 }
 function currentScreen(){return workspaceKind.value==='flowforge'?terminal.screen:works!.screens[workspaceKind.value];}
-function activateProjectScreen(kind:'matrix'|'archive') {if(flight?.equipped)return;if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function activateProjectScreen(kind:'matrix'|'archive') {if(flight?.equipped)return;if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;
  if(portalBusy.value||guided)return;
  if(kind==='archive'&&camera&&works&&camera.position.distanceTo(screenPose(works.screens.archive).center)>16){goWorks('archive');return;}
  workspaceKind.value=kind;activateTerminal(false,true);
@@ -402,7 +393,7 @@ function openWorkspace() {
   }
   portalState.value='workspace-active';workspace.value=true;
 }
-function activateTerminal(direct=false,keepScreen=false) {if(flight?.equipped)return;if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function activateTerminal(direct=false,keepScreen=false) {if(flight?.equipped)return;if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;
   if(threshold?.active){threshold.returnToHall(camera);look.restore(0,0);}
   if(portalBusy.value)return;
   if(!keepScreen)workspaceKind.value='flowforge';
@@ -420,7 +411,7 @@ function activateTerminal(direct=false,keepScreen=false) {if(flight?.equipped)re
   travel={path:entryPath,from:camera.quaternion.clone(),to:screenOrientation(),start:performance.now(),duration:reduced.value?0:workspaceKind.value==='flowforge'?Math.max(2200,Math.min(6500,camera.position.distanceTo(near)*90)):1800,exiting:false};
   if(direct||reduced.value){travelled=entryPath.map(p=>p.clone());openWorkspace();}
 }
-function approachTerminal() {if(flight?.equipped)return;if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
+function approachTerminal() {if(flight?.equipped)return;if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;if(camera?.position.y>7)return;
  if(threshold?.active){threshold.returnToHall(camera);look.restore(0,0);}
 
   if(worksUI.value)closeWorks();
@@ -487,18 +478,20 @@ function startLoop() {
 
 function pick(x: number, y: number, center = false) {
   if(flight?.airborne){actionable.value=false;return false;}
-  if(skyfallBusy.value){actionable.value=false;return false;}
+  if(skyfallBusy.value||secrets?.ownsMotion){actionable.value=false;return false;}
   if (!renderer || failed.value || textMode.value || portalBusy.value || guided) return false;
-  if(secrets?.ownsMotion){actionable.value=secrets.ownsPassenger&&secrets.whalePhase==='landed';return actionable.value?'secret:ride':false;}
   if(horizon?.transit.ownsPassenger){actionable.value=horizon.transit.phase==='boarding';return actionable.value?'horizon:cancel':false;}
   if(coaster?.ownsPassenger){actionable.value=coaster.phase==='docked';return actionable.value?'coaster':false;}
-  if(skytube?.ownsPassenger){actionable.value=skytube.phase==='docked';return actionable.value?'skytube:exit':false;}
   diagnostics?.enter('interaction');
   try {
   if(arrivalMetrics.enabled)arrivalMetrics.picks++;
-  const rect = renderer.domElement.getBoundingClientRect();
-  if (!center && (x < rect.left || y < rect.top || x > rect.right || y > rect.bottom)) return false;
-  pointer.set(center ? 0 : (x - rect.left) / rect.width * 2 - 1, center ? 0 : -(y - rect.top) / rect.height * 2 + 1);
+  if(center)pointer.set(0,0);
+  else {
+    const rect=renderer.domElement.getBoundingClientRect();
+    if(x<rect.left||y<rect.top||x>rect.right||y>rect.bottom)return false;
+    pointer.set((x-rect.left)/rect.width*2-1,-(y-rect.top)/rect.height*2+1);
+  }
+  camera.updateMatrixWorld();
   ray.setFromCamera(pointer, camera);
   const entranceHit=!activityWorlds?.active?ray.intersectObjects(activityWorlds?.targets||[],false)[0]:undefined;
   if(entranceHit&&entranceHit.distance<6){actionable.value=true;return 'activity:'+entranceHit.object.userData.activityEntrance;}
@@ -506,7 +499,7 @@ function pick(x: number, y: number, center = false) {
   pickHits.length=0;
   const first = secrets?.active?undefined:ray.intersectObjects(activityWorlds?.active==='creation-yard'?activityBuildSolids:activityWorlds?.active==='print-lab'?activityPrintSolids:activityWorlds?.active==='living-lagoon'?activityLagoonSolids:threshold?.active?remotePickSolids:hallPickSolids, false,pickHits).find(hit=>{let node:T.Object3D|null=hit.object;while(node){if(!node.visible)return false;node=node.parent;}return true;});
   if(secretHit&&(!first||secretHit.distance<=first.distance+.001)){const action=String(secretHit.object.userData.secret);actionable.value=secretHit.distance<6&&!!secrets?.canActivate(action,camera.position);return 'secret:'+action;}
-  const prop=!threshold?.active&&!district?.active?carry?.pick(ray):undefined;if(prop&&(!first||prop.distance<first.distance)){actionable.value=true;return 'carryable';}
+  const prop=!threshold?.active?carry?.pick(ray):undefined;if(prop&&(!first||prop.distance<first.distance)){actionable.value=true;return 'carryable';}
   const data = first?.object.userData;
   if(data?.creationYard){actionable.value=first!.distance<6;return 'creation-yard';}
   if(data?.flightDevice){actionable.value=first!.distance<3&&!!flight&&!flight.equipped&&flightPermitted()&&camera.position.distanceTo(flight.devicePosition)<3;return 'sky-explorer';}
@@ -514,14 +507,12 @@ function pick(x: number, y: number, center = false) {
   if(data?.horizon!==undefined){actionable.value=first!.distance<7&&(data.horizon==='observe'||horizonAvailable());return 'horizon:'+data.horizon;}
   if(data?.coaster){actionable.value=!!coaster?.canBoard(camera.position);return 'coaster';}
   const entry=interactables?.entries.find(e=>e.mesh===first?.object);
-  actionable.value=!!entry&&first!.distance<=entry.range&&(!data?.skytube||!!skytube?.canActivate(data.skytube,camera.position)) && !(entry.id==='passage'&&mechanism.state!=='open') && !(['activated','propagating','opening','closing'].includes(mechanism.state)&&(entry.id==='key'||entry.id==='facet'));
+  actionable.value=!!entry&&first!.distance<=entry.range&&!(entry.id==='passage'&&mechanism.state!=='open') && !(['activated','propagating','opening','closing'].includes(mechanism.state)&&(entry.id==='key'||entry.id==='facet'));
   if(!entry)return false;
   if(data?.entity)return 'entity:'+data.entity;
 
   if(data?.npc){if(family?.people.some(p=>p.spec.id===data.npc&&p.riding))actionable.value=false;return 'npc:'+data.npc;}
-  if(data?.skytube)return 'skytube:'+data.skytube;
   if(data?.explorer)return 'explorer:'+data.explorer;
-  if(data?.loopDoor)return 'loop:'+data.loopDoor;
   if(data?.originDoor)return 'origin-door';
   if(data?.threshold){pickedSunDoor=!!data.sunDoor;return 'threshold';}
   if(data?.works)return 'works:'+data.works+(data.criterion!==undefined?':'+data.criterion:'');
@@ -532,7 +523,19 @@ function pick(x: number, y: number, center = false) {
   return data?.key ? 'key' : data?.facet !== undefined ? 'facet' : data?.passage && mechanism.state === 'open' ? 'passage' : false;
   } finally { diagnostics?.leave(); }
 }
-function activateWorld(x:number,y:number,center:boolean,direct=false) {if(returnPortalNear.value){void returnInnerWorld();return;}if(horizon?.transit.ownsPassenger){if(freeInput.value)cancelHorizon();return;}if(flight?.airborne)return;if(skyfallBusy.value)return;if(buildOpen.value&&builder){updateBuildPointer(x,y,center);builder.update(camera,document.pointerLockElement===renderer.domElement?0:buildPointer.x,document.pointerLockElement===renderer.domElement?0:buildPointer.y);builder.activate(camera,document.pointerLockElement===renderer.domElement?0:buildPointer.x,document.pointerLockElement===renderer.domElement?0:buildPointer.y);buildRevision.value++;needsRender=true;return;}if(secrets?.ownsMotion){if(freeInput.value&&secrets.ownsPassenger)secrets.activate('ride',camera);return;}if(coaster?.ownsPassenger){if(freeInput.value)coaster.activate(camera);return;}if(skytube?.ownsPassenger){if(freeInput.value)skytube.activate('exit',camera,reduced.value);return;} if(portalBusy.value||guided)return;
+function activateWorld(x:number,y:number,center:boolean,direct=false) {
+ if(returnPortalNear.value){void returnInnerWorld();return;}
+ if(horizon?.transit.ownsPassenger){if(freeInput.value)cancelHorizon();return;}
+ if(flight?.airborne||skyfallBusy.value)return;
+ if(buildOpen.value&&builder){
+  updateBuildPointer(x,y,center);
+  const locked=document.pointerLockElement===renderer.domElement;
+  const aimX=locked?0:buildPointer.x,aimY=locked?0:buildPointer.y;
+  builder.update(camera,aimX,aimY);builder.activate(camera,aimX,aimY);buildRevision.value++;needsRender=true;return;
+ }
+ if(secrets?.ownsMotion)return;
+ if(coaster?.ownsPassenger){if(freeInput.value)coaster.activate(camera);return;}
+ if(portalBusy.value||guided)return;
  if(carry?.held&&freeInput.value){carry.place();needsRender=true;return;}
  let hit=pick(x,y,center);
         if(!center&&touchMode.value&&!hit){for(const [dx,dy] of [[-10,0],[10,0],[0,-10],[0,10]]){hit=pick(x+dx!,y+dy!,false);if(hit&&actionable.value)break;}}
@@ -547,11 +550,9 @@ function activateWorld(x:number,y:number,center:boolean,direct=false) {if(return
         if(hit==='print-lab'){if(actionable.value)openPrintLab();return;}
         if(hit.startsWith('horizon:')){if(!actionable.value)return;if(hit==='horizon:observe'){camera.lookAt(0,12,0);const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);horizonNotice.value=horizonText.value.view;}else if(horizon?.transit.board(hit==='horizon:1'?1:0,camera,horizonAvailable())){journey.cancel();look.stop();jumping?.reset();swimming.reset();horizonPassenger.value=true;horizonNotice.value='';}needsRender=true;return;}
         if(hit==='coaster'){if(actionable.value&&canStartWorldTraversal()&&coaster?.activate(camera)){jumping?.reset();journey.cancel();look.stop();look.restore(0,0);needsRender=true;}return;}
-        if(hit.startsWith('skytube:')){if(actionable.value&&canStartWorldTraversal()&&skytube?.activate(hit.slice(8),camera,reduced.value)){jumping?.reset();journey.cancel();look.stop();needsRender=true;}return;}
         if(hit.startsWith('entity:')){if(actionable.value)openEncounter(hit.slice(7) as EntityId);return;}
         if(hit.startsWith('npc:')){if(actionable.value)openEncounter(hit.slice(4) as EntityId);return;}
         if(hit.startsWith('explorer:')){if(actionable.value){explorer?.activate(hit.slice(9),performance.now());needsRender=true;}return;}
-        if(typeof hit==='string'&&hit.startsWith('loop:')){if(actionable.value){district?.activate(hit.slice(5));needsRender=true;}return;}
         if(hit==='origin-door'){if(actionable.value){origin?.activate();needsRender=true;}return;}
         if(hit==='threshold'){if(actionable.value){threshold?.activate(pickedSunDoor);needsRender=true;}return;}
         if(hit.startsWith('atmosphere:')){if(actionable.value){atmosphere?.activate(Number(hit.split(':')[1]));needsRender=true;}return;}
@@ -572,7 +573,7 @@ function activateWorld(x:number,y:number,center:boolean,direct=false) {if(return
         if ((hit==='key'||hit==='facet') && camera.position.z < -50) {if(mechanism.state==='open')enter();else mechanism.activate(performance.now());}
         else if (journey.state==='arrival' || hit==='key' || hit==='passage' || journey.state==='secondary') enter();
         else mechanism.react(performance.now()); }
-function enter() {if(flight?.equipped)return;if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function enter() {if(flight?.equipped)return;if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;
   if(camera?.position.y>7)return;
   if(threshold?.active){threshold.returnToHall(camera);const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);needsRender=true;return;}
 
@@ -586,7 +587,7 @@ function enter() {if(flight?.equipped)return;if((horizon?.transit.ownsPassenger|
     const returning=journey.state==='secondary'; look.stop(); journey.activate(); look.orient(returning ? Math.PI : 0,.02);
   } else mechanism.activate(performance.now());
 }
-function back() {if(activityWorlds?.active){leaveActivity();return;}if(horizon?.transit.ownsPassenger){cancelHorizon();return;}if(flight?.equipped)return;if(threshold?.active||district?.active){travelFromMap('arrival');return;}if(skyfallBusy.value){cancelSkyfall();return;}if(secrets?.active){if(secrets.returnHome(camera)){jumping?.reset();look?.stop();}return;}if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function back() {if(activityWorlds?.active){leaveActivity();return;}if(horizon?.transit.ownsPassenger){cancelHorizon();return;}if(flight?.equipped)return;if(threshold?.active){travelFromMap('arrival');return;}if(skyfallBusy.value){cancelSkyfall();return;}if(secrets?.active){if(secrets.returnHome(camera)){jumping?.reset();look?.stop();}return;}if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;
   if(camera?.position.y>7)return;
   if(threshold?.active){enter();return;}
   if(worksTrip.value){cancelWorks();return;}
@@ -607,7 +608,7 @@ function toggleSettings(){if(controlsOpen.value){closeSettings();return;}control
 function applyReduced(value: boolean) { reduced.value = value; journey?.setReduced(value); }
 function onMotion(event: MediaQueryListEvent) { applyReduced(event.matches); }
 function failure() {if(horizon?.transit.ownsPassenger)horizon.transit.recover(camera); clearTimeout(exitTimer);pendingWorks='';worksTrip.value='';guided=false;travel=undefined;if(portalBusy.value) {workspace.value=true;portalState.value='workspace-active';} failed.value = true; stopLoop(); }
-function showText() {flight?.pause();if((horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.busy)return;
+function showText() {flight?.pause();if(horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.busy)return;
 
   if(portalBusy.value||guided)return;
   textMode.value = !textMode.value;
@@ -628,15 +629,14 @@ function animate(now: number) {
   const movementStart=movementScratch.copy(camera.position);
   if(activeEntity.value)look.update(dt,reduced.value);
   if(!printOpen.value && !mapOpen.value && !controlsOpen.value && !portalBusy.value && !guided && !worksUI.value && !worksTrip.value && !activeEntity.value) {
-  if(skytube?.ownsPassenger&&!transitPassenger.value)look.stop();
   look.update(dt, reduced.value);
   const movement = look.movement(dt,!!jumping?.airborne);
-  const owner=motionOwner({otherWorld:!!threshold?.active||!!secrets?.active||!!district?.active,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,guided:guided||journey.moving,ui:!freeInput.value&&!buildOpen.value,water:false});
+  const owner=motionOwner({otherWorld:!!threshold?.active||!!secrets?.active,passenger:!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,guided:guided||journey.moving,ui:!freeInput.value&&!buildOpen.value,water:false});
   if(owner!=='swimming')swimming.reset();
   if (movement.active && journey.moving) journey.cancel();
   if(flight?.equipped&&!swimmingActive.value&&!flight.airborne&&look.flightIntent().vertical>0)flight.takeoff();
   if(flight?.airborne){scene.updateMatrixWorld();jumping?.reset();swimming.reset();flight.update(dt,camera.position,look.flightIntent(),freeInput.value);needsRender=true;journey.locate();}
-  else if(sculpture?.ownsMotion||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion) { /* capsule owns position; the existing look controller stays active */ }
+  else if(sculpture?.ownsMotion||horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.ownsMotion) { /* capsule owns position; the existing look controller stays active */ }
   else if(secrets?.inAbyss)secrets.swim(dt,camera,look.flightIntent());
   else if(secrets?.active)secrets.move(camera.position,movement.delta);
   else if(onHorizon(camera.position.x,camera.position.z)){const old=oldPositionScratch.copy(camera.position);collide(camera.position,movement.delta);if(!onHorizon(camera.position.x,camera.position.z))camera.position.copy(old);journey.locate();}
@@ -646,36 +646,30 @@ function animate(now: number) {
     const old=oldPositionScratch.copy(camera.position);collide(camera.position,movement.delta);if(!inExpansion(camera.position.x,camera.position.z)&&!onExpansionApproach(camera.position.x,camera.position.z))camera.position.copy(old);camera.position.y=1.65;
     journey.locate();
   }
-  else if(!threshold?.active&&district?.contains(camera.position)){scene.updateMatrixWorld();district.move(camera.position,movement.delta);journey.locate();}
   else if(camera.position.y>7&&!threshold?.active){
     const old=oldPositionScratch.copy(camera.position);collide(camera.position,movement.delta);
     const height=accessHeight(camera.position.x,camera.position.z,old.y-(jumping?.offset||0));
     if(height===undefined)camera.position.copy(old);else camera.position.y=height+ascent.eye;
-  }else { scene.updateMatrixWorld(); threshold!.move(camera.position, movement.delta,collide); journey.locate(); if(!threshold?.active&&(inStairHall(camera.position)||inStairHall(movementStart))){const h=accessHeight(camera.position.x,camera.position.z,movementStart.y-(jumping?.offset||0));if(h===undefined)camera.position.copy(movementStart);else camera.position.y=h+ascent.eye;} }
+  }else { if(movement.delta.lengthSq()>0)scene.updateMatrixWorld(); threshold!.move(camera.position, movement.delta,collide); journey.locate(); if(!threshold?.active&&(inStairHall(camera.position)||inStairHall(movementStart))){const h=accessHeight(camera.position.x,camera.position.z,movementStart.y-(jumping?.offset||0));if(h===undefined)camera.position.copy(movementStart);else camera.position.y=h+ascent.eye;} }
   }
-  if(!flight?.airborne&&!sculpture?.ownsMotion&&!secrets?.busy&&!coaster?.ownsPassenger&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!journey.moving&&!guided&&movementStart.distanceToSquared(camera.position)>1e-10)skytube?.constrain(movementStart,camera.position);
   if(flight){if(flight.equipped&&!flight.airborne&&now-mapSampleAt<dt*1000)flight.ground(camera.position);look.setFlying(flight.airborne);flightPhase.value=flight.phase;flightSpeed.value=Math.round(flight.speed);flightAltitude.value=Math.round(camera.position.y-1.65);flightUnsafe.value=flight.unsafe;flightScene?.update(flight.equipped,flight.airborne,flight.speed,flight.devicePosition,flight.phase==='dropped');if(!freeInput.value)flight.pause();}
-  if(!flight?.airborne&&!horizon?.transit.ownsPassenger&&!threshold?.active&&!district?.active&&!secrets?.active&&!skytube?.ownsPassenger&&!coaster?.ownsPassenger&&!sculpture?.ownsMotion&&containsGround(starBoundary,movementStart.x,movementStart.z)&&!containsGround(starBoundary,camera.position.x,camera.position.z)&&!(camera.position.x>84&&camera.position.z>44&&camera.position.z<52)&&!(camera.position.x< -108&&Math.abs(camera.position.z-62)<4))camera.position.copy(movementStart);
-  if(worldActivity.evaluate(camera,dt,!!threshold?.active||!!district?.active||!!secrets?.active))needsRender=true;
+  if(!flight?.airborne&&!horizon?.transit.ownsPassenger&&!threshold?.active&&!secrets?.active&&!coaster?.ownsPassenger&&!sculpture?.ownsMotion&&containsGround(starBoundary,movementStart.x,movementStart.z)&&!containsGround(starBoundary,camera.position.x,camera.position.z)&&!(camera.position.x< -108&&Math.abs(camera.position.z-62)<4))camera.position.copy(movementStart);
+  if(worldActivity.evaluate(camera,dt,!!threshold?.active||!!secrets?.active))needsRender=true;
   diagnostics?.phase('transport');
   const horizonResult=horizon?.transit.update(rawDt,camera);
   if(horizonResult==='recovered')horizonNotice.value=horizonText.value.recovery;
   if(returnPortal){if(returnPortal.update(dt,camera.position,reduced.value))needsRender=true;returnPortalNear.value=returnPortal.near(camera.position)&&freeInput.value&&!guided&&!horizon?.transit.ownsPassenger;if(!returnPortalNear.value)returnPortalNotice.value='';}
-  if(horizon){horizon.update();if(horizon.weaver.update(dt,reduced.value,onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!district?.active&&!secrets?.active,worldActivity.tier('horizon-outpost')))needsRender=true;horizonPhase.value=horizon.transit.phase;if(horizonPassenger.value!==horizon.transit.ownsPassenger){horizonPassenger.value=horizon.transit.ownsPassenger;look.stop();jumping?.reset();}if(horizon.transit.ownsPassenger||horizonResult)needsRender=true;}
-  const transitUpdate=skytube?.update(rawDt,reduced.value,camera,!!threshold?.active||!!district?.active);
-  if(transitUpdate?.turn)look.rotateFrame(transitUpdate.turn);
-  if(transitUpdate?.changed)needsRender=true;
-  if(skytube){if(transitPassenger.value!==skytube.ownsPassenger)look.stop();transitPassenger.value=skytube.ownsPassenger;transitPhase.value=skytube.phase;transitDestination.value=skytube.destination;}
+  if(horizon){horizon.update();if(horizon.weaver.update(dt,reduced.value,onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!secrets?.active,worldActivity.tier('horizon-outpost')))needsRender=true;horizonPhase.value=horizon.transit.phase;if(horizonPassenger.value!==horizon.transit.ownsPassenger){horizonPassenger.value=horizon.transit.ownsPassenger;look.stop();jumping?.reset();}if(horizon.transit.ownsPassenger||horizonResult)needsRender=true;}
   const coasterUpdate=coaster?.update(rawDt,reduced.value,camera,coasterLook.setFromEuler(coasterEuler.set(look.pitch,look.yaw,0,'YXZ')));
   if(coasterUpdate?.turn)look.rotateFrame(coasterUpdate.turn);
   if(coasterUpdate?.changed)needsRender=true;
   if(coasterPassenger.value!==!!coaster?.ownsPassenger){coasterPassenger.value=!!coaster?.ownsPassenger;look.stop();if(!coasterPassenger.value){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);}jumping?.reset();}
-  if(sculpture?.update(now,dt,reduced.value,camera,!flight?.equipped&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.busy&&!threshold?.active&&!district?.active))needsRender=true;
-  if(sculpture){const was=skyfallBusy.value;const previous=ringPhase.value;skyfallBusy.value=sculpture.ownsMotion;ringPhase.value=sculpture.sequence.phase;ringCount.value=sculpture.sequence.count;ringNearby.value=!threshold?.active&&!district?.active&&!secrets?.active&&Math.hypot(camera.position.x+49,camera.position.z)<14;if(was!==skyfallBusy.value||previous!==ringPhase.value&&ringPhase.value==='reveal'){look.stop();jumping?.reset();const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);if(!skyfallBusy.value)journey.locate();}}
+  if(sculpture?.update(now,dt,reduced.value,camera,!flight?.equipped&&freeInput.value&&!guided&&!journey.moving&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.busy&&!threshold?.active))needsRender=true;
+  if(sculpture){const was=skyfallBusy.value;const previous=ringPhase.value;skyfallBusy.value=sculpture.ownsMotion;ringPhase.value=sculpture.sequence.phase;ringCount.value=sculpture.sequence.count;ringNearby.value=!threshold?.active&&!secrets?.active&&Math.hypot(camera.position.x+49,camera.position.z)<14;if(was!==skyfallBusy.value||previous!==ringPhase.value&&ringPhase.value==='reveal'){look.stop();jumping?.reset();const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);if(!skyfallBusy.value)journey.locate();}}
   diagnostics?.phase('world');
-  if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin'||(!!district?.contains(camera.position)&&!district.active),journey.moving||guided,(!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger)||camera.position.y>7||!!district?.contains(camera.position),!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;renderer.shadowMap.needsUpdate=true;}
+  if(!secrets?.active&&origin?.update(dt,reduced.value,camera.position,!threshold?.active,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||onHorizon(camera.position.x,camera.position.z)||spaceAt(camera.position)?.id==='origin',journey.moving||guided,(!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger)||camera.position.y>7,!!flight?.airborne||!!sculpture?.ownsMotion||inStairHall(camera.position)||inExpansion(camera.position.x,camera.position.z))){needsRender=true;renderer.shadowMap.needsUpdate=true;}
   diagnostics?.enter('movement');
-  if(!secrets?.inAbyss&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&freeInput.value&&!guided&&!journey.moving&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
+  if(!secrets?.inAbyss&&!flight?.equipped&&!sculpture?.ownsMotion&&jumping&&freeInput.value&&!guided&&!journey.moving&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.ownsMotion){
     const floorEye=camera.position.y;
     camera.position.y=movementStart.y;
     jumping.update(dt,camera.position,floorEye,true);
@@ -684,8 +678,7 @@ function animate(now: number) {
   diagnostics?.leave();
   if(!threshold?.active&&spaceAt(camera.position)?.id==='origin'&&!reduced.value)needsRender=true;
   const walkingOwnsTraversal=traversalOwner(traversalState())==='walk';
-  if(!walkingOwnsTraversal){threshold?.syncPosition(camera.position);district?.syncPosition(camera.position);}
-  if(walkingOwnsTraversal&&!mapTrip.value&&!secrets?.busy&&!jumping?.airborne&&!threshold?.active&&district?.update(dt,reduced.value,camera)){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);needsRender=true;renderer.shadowMap.needsUpdate=true;}
+  if(!walkingOwnsTraversal){threshold?.syncPosition(camera.position);}
   const wasExterior=threshold?.active;
   if(outdoor)threshold?.setTime(outdoor.state.hour);
   if(walkingOwnsTraversal&&!mapTrip.value&&!secrets?.busy&&threshold?.update(dt,reduced.value,camera)){
@@ -696,28 +689,28 @@ function animate(now: number) {
   if(pendingWorks&&mechanism.state==='open'){const id=pendingWorks,room=[...expansionSpaces,...lagoonSpaces].find(s=>s.id===id);startWorks(id,room?new T.Vector3(...room.anchor):id==='sky-explorer'?flightStation.clone():id==='arrival'?spawn:id==='gallery'?worksArrival:new T.Vector3(...worksModules.find(m=>m.id===id)!.destination));}
   updatePortal(now);
   diagnostics?.phase('npc');
-  if(carry?.update(camera,freeInput.value&&!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)&&!coaster?.ownsPassenger&&!secrets?.ownsMotion&&!threshold?.active&&!district?.active&&!flight?.equipped,dt)){carryRevision.value++;needsRender=true;}
+  if(carry?.update(camera,freeInput.value&&!horizon?.transit.ownsPassenger&&!coaster?.ownsPassenger&&!secrets?.ownsMotion&&!threshold?.active&&!flight?.equipped,dt)){carryRevision.value++;needsRender=true;}
   family?.converse(activeEntity.value,encounter.phase.value);
   if(intelligence?.update(now,dt,reduced.value,camera.position,activeEntity.value,encounter.phase.value))needsRender=true;
   if(family?.root.visible&&family.people.some(p=>Math.abs(p.person.position.x-12)<3&&p.person.position.z>18&&p.person.position.z<38))origin?.welcome();
-  if(family?.update(now,dt,reduced.value,camera.position,!threshold?.active&&!district?.active&&!secrets?.active))needsRender=true;
+  if(family?.update(now,dt,reduced.value,camera.position,!threshold?.active&&!secrets?.active))needsRender=true;
   if(workWing?.update(dt,camera.position,reduced.value,family?.root.visible?family.people.map(p=>p.person.position):[]))needsRender=true;
   if(explorer?.update(now,dt,reduced.value,camera.position,candidate.value))needsRender=true;
   diagnostics?.phase('world');
   const aquatic= !!secrets?.inAbyss;
   if(swimmingActive.value!==aquatic){swimmingActive.value=aquatic;look.setSwimming(aquatic);jumping?.reset();}
-  if((!freeInput.value&&!buildOpen.value)||guided||journey.moving||(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||coaster?.ownsPassenger||secrets?.ownsMotion||threshold?.active||district?.active)swimming.reset();
-  if(buildOpen.value&&builder){if(!builderSessionActive({guided,passenger:!!(horizon?.transit.ownsPassenger||skytube?.ownsPassenger)||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,otherWorld:!!threshold?.active||!!district?.active}))closeBuilder();else {const valid=builder.valid;refreshBuild();if(valid!==builder.valid)buildRevision.value++;needsRender=true;}}
+  if((!freeInput.value&&!buildOpen.value)||guided||journey.moving||horizon?.transit.ownsPassenger||coaster?.ownsPassenger||secrets?.ownsMotion||threshold?.active)swimming.reset();
+  if(buildOpen.value&&builder){if(!builderSessionActive({guided,passenger:!!horizon?.transit.ownsPassenger||!!coaster?.ownsPassenger||!!secrets?.ownsMotion,otherWorld:!!threshold?.active}))closeBuilder();else {const valid=builder.valid;refreshBuild();if(valid!==builder.valid)buildRevision.value++;needsRender=true;}}
   diagnostics?.phase('water');
 
   diagnostics?.phase('atmosphere');
-  const plainWorld=!threshold?.active&&!district?.active&&!secrets?.active;
+  const plainWorld=!threshold?.active&&!secrets?.active;
   nearbyExperience.value=freeInput.value&&!flight?.equipped&&!horizon?.transit.ownsPassenger&&!guided?(plainWorld&&onHorizon(camera.position.x,camera.position.z)?'weaver':threshold?.environment==='sun-world'&&Math.hypot(camera.position.x-35,camera.position.z-12.5)<4?'ice':threshold?.environment==='antipayuta'&&Math.hypot(camera.position.x+21,camera.position.z-46)<16?'north':plainWorld&&camera.position.x>79&&camera.position.x<95&&camera.position.z<-92&&camera.position.z>-110?'sunlit':''):'';
   if(nearbyExperience.value==='weaver'||nearbyExperience.value==='sunlit')experienceRevision.value++;
   fragmentNear.value=plainWorld?(works?.sunlit.positions.findIndex(p=>Math.hypot(camera.position.x-p.x,camera.position.z-p.z)<3)??-1):-1;
   if(works?.sunlit.update(dt,reduced.value,camera.position,plainWorld))needsRender=true;
 
-  if(outdoor?.update(dt,camera.position,!threshold?.active&&!district?.active&&!secrets?.active,reduced.value)){
+  if(outdoor?.update(dt,camera.position,!threshold?.active&&!secrets?.active,reduced.value)){
     // At low FPS, wall time can advance several seconds while the sun barely moves.
     const hour=outdoor.state.hour;
     const hourDelta=shadowHour===undefined?Infinity:Math.abs(T.MathUtils.euclideanModulo(hour-shadowHour+12,24)-12);
@@ -725,33 +718,29 @@ function animate(now: number) {
     climateStatus.value=climateText.value.modes[weatherOptions.indexOf(outdoor.state.actual)]+' · '+Math.floor(outdoor.state.hour).toString().padStart(2,'0')+':'+Math.floor(outdoor.state.hour%1*60).toString().padStart(2,'0');richness?.update(1-Math.max(0,Math.sin((outdoor.state.hour-6)/24*Math.PI*2)));needsRender=true;
   }
 
-  if(atmosphere?.update(now,dt,reduced.value,camera.position,!threshold?.active&&!district?.active&&!secrets?.active))needsRender=true;
+  if(atmosphere?.update(now,dt,reduced.value,camera.position,!threshold?.active&&!secrets?.active))needsRender=true;
   diagnostics?.phase('installations');
 
   if(livingQuarters?.update(dt,reduced.value))needsRender=true;
   if(works?.projectGallery.update(dt,reduced.value)){needsRender=true;}
   openMeReceived.value=works?.projectGallery.received??false;openMeRouting.value=works?.projectGallery.routing??false;
   if(works?.update(dt,reduced.value)){needsRender=true;renderer.shadowMap.needsUpdate=true;}
-  if(now>nextTelemetry && !portalBusy.value && !guided && document.pointerLockElement===renderer.domElement) terminalHover=pick(0,0,true)==='terminal';
+
   if(terminal){const distance=camera.position.distanceTo(terminal.center);portalNear.value=distance<9;terminal.update(distance,terminalHover||portalState.value==='entering');if(!portalBusy.value&&!guided)portalState.value=portalNear.value&&terminalHover?'terminal-focused':'exploring';}
   if (!worksTrip.value && camera.position.distanceTo(spawn) < 3 && mechanism.state === 'open') mechanism.close(now);
   mechanism.focus(focus.value ? 0 : candidate.value==='key'?0:hoveredFacet); mechanism.update(now,reduced.value);
   if(interactables?.update(now,candidate.value,actionable.value,!freeInput.value,reduced.value))needsRender=true;
   lighting.portal.intensity = T.MathUtils.damp(lighting.portal.intensity, pointerHover || focus.value ? 80 : 40, 7, dt);
   if(portalState.value==='entering'||portalState.value==='exiting'||guided)needsRender=true;
-  secrets?.setExteriorVisible(!threshold?.active&&!district?.active);
-  const secretUpdate=secrets?.update(dt,reduced.value,camera,document.hidden||!freeInput.value||!!threshold?.active||!!district?.active);
-  if(secrets){voyagePhase.value=secrets.whalePhase;voyageRemote.value=secrets.onRemoteIsland;voyageReturning.value=secrets.returning;voyagePercent.value=Math.round(secrets.voyageProgress*100);depthActive.value=secrets.inDepth;abyssActive.value=secrets.inAbyss;}
-  if(secrets)observatoryStatus.value=secrets.alignment.phase+secrets.alignment.planes.join('/');
-  if(secretUpdate?.turn)look.rotateFrame(secretUpdate.turn);
+  const secretUpdate=secrets?.update(dt,reduced.value,camera,document.hidden||!freeInput.value||!!threshold?.active);
+  depthActive.value=!!secrets?.inDepth;abyssActive.value=!!secrets?.inAbyss;
   if(secretUpdate?.restored){const e=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(e.y,e.x);jumping?.reset();}
   if(secretUpdate?.changed)needsRender=true;
-  if(secretPassenger.value!==!!secrets?.ownsPassenger){secretPassenger.value=!!secrets?.ownsPassenger;look.stop();jumping?.reset();}
   secretBusy.value=!!secrets?.busy;
   diagnostics?.phase('other');
-  if(horizon)horizon.root.visible=!threshold?.active&&!district?.active&&!secrets?.active;
-  flightScene?.setWorldVisible(!threshold?.active&&!district?.active&&!secrets?.active);
-  if(worldActivity.evaluate(camera,0,!!threshold?.active||!!district?.active||!!secrets?.active))needsRender=true;
+  if(horizon)horizon.root.visible=!threshold?.active&&!secrets?.active;
+  flightScene?.setWorldVisible(!threshold?.active&&!secrets?.active);
+  if(worldActivity.evaluate(camera,0,!!threshold?.active||!!secrets?.active))needsRender=true;
   viewValues.length=0;
   viewValues.push(camera.position.x,camera.position.y,camera.position.z,look.yaw,look.pitch,mechanism.opening,lighting.portal.intensity,Number(terminalHover),Number(portalNear.value),architecture.wall.key.position.z);
   for(const m of architecture.wall.signals)viewValues.push(m.emissiveIntensity);
@@ -760,32 +749,32 @@ function animate(now: number) {
   for(let i=0;i<viewValues.length;i++){viewValues[i]=Math.round(viewValues[i]!*1e5);if(viewValues[i]!==previousViewValues[i])viewChanged=true;}
   if (Math.abs(mechanism.opening - previousOpening) > .025) { renderer.shadowMap.needsUpdate = true; previousOpening = mechanism.opening; }
   diagnostics?.phase('world');
-  if (needsRender || (portalState.value!=='workspace-active' && viewChanged)) { if(!secrets?.active){threshold?.renderViews(renderer,camera);if(!threshold?.active)district?.renderViews(renderer,camera);}arrivalRender!.render(onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!district?.active&&!secrets?.active); needsRender = false; previousLocale=locale.value;const swap=previousViewValues;previousViewValues=viewValues;viewValues=swap; }
+  if (needsRender || (portalState.value!=='workspace-active' && viewChanged)) { if(!secrets?.active){threshold?.renderViews(renderer,camera);}arrivalRender!.render(onHorizon(camera.position.x,camera.position.z)&&!threshold?.active&&!secrets?.active); needsRender = false; previousLocale=locale.value;const swap=previousViewValues;previousViewValues=viewValues;viewValues=swap; }
   diagnostics?.phase('other');
   if (now > nextTelemetry) {
     nextTelemetry = now + 100;
     inputReady.value=!guided&&!journey.moving&&!portalBusy.value;
-    if(freeInput.value){candidate.value=pick(0,0,true);}else{candidate.value=false;actionable.value=false;}
+    if(freeInput.value){candidate.value=pick(0,0,true);if(document.pointerLockElement===renderer.domElement)terminalHover=candidate.value==='terminal';}else{candidate.value=false;actionable.value=false;}
     renderer.domElement.dataset.interaction=String(candidate.value||'');renderer.domElement.dataset.actionable=String(actionable.value); wallState.value=mechanism.state;
     const canvas = renderer.domElement;
-    canvas.dataset.access=camera.position.y>2?'stair-or-roof':'ground';canvas.dataset.rooftop=String(camera.position.y>7);canvas.dataset.explorerVisited=explorer?.visited.join(',')||'';canvas.dataset.originDoor=origin?.opened?'open':'closed';canvas.dataset.environment=threshold?.active?threshold.environment:district?.active?'loop-vault':district?.contains(camera.position)?'loop-district':spaceAt(camera.position)?.id==='origin'?'origin':'hall';canvas.dataset.threshold=threshold?.state||'closed';canvas.dataset.room=threshold?.active?threshold.environment:spaceAt(camera.position)?.id||'';canvas.dataset.works=worksUI.value||worksTrip.value||(camera.position.x>15&&camera.position.z<-72?'gallery':'');canvas.dataset.portal=portalState.value;canvas.dataset.guided=String(guided);canvas.dataset.ready = 'true'; canvas.dataset.state = journey.state;
-    canvas.dataset.transit=skytube?.phase||'docked';canvas.dataset.horizon=horizon?.transit.phase||'docked';canvas.dataset.horizonPassenger=String(!!horizon?.transit.ownsPassenger);canvas.dataset.transitPassenger=String(!!skytube?.ownsPassenger);canvas.dataset.transitStation=skytube?.station||'origin';canvas.dataset.transitProgress=skytube?.progress.toFixed(5)||'0';canvas.dataset.transitDoor=skytube?.doorProgress.toFixed(3)||'0';
+    canvas.dataset.access=camera.position.y>2?'stair-or-roof':'ground';canvas.dataset.rooftop=String(camera.position.y>7);canvas.dataset.explorerVisited=explorer?.visited.join(',')||'';canvas.dataset.originDoor=origin?.opened?'open':'closed';canvas.dataset.environment=threshold?.active?threshold.environment:spaceAt(camera.position)?.id==='origin'?'origin':'hall';canvas.dataset.threshold=threshold?.state||'closed';canvas.dataset.room=threshold?.active?threshold.environment:spaceAt(camera.position)?.id||'';canvas.dataset.works=worksUI.value||worksTrip.value||(camera.position.x>15&&camera.position.z<-72?'gallery':'');canvas.dataset.portal=portalState.value;canvas.dataset.guided=String(guided);canvas.dataset.ready = 'true'; canvas.dataset.state = journey.state;
+    canvas.dataset.horizon=horizon?.transit.phase||'docked';canvas.dataset.horizonPassenger=String(!!horizon?.transit.ownsPassenger);
     canvas.dataset.position = camera.position.toArray().map(n => n.toFixed(4)).join(',');
     canvas.dataset.look = [look.yaw, look.pitch].map(n => n.toFixed(4)).join(',');
     canvas.dataset.wall = mechanism.state; canvas.dataset.opening = mechanism.opening.toFixed(4); canvas.dataset.triangles = String(renderer.info.render.triangles);
   }
-  diagnostics?.endFrame(now,secrets?.active?'secret':threshold?.active?threshold.environment:district?.active?'loop-vault':district?.contains(camera.position)?'loop-district':spaceAt(camera.position)?.id||'hall',family?.assetStatus.state);
+  diagnostics?.endFrame(now,secrets?.active?'secret':threshold?.active?threshold.environment:spaceAt(camera.position)?.id||'hall',family?.assetStatus.state);
 }
 function applyTheme() {
   if (!architecture || !lighting) return;
-  horizon?.setTheme(dark.value);lagoonWorld?.setTheme(dark.value);livingQuarters?.setTheme(dark.value);workWing?.setTheme(dark.value);rooftop?.setTheme(dark.value);explorer?.setTheme(dark.value);architecture.setTheme(dark.value); lighting.setTheme(dark.value);works?.setTheme(dark.value);expansion?.setTheme(dark.value);atmosphere?.setTheme(dark.value);threshold?.setTheme(dark.value);origin?.setTheme(dark.value);district?.setTheme(dark.value);coaster?.setTheme(dark.value);skytube?.setTheme(dark.value);
+  horizon?.setTheme(dark.value);lagoonWorld?.setTheme(dark.value);livingQuarters?.setTheme(dark.value);workWing?.setTheme(dark.value);rooftop?.setTheme(dark.value);explorer?.setTheme(dark.value);architecture.setTheme(dark.value); lighting.setTheme(dark.value);works?.setTheme(dark.value);expansion?.setTheme(dark.value);atmosphere?.setTheme(dark.value);threshold?.setTheme(dark.value);origin?.setTheme(dark.value);coaster?.setTheme(dark.value);
   renderer.toneMappingExposure = dark.value ? 1.12 : 1.0;
   needsRender = true; renderer.shadowMap.needsUpdate = true;
 }
 watch(flightText,value=>{flightScene?.setLocale(value.name);needsRender=true;});
 watch([freeInput,buildOpen,skyfallBusy],([value,building,falling])=>{look?.setEnabled(value||building||falling);if(!value){candidate.value=false;actionable.value=false;}},{flush:'sync'});
 watch(dark, applyTheme);
-watch(locale,value=>{activityWorlds?.setLocale(value);secrets?.setLocale(value);threshold?.setLocale(value);horizon?.setLocale(value);lagoonWorld?.setLocale(value);skytube?.setLocale(value);explorer?.setLocale(value);atmosphere?.setLocale(value);expansion?.setLocale(value);works?.setLocale(value);needsRender=true;});
+watch(locale,value=>{activityWorlds?.setLocale(value);secrets?.setLocale(value);threshold?.setLocale(value);horizon?.setLocale(value);lagoonWorld?.setLocale(value);explorer?.setLocale(value);atmosphere?.setLocale(value);expansion?.setLocale(value);works?.setLocale(value);needsRender=true;});
 watch(reduced, value => {journey?.setReduced(value);if(value && travel)travel.duration=0;});
 onMounted(() => {
   try {
@@ -799,8 +788,7 @@ onMounted(() => {
     const canvas = renderer.domElement; canvas.tabIndex = 0; canvas.setAttribute('role', 'application'); canvas.setAttribute('aria-label', c.value.canvas);
     host.value!.appendChild(canvas);
     camera = new T.PerspectiveCamera(innerWidth < 650 ? 72 : 65, 1, .08, 4000); camera.position.copy(spawn);
-    arrivalRender = createArrivalRender(renderer, scene, camera);
-    architecture = buildEnvironment(scene);activityWorlds=createActivityEnvironments(scene);activityWorlds.setLocale(locale.value);lagoonWorld=createLagoon(scene,activityLagoonSolids);lagoonWorld.setLocale(locale.value);builder=createCreationYard(scene);creationStudio=buildCreationStudio(scene,activityBuildSolids);creationStudio.root.add(builder.root);carry=createCarryables(activityPrintSolids);printLab=createPrintLab(scene,activityPrintSolids,carry);activityWorlds.register('creation-yard',creationStudio.root,activityBuildSolids);activityWorlds.register('print-lab',printLab.root,activityPrintSolids);activityWorlds.register('living-lagoon',lagoonWorld.root,activityLagoonSolids);try{const stored=readPrints(localStorage.getItem(storageKey));printDesign.value=stored.selected;printCollection.value=stored.collection.slice(0,12);}catch{}printLab.setCollection(printCollection.value); expansion=createExpansion(scene,architecture.solids);expansion.setLocale(locale.value);atmosphere=createAtmosphere(scene,architecture.solids);atmosphere.setLocale(locale.value);sculpture=createOrbitalSculpture(scene,architecture.solids);hallGallery=createHallGallery(scene,architecture.solids,()=>{needsRender=true;});works=createWorks(scene,architecture.solids);works.setLocale(locale.value);mechanism=createMechanism(architecture.wall); lighting = illuminate(scene); terminal=createTerminal(scene,architecture.solids);origin=createOrigin(scene,architecture.solids);rooftop=createAscent(scene,architecture.solids);district=createLoopDistrict(scene,architecture.solids);skytube=createSkyNetwork(scene,architecture.solids);coaster=createSkyCoaster(scene,architecture.solids);skytube.setLocale(locale.value);explorer=createLittleExplorer(scene,architecture.solids);explorer.setLocale(locale.value);livingQuarters=createLivingQuarters(scene,architecture.solids);intelligence=createIntelligence(scene,architecture.solids);workWing=createWorkWing(scene,architecture.solids);family=createFamily(scene,architecture.solids,{52:coaster,54:skytube.scenic});horizon=createHorizonScene(scene,architecture.solids);horizon.setLocale(locale.value);
+    architecture = buildEnvironment(scene);activityWorlds=createActivityEnvironments(scene);activityWorlds.setLocale(locale.value);lagoonWorld=createLagoon(scene,activityLagoonSolids);lagoonWorld.setLocale(locale.value);builder=createCreationYard(scene);creationStudio=buildCreationStudio(scene,activityBuildSolids);creationStudio.root.add(builder.root);carry=createCarryables(activityPrintSolids);printLab=createPrintLab(scene,activityPrintSolids,carry);activityWorlds.register('creation-yard',creationStudio.root,activityBuildSolids);activityWorlds.register('print-lab',printLab.root,activityPrintSolids);activityWorlds.register('living-lagoon',lagoonWorld.root,activityLagoonSolids);try{const stored=readPrints(localStorage.getItem(storageKey));printDesign.value=stored.selected;printCollection.value=stored.collection.slice(0,12);}catch{}printLab.setCollection(printCollection.value); expansion=createExpansion(scene,architecture.solids);expansion.setLocale(locale.value);atmosphere=createAtmosphere(scene,architecture.solids);atmosphere.setLocale(locale.value);sculpture=createOrbitalSculpture(scene,architecture.solids);hallGallery=createHallGallery(scene,architecture.solids,()=>{needsRender=true;});works=createWorks(scene,architecture.solids);works.setLocale(locale.value);mechanism=createMechanism(architecture.wall); lighting = illuminate(scene); terminal=createTerminal(scene,architecture.solids);origin=createOrigin(scene,architecture.solids);rooftop=createAscent(scene,architecture.solids);coaster=createSkyCoaster(scene,architecture.solids);explorer=createLittleExplorer(scene,architecture.solids);explorer.setLocale(locale.value);livingQuarters=createLivingQuarters(scene,architecture.solids);intelligence=createIntelligence(scene,architecture.solids);workWing=createWorkWing(scene,architecture.solids);family=createFamily(scene,architecture.solids,{52:coaster});horizon=createHorizonScene(scene,architecture.solids);horizon.setLocale(locale.value);
     returnFrame=new T.Mesh(new T.TorusGeometry(3,.16,8,64),new T.MeshStandardMaterial({color:'#aa9165',metalness:.55,roughness:.5}));returnFrame.position.set(951,3,-726);horizon.root.add(returnFrame);returnPortal=createWorldPortal(returnFrame,2.84,new T.Vector3(0,-1.35,3));
     if(new URLSearchParams(location.search).get('worldPortal')==='keter'){camera.position.copy(returnPortal.threshold);camera.lookAt(horizonExits[1]);}
     richness=createArchitecturalRichness(scene);outdoor=createOutdoorSky(scene,architecture.solids,lighting.sun,lighting.fill,lighting.bounce);threshold=createImpossibleThreshold(scene,architecture.solids);threshold.setLocale(locale.value);secrets=createTwoSecrets(scene,architecture.solids);secrets.setLocale(locale.value);scene.updateMatrixWorld(true);
@@ -823,7 +811,7 @@ onMounted(() => {
       return inside?originHeight(x,z):undefined;
     });
     // Occupied ride corridors are conservative segmented volumes, never a single enormous route box.
-    for(const [route,radius] of [[coaster.route,2],[skytube.transport.route,3.8],[skytube.scenic.route,3.8]] as const){if(route)aerial.addRoute(route,radius);}
+    aerial.addRoute(coaster.route,2);
     if(horizon)aerial.addRoute(horizon.transit.route,3.8);
     flight=createFlight(aerial.move,aerial.support);
     jumping=createJump(architecture.solids); remotePickSolids=threshold.worldSolids;const remoteSolids=new Set(remotePickSolids);hallPickSolids=architecture.solids.filter(m=>!remoteSolids.has(m)); collide = createCollision(hallPickSolids,'player-hall'); applyTheme();
@@ -842,20 +830,31 @@ onMounted(() => {
     });
     {const angles=new T.Euler().setFromQuaternion(camera.quaternion,'YXZ');look.restore(angles.y,angles.x);}
     if(import.meta.dev){
-      const review={family,livingQuarters,collide,workWing,rooftop,camera,look,skytube,origin,district,threshold,scene,renderer};
+      const review={family,livingQuarters,collide,workWing,rooftop,camera,look,origin,threshold,scene,renderer};
       (window as any).__skyReview=review;
       cleanups.push(()=>{if((window as any).__skyReview===review)delete (window as any).__skyReview;});
     }
     let hiddenAt:number|undefined;
-    const pauseTransit=()=>{flight?.pause();if(document.hidden)hiddenAt=performance.now();else if(hiddenAt!==undefined){if(travel)travel.start+=performance.now()-hiddenAt;hiddenAt=undefined;}journey?.setPaused(document.hidden);skytube?.setPaused(document.hidden);coaster?.setPaused(document.hidden);horizon?.transit.setPaused(document.hidden);stopLoop();startLoop();};document.addEventListener('visibilitychange',pauseTransit);cleanups.push(()=>document.removeEventListener('visibilitychange',pauseTransit));
+    const pauseTransit=()=>{flight?.pause();if(document.hidden)hiddenAt=performance.now();else if(hiddenAt!==undefined){if(travel)travel.start+=performance.now()-hiddenAt;hiddenAt=undefined;}journey?.setPaused(document.hidden);coaster?.setPaused(document.hidden);horizon?.transit.setPaused(document.hidden);stopLoop();startLoop();};document.addEventListener('visibilitychange',pauseTransit);cleanups.push(()=>document.removeEventListener('visibilitychange',pauseTransit));
     const capability=matchMedia('(pointer: coarse)');touchMode.value=capability.matches;
     const detect=(e:PointerEvent)=>{if(e.pointerType==='touch')touchMode.value=true;else if(e.pointerType==='mouse')touchMode.value=false;};
     window.addEventListener('pointerdown',detect);cleanups.push(()=>window.removeEventListener('pointerdown',detect));
-    observer = new ResizeObserver(() => {
-      if (!host.value) return;
-      const rect = host.value.getBoundingClientRect(); renderer.setSize(rect.width, rect.height); camera.aspect = rect.width / rect.height;
-      camera.fov = rect.width < 650 ? 72 : 65; camera.updateProjectionMatrix(); if(workspace.value && saved && workspaceKind.value==='flowforge')projectVisual(); needsRender = true;
-    }); observer.observe(host.value!);
+    let viewportWidth=0,viewportHeight=0;
+    function resizeWorld() {
+      if(!host.value)return;
+      const {width,height}=host.value.getBoundingClientRect();
+      if(width<=0||height<=0||(width===viewportWidth&&height===viewportHeight))return;
+      viewportWidth=width;viewportHeight=height;
+      renderer.setSize(width,height);
+      camera.aspect=width/height;
+      camera.fov=width<650?72:65;
+      camera.updateProjectionMatrix();
+      if(workspace.value&&saved&&workspaceKind.value==='flowforge')projectVisual();
+      needsRender=true;
+    }
+    resizeWorld();
+    observer=new ResizeObserver(resizeWorld);
+    observer.observe(host.value!);
     const lost = (e: Event) => { e.preventDefault(); failure(); };
     canvas.addEventListener('webglcontextlost', lost); cleanups.push(() => canvas.removeEventListener('webglcontextlost', lost));
     const escapePortal=(e:KeyboardEvent)=>{if(e.repeat||e.defaultPrevented)return;if(e.key==='Escape'&&mapTrip.value){e.preventDefault();stopMapTravel();return;}if(e.key==='Escape'&&skyfallBusy.value){e.preventDefault();cancelSkyfall();return;}if(e.key==='Escape'&&buildOpen.value){e.preventDefault();if(pointerLocked.value){look?.unlock();return;}cancelBuildAction();return;}if(e.key==='Escape'&&printOpen.value){e.preventDefault();closePrintLab();return;}if(e.key==='Escape'&&mapOpen.value){e.preventDefault();closeMap();return;}if(e.key==='Escape'&&worksTrip.value){e.preventDefault();cancelWorks();return;}if(e.key==='Escape'&&worksUI.value){e.preventDefault();closeWorks();return;}if(e.key==='Escape'&&(portalBusy.value||guided)){e.preventDefault();closeWorkspace();}};
@@ -863,8 +862,9 @@ onMounted(() => {
     window.addEventListener('keydown',escapePortal);cleanups.push(()=>window.removeEventListener('keydown',escapePortal));
     // Production instrumentation is restricted to an explicit query on local preview hosts.
     if((import.meta.dev||['localhost','127.0.0.1','[::1]'].includes(location.hostname))&&new URLSearchParams(location.search).has('arrivalPerf')){
-      diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({...worldActivity.snapshot(),lagoonPresentationsTotal:lagoonWorld?.activityStats.presentations,lagoonSkippedTotal:lagoonWorld?.activityStats.skipped}));diagnostics.observeMatrices(scene);diagnostics.observeMatrices(district.root);
+      diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({...worldActivity.snapshot(),lagoonPresentationsTotal:lagoonWorld?.activityStats.presentations,lagoonSkippedTotal:lagoonWorld?.activityStats.skipped}));diagnostics.observeMatrices(scene);
     }
+    arrivalRender = createArrivalRender(renderer, scene, camera);
     startLoop();
   } catch (error) { console.error('Arrival Chamber:', error); failure(); cleanup(); }
 });
@@ -883,7 +883,7 @@ function cleanup() {
   diagnostics?.dispose();
   arrivalRender?.dispose();
   returnPortal?.dispose();if(returnFrame){returnFrame.geometry.dispose();(returnFrame.material as T.Material).dispose();returnFrame.removeFromParent();}
-  activityWorlds?.dispose();creationStudio?.dispose();outdoor?.dispose();richness?.dispose();horizon?.dispose();horizon=undefined;carry?.dispose();builder?.dispose();lagoonWorld?.dispose();secrets?.dispose();printLab?.dispose();intelligence?.dispose();livingQuarters?.dispose();family?.dispose();workWing?.dispose();coaster?.dispose();skytube?.dispose();district?.dispose();rooftop?.dispose();explorer?.dispose();interactables?.dispose();threshold?.dispose();origin?.dispose();atmosphere?.dispose();sculpture?.dispose();hallGallery?.dispose();expansion?.dispose();works?.dispose();terminal?.dispose(); architecture?.dispose(); lighting?.dispose(); renderer?.dispose(); renderer?.forceContextLoss(); renderer?.domElement.remove();
+  activityWorlds?.dispose();creationStudio?.dispose();outdoor?.dispose();richness?.dispose();horizon?.dispose();horizon=undefined;carry?.dispose();builder?.dispose();lagoonWorld?.dispose();secrets?.dispose();printLab?.dispose();intelligence?.dispose();livingQuarters?.dispose();family?.dispose();workWing?.dispose();coaster?.dispose();rooftop?.dispose();explorer?.dispose();interactables?.dispose();threshold?.dispose();origin?.dispose();atmosphere?.dispose();sculpture?.dispose();hallGallery?.dispose();expansion?.dispose();works?.dispose();terminal?.dispose(); architecture?.dispose(); lighting?.dispose(); renderer?.dispose(); renderer?.forceContextLoss(); renderer?.domElement.remove();
 }
 onBeforeUnmount(cleanup);
 </script>
@@ -905,14 +905,9 @@ onBeforeUnmount(cleanup);
       <template v-else><strong>{{destinationText.sunlit}}</strong><p>{{destinationText.demo}}</p><button v-for="(fragment,i) in destinationText.fragments" :key="fragment" :disabled="fragmentNear!==i || fragmentSnapshot[i]" @click="destinationAction('fragment',i)">{{fragmentSnapshot[i]?'✓ ':''}}{{fragment}}</button><p v-for="(detail,i) in destinationText.details" v-show="fragmentSnapshot[i]" :key="detail">{{detail}}</p><p>{{fragmentSnapshot.filter(Boolean).length}} / 3 · {{destinationText.next}}</p><p v-if="fragmentSnapshot.every(Boolean)" role="status">{{destinationText.reveal}}</p><a v-if="fragmentSnapshot.every(Boolean)" :href="projects.find(p=>p.id==='sunlit-tales')?.liveUrl || undefined" target="_blank" rel="noopener noreferrer">{{destinationText.project}}</a><button @click="destinationAction('reading-reset')">{{destinationText.reset}}</button></template>
     </section>
     <CreationYardPanel v-if="buildOpen" :locale="locale" v-bind="buildUI" @close="closeBuilder" @cancel="cancelBuildAction" @aim="mouseLook" @select="builderAction('select')" @choose="choosePiece" @color="chooseColor" @place="builderAction('place')" @rotate="builderAction('rotate')" @move="builderAction('move')" @remove="builderAction('remove')" @undo="builderAction('undo')" @reset="builderAction('reset')"/>
-    <section v-if="secretPassenger || voyageRemote || depthActive" class="discovery-status" role="status" :inert="mapOpen || controlsOpen || !!activeEntity">
-      <strong>{{ depthActive ? discoveryText.archive : voyageReturning && secretPassenger ? discoveryText.home : discoveryText.destination }}</strong>
-      <p v-if="depthActive">{{ discoveryText.depthHelp }}</p>
-      <p v-else-if="voyagePhase==='riding'">{{ discoveryText.riding }} · {{ voyagePercent }}%</p>
-      <p v-else-if="voyagePhase==='boarding'">{{ discoveryText.boarding }}</p>
-      <p v-else-if="voyagePhase==='landed'">{{ discoveryText.landed }}</p>
-      <p v-else-if="voyageRemote">{{ discoveryText.returnDock }}</p>
-      <button v-if="secretPassenger && voyagePhase==='landed'" @click="activateWorld(0,0,true)">{{ discoveryText.disembark }}</button>
+    <section v-if="depthActive" class="discovery-status" role="status" :inert="mapOpen || controlsOpen || !!activeEntity">
+      <strong>{{ discoveryText.archive }}</strong>
+      <p>{{ discoveryText.depthHelp }}</p>
     </section>
     <section v-if="flightEquipped" :inert="mapOpen || controlsOpen || !!activeEntity || printOpen || buildOpen" class="flight-status" role="status"><strong>{{flightText.name}} · {{flightText.states[flightPhase]}}</strong><p>{{flightAltitude}} m · {{flightSpeed}} m/s</p><p>{{flightText.controls}}</p><p v-if="flightUnsafe">{{flightText.unsafe}}</p><p v-if="flightNotice">{{flightNotice}}</p><button v-if="flightPhase==='equipped'" @click="requestJump();renderer.domElement.focus()">{{flightText.takeoff}}</button><button v-if="flightPhase==='equipped'" @click="flightAction">{{navCopy.drop}}</button><button @click="recoverFlight">{{flightText.recover}}</button></section>
     <div v-if="ringPhase==='launching'||ringPhase==='reveal'" class="skyfall-flash" :class="{'is-reveal':ringPhase==='reveal'}" aria-hidden="true"/>
@@ -947,7 +942,7 @@ onBeforeUnmount(cleanup);
     </section>
     <p v-if="mapNotice && !mapOpen" class="arrival-mouse-note" role="status">{{mapNotice}}</p>
     <p v-if="mouseUnavailable" class="arrival-mouse-note" role="status">{{ navCopy.cameraError }}</p>
-    <nav v-if="failed || textMode" v-show="!portalBusy" :inert="skyfallBusy||buildOpen||printOpen||mapOpen||guided||transitPassenger||secretBusy||!!activeEntity" class="arrival-access" :class="{ 'arrival-text': failed || textMode }" :aria-label="c.name">
+    <nav v-if="failed || textMode" v-show="!portalBusy" :inert="skyfallBusy||buildOpen||printOpen||mapOpen||guided||secretBusy||!!activeEntity" class="arrival-access" :class="{ 'arrival-text': failed || textMode }" :aria-label="c.name">
       <p v-if="failed">{{ c.fallback }}</p>
       <p v-if="failed || textMode">{{ ic.atmosphereDescription }}</p>
       <button v-if="failed || textMode" @click="goWorks('atmosphere')">{{ ic.atmosphereName }}</button>
@@ -957,8 +952,6 @@ onBeforeUnmount(cleanup);
       <button @click="goWorks('matrix')">{{ wc.inspect }}</button>
       <button @click="goWorks('archive')">{{ wc.archive }}</button>
     </nav>
-    <p v-if="transitPassenger && transitPhase!=='docked'" class="arrival-context" role="status" aria-live="polite">{{ transitStatus }}</p>
-    <p v-if="touchMode && transitPassenger" class="arrival-look-hint">{{ ic.look }}</p>
     <TouchControls v-if="touchVisible && !skyfallBusy" :label="ic.move" :help="ic.help" @move="mobileMove" :swimming="swimmingActive || flightEquipped" :up-label="flightEquipped?flightText.up:aquaticCopy.up" :down-label="flightEquipped?flightText.down:aquaticCopy.down" @vertical="look?.swimAnalog($event)" :jump-label="({de:'Springen',ru:'Прыжок'} as Record<string,string>)[locale]||'Jump'" @jump="requestJump"/>
 <p v-if="touchVisible" class="arrival-look-hint">{{ ic.look }}</p>
     <button v-if="freeInput && candidate" class="arrival-context" :class="{'arrival-context-touch':touchMode}" :disabled="!actionable" @click="activateWorld(0,0,true)">{{ hint }}<kbd v-if="!touchMode && actionable">E</kbd></button>
