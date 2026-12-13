@@ -164,9 +164,9 @@ test('basketball preserves the six-cube activity, photo references and all room 
 
 test('procedural surfaces are deterministic, repeat at domestic scale and release once',()=>{
  const h=make(),maps=new Set();h.root.traverse(o=>{for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map?.isDataTexture)maps.add(m.map);});
- assert.ok(maps.size>=10);for(const t of maps){assert.equal(t.image.width,256);assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
+ assert.ok(maps.size>=10);for(const t of maps){assert.ok([128,256].includes(t.image.width));assert.equal(t.wrapS,T.RepeatWrapping);assert.equal(t.colorSpace,T.SRGBColorSpace);assert.ok(t.image.data.some((value,i)=>i%4===0&&value!==t.image.data[0]),'surface has spatial color variation');}
  const floor=h.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor');assert.deepEqual(floor.material[0].map.repeat.toArray(),[9,18]);
- for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Gathered linen window curtain','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
+ for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Harmony · window treatments','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
  const lights=[];h.interior.traverse(o=>{assert.equal(o.castShadow,false);assert.equal(o.receiveShadow,false);if(o.isSpotLight)lights.push(o);});assert.equal(lights.length,2,'warm room lamp and terrarium spotlight remain');assert.ok(lights.some(light=>light.intensity===65));assert.ok(lights.every(light=>light.shadow.map===null));
  const batches=[];
  for(const person of ['Nataniel','Adriel']){
@@ -193,4 +193,23 @@ test('house entry keeps room lamps fixed and interior visible from outside',()=>
   for(const {light,p,i,v} of lights){assert.ok(light.position.equals(p));assert.equal(light.intensity,i);assert.equal(light.visible,v);}
  }
  h.dispose();
+});
+
+test('window treatments cover existing glazing with static opaque batches and owned disposal',()=>{
+ const h=make(),group=h.exterior.getObjectByName('Harmony · window treatments'),windows=group.userData.windows;
+ for(const room of ['family','reflection','shared-bedroom','igal','nataniel','adriel','amelia','play','bath','washroom','hall','loft','skylight'])assert.ok(windows.some(w=>w.room===room),room);
+ assert.equal(windows.filter(w=>w.room==='skylight').length,1);
+ assert.equal(new Set(windows.filter(w=>w.room==='loft').map(w=>w.z)).size,2);
+ for(const w of windows){assert.ok(w.width>0);if(w.style==='curtain')assert.ok(w.width<=14);else assert.ok(w.width<=3);}
+ assert.ok(windows.filter(w=>w.room==='nataniel').every(w=>w.style==='roman'));
+ assert.ok(windows.filter(w=>w.room==='bath'||w.room==='washroom').every(w=>w.style==='roller'));
+ const geometries=new Set(),materials=new Set(),textures=new Set();let triangles=0;
+ assert.ok(group.children.length<=16,'material batching bounds whole-house submissions');
+ group.traverse(o=>{assert.equal(o.isLight,undefined);assert.equal(o.castShadow,false);assert.equal(o.receiveShadow,false);if(!o.isMesh)return;
+  assert.equal(o.userData.noCollision,true);assert.ok(!h.obstacles.some(b=>b.mesh===o));assert.ok(!h.targets.some(t=>t.mesh===o));
+  assert.equal(o.material.transparent,false);geometries.add(o.geometry);materials.add(o.material);if(o.material.map)textures.add(o.material.map);triangles+=o.geometry.index.count/3;
+ });
+ assert.ok(triangles<20000,'bounded static geometry for the entire house');
+ let releases=0;const owned=[...geometries,...materials,...textures];for(const asset of owned)asset.addEventListener('dispose',()=>releases++);
+ h.dispose();h.dispose();assert.equal(releases,owned.length,'shared and dedicated resources dispose exactly once');assert.equal(h.root.parent,null);
 });

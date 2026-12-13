@@ -260,3 +260,109 @@ Keter–Far Horizons round trip recorded one active canvas after each
 handoff and a WebGL context release for each outgoing world.
 A 390 × 844 touch-emulated production session crossed the same thresholds
 in each direction with the joystick and displayed Dune’s open-door actions.
+
+## M5 — Window treatments
+
+`harmony/home.ts` dresses the existing glazing in its permanent exterior root,
+so fabrics remain visible through windows regardless of room proximity. The
+19 existing facade/courtyard glazed wall assemblies, both attic glazed ends and
+the stair skylight receive treatments; the cellar and guest WC have no windows.
+Long glazed walls are divided at the existing room bounds. Blinds are subdivided
+into spans of at most three metres; this does not add architectural windows.
+The current plan has a shared family bedroom and Igal’s office/bedroom, rather
+than a separate parents’ suite.
+
+| Space | Treatment |
+| --- | --- |
+| Family living/dining and open kitchen | Warm flax side drapes; narrow panels beside the terrace opening |
+| Anastasia’s reflection studio | Warm greige drapes; matching raised Roman clerestory blinds |
+| Shared family bedroom | Soft muted rose-taupe drapes |
+| Igal’s study/bedroom | Oak Venetian upper slats, including courtyard clerestories |
+| Nataniel | Navy Roman blinds with repeating gold triangular single-eye motifs inspired by Bill Cipher |
+| Adriel | Teal Roman blinds with gold diamond/confetti patterns |
+| Amelia | Blue-gray floral side drapes, with raised hems beside furniture |
+| Shared playroom | Sage Roman blinds with small playful geometric motifs |
+| Both family bathrooms | Pale opaque privacy rollers on high glazing |
+| Halls and bathroom approach beside courtyard | Oatmeal striped Roman blinds |
+| Attic | Sand-colored compact rollers at both glazed ends |
+| Stair skylight | Fixed gathered shade and tracks beneath the existing glass |
+
+`dressWall` reads glazing dimensions from `windowWall` and intersects side spans
+with `homeRooms` bounds. `dressWindow` supports width, sill/head height, floor,
+orientation, color, pattern and style. Its local X follows the glass, Y is up,
+and Z points into the adjoining room. `fabric` caches 128-square deterministic
+weave and motif color textures, in sRGB with mipmaps. Patterns follow the UVs of
+static folded fabric rather than a separate illustration plane. Panel hems,
+header loops, rails, brackets and blind bottom bars are static geometry. The
+Nataniel blinds sit nearer the glass, behind the existing wreath ribbon and
+clear of the terrarium. No furniture, decorations, targets or collisions move.
+
+`finishTreatments` merges temporary transformed pieces by material into 14
+whole-house mesh batches (11,576 triangles). Temporary buffers are disposed
+immediately; final geometry, materials and texture maps use the existing house
+ownership sets and idempotent `dispose`. Shared oak and bronze remain owned by
+the house. The `Harmony · window treatments` group carries a `userData.windows`
+inventory of 72 treatment spans; these are not counts of newly created windows.
+The builder has no simulation, update method, animation, light or shadow owner.
+There is no interactive opening/closing mechanism.
+
+
+### M5 verification
+
+Six focused Node suites pass: home, terrarium, activities, visual foundation,
+inhabitant integration and topology/navigation. The added house check covers
+room coverage, bounded batches/triangles, opaque non-colliding materials and
+exactly-once geometry/material/texture disposal. The wider Tree suite passes
+20/21 tests; its previously documented playground paving/wood-chip-bed overlap
+still fails. Strict TypeScript validation of the house and imported modules
+passes. The production build passes and prerenders 23 routes. Existing CSS
+minifier and stale Browserslist warnings remain.
+
+Matched diagnostic views were captured before and after at 950 × 620, DPR 1,
+low quality, Chrome 159.0.8154.58/ANGLE Vulkan **SwiftShader (Subzero)**. These are local dev
+world views with the same camera positions. Each short window contains only
+2–7 rendered callbacks; autonomous inhabitants and other world animation were
+not synchronized. The family sample includes an after-entry submission stall;
+it is not a warmed performance estimate. Some baseline/family sampling overlapped
+Node checks. No claim of physical GPU or production-device performance follows.
+
+| View | Median frame interval ms, before → after | Draws, before → after | Triangles, before → after |
+| --- | ---: | ---: | ---: |
+| Family | 1,150 → 2,950 | 356 → 341 | 83,370 → 142,441 |
+| Nataniel | 1,083 → 1,092 | 473 → 465 | 152,685 → 158,153 |
+| Adriel | 1,217 → 1,225 | 407 → 367 | 139,781 → 145,745 |
+| Amelia | 1,733 → 983 | 336 → 307 | 96,737 → 103,309 |
+| Attic | 1,483 → 1,458 | 887 → 862 | 143,021 → 152,465 |
+| Exterior | 2,058 → 2,017 | 2,486 → 2,357 | 316,237 → 326,097 |
+
+Asynchronous software-renderer timer medians (ms) were family 1,778 → 1,751,
+Nataniel 2,216 → 1,359, Adriel 1,210 → 1,238, Amelia 1,654 → 975 and attic
+1,488 → 1,256. The after exterior window has no completed timer sample. These
+sparse software timer results are not hardware GPU measurements. Draw savings
+reflect batching; changes to whole-scene triangle totals also include animated
+inhabitants. The static treatment geometry itself totals 11,576 triangles,
+compared with 1,716 triangles/143 separate meshes in the previous generic
+curtains and rails. The complete visible exterior adds exactly 9,860 triangles
+and reduces draws by 129 in this sample.
+
+Disposable evidence is in `/tmp/m5-{before,final}.json`,
+`/tmp/m5-{before,final}-{family,nataniel,adriel,amelia,attic,exterior}.png`,
+`/tmp/m5-inventory.json`, and `/tmp/m5-*-final.log`. Interior and exterior
+captures retain fixed illumination and the bedroom Christmas displays. Samples
+returned WebGL error zero and renderer shadows disabled. Hardware/mobile
+performance and an exhaustive furniture/interaction playthrough remain unverified.
+
+
+The production browser verified Dune’s contextual menu and opened the enclosure
+door through its button. The Creation Studio desk opened its actual editor.
+The window group contains no lights or shadow flags, one world canvas remains,
+and both bedroom Christmas groups are present. Keyboard checks crossed all four
+upper-floor bedroom thresholds in both directions using normal WASD input and
+the existing diagnostic camera placement; they are not a complete natural-entry
+playthrough. No physical touch-device test was made.
+
+A real client-side route exit to Arrival observed all 41 unique treatment
+geometry/material/map resources emit exactly one disposal event, one outgoing
+WebGL context loss, removal of the Inner World developer API and one destination
+canvas. Evidence: `/tmp/m5-teardown.json`, `/tmp/m5-interactions.json` and
+`/tmp/m5-thresholds-*.json`.

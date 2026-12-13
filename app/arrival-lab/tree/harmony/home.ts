@@ -3,6 +3,7 @@ import {surfaceTexture,standardMaterial} from '../visual-foundation';
 import {createDomestic} from './domestic';
 import {createActivities} from './activities';
 import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {homeRooms,homeCopy,photoAssets,personNames,upperHeight,stair,localSupport,insideRect,type PersonId,type Rect,homeDoorways,doorwayClearance,playerRadius,upperOutline,houseFlights,houseLevels,treadHeight,basementHeight,atticHeight,basementBounds,atticBounds,basementOpening,atticOpening,groundBounds,groundSlabRegions,atticSlabRegions,upperSurfaces} from './plan';
 import type {Locale} from '../topology';
@@ -49,21 +50,105 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   for(const x of [a,b])box(.10,2.9,.34,x,y+1.45,z,oak,true,exterior);
   box(width+.2,.10,.34,doorX,y+2.92,z,oak,false,exterior);
  }
+ // M5: static opaque treatments, built in window-local coordinates (X along glass,
+ // Z toward the room). No update, collision, light or transparency owner.
+ const windowTreatments=new T.Group();windowTreatments.name='Harmony · window treatments';exterior.add(windowTreatments);
+ const treatmentWindows:{room:string;x:number;z:number;y:number;width:number;sill:number;head:number;side:boolean;style:string}[]=[];
+ const treatmentParts=new Map<T.Material,T.BufferGeometry[]>();
+ const treatmentFabric=new Map<string,T.MeshStandardMaterial>();
+ function fabric(color:string,pattern='weave'){
+  const key=color+pattern;let m=treatmentFabric.get(key);if(m)return m;
+  m=material(color,.94);m.side=T.DoubleSide;
+  // Small deterministic woven color map; motifs repeat with the fabric UVs.
+  const size=128,data=new Uint8Array(size*size*4),base=new T.Color(color).getRGB(new T.Color(),T.SRGBColorSpace),gold=new T.Color('#d7b35c').getRGB(new T.Color(),T.SRGBColorSpace);
+  for(let py=0;py<size;py++)for(let px=0;px<size;px++){
+   const x=(px%64)/64,y=(py%64)/64,dx=x-.5,dy=y-.48;
+   let motif=false;
+   if(pattern==='cipher'){
+    const triangle=y>.16&&y<.78&&(Math.abs(Math.abs(dx)-(.78-y)*.48)<.025||y>.745&&Math.abs(dx)<.3);
+    const eye=Math.abs((dx/.13)**2+(dy/.065)**2-1)<.25||Math.abs(dx)<.018&&Math.abs(dy)<.06;
+    motif=triangle||eye||(Math.abs(dx)<.018&&y>.09&&y<.14);
+   }else if(pattern==='confetti'){
+    motif=(Math.abs(dx)+Math.abs(dy)<.19)||(x<.13&&y>.74&&y<.81);
+   }else if(pattern==='petals'){
+    const r=Math.hypot(dx,dy),angle=Math.atan2(dy,dx);
+    motif=Math.abs(r-(.14+.055*Math.cos(angle*5)))<.025||Math.abs(dx+.28)<.012&&y>.6;
+   }else if(pattern==='stripe')motif=px%32<3;
+   const weave=1+(((px%3===0?1:0)+(py%3===0?1:0))-.7)*.035;
+   const c=motif?gold:base,i=(py*size+px)*4;data[i]=Math.min(255,c.r*255*weave);data[i+1]=Math.min(255,c.g*255*weave);data[i+2]=Math.min(255,c.b*255*weave);data[i+3]=255;
+  }
+  const map=new T.DataTexture(data,size,size);map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;map.anisotropy=2;map.needsUpdate=true;textures.add(map);m.map=map;m.color.set('#ffffff');treatmentFabric.set(key,m);return m;
+ }
+ function treatmentPart(g:T.BufferGeometry,m:T.Material,frame:T.Matrix4){g.applyMatrix4(frame);const parts=treatmentParts.get(m)||[];parts.push(g);treatmentParts.set(m,parts);}
+ function dressWindow(room:string,x:number,z:number,width:number,y:number,side=false,sill=.85,head=3.5,override?:string){
+  const styles:Record<string,[string,string,string]>={
+   family:['curtain','#d8c6ab','weave'],reflection:['curtain','#c4b8aa','weave'],
+   'shared-bedroom':['curtain','#baa69e','weave'],igal:['venetian','#a88860','weave'],
+   nataniel:['roman','#263b59','cipher'],adriel:['roman','#6faaa2','confetti'],
+   amelia:['curtain','#a7b3bd','petals'],play:['roman','#b6c4a4','confetti'],
+   bath:['roller','#e1dccc','weave'],washroom:['roller','#c6d3cc','weave'],
+   courtyard:['roman','#c6bea6','stripe'],hall:['roman','#c6bea6','stripe'],loft:['roller','#c6b997','weave']};
+  const [chosen,color,pattern]=styles[room]||styles.hall!,style=override||(sill>2&&chosen==='curtain'?'roman':chosen);
+  treatmentWindows.push({room,x,z,y,width,sill,head,side,style});
+  const inward=side?(x===-4?-1:x===4?1:x<0?1:-1):(room==='loft'&&z===3?1:z===-5?-1:z<0?1:-1);
+  const frame=new T.Matrix4().makeBasis(new T.Vector3(side?0:inward,0,side?-inward:0),new T.Vector3(0,1,0),new T.Vector3(side?inward:0,0,side?0:inward));frame.setPosition(x,y,z);
+  const cloth=style==='venetian'?oak:fabric(color,pattern),wood=style==='venetian'?oak:bronze;
+  function piece(w:number,h:number,d:number,px:number,py:number,pz:number,m:T.Material){const g=new T.BoxGeometry(w,h,d);g.translate(px,py,pz);treatmentPart(g,m,frame);}
+  // Mounts stay inside the existing reveal and do not bridge partition walls.
+  const span=width-.26,top=head+.12;
+  piece(span,.065,.065,0,top,.26,wood);
+  for(const end of [-1,1])piece(.07,.12,.17,end*(span/2-.08),top,.23,bronze);
+  function folded(w:number,h:number,px:number,py:number,depth:number,folds:number){
+   const g=new T.PlaneGeometry(w,h,folds*8,1),p=g.getAttribute('position'),uv=g.getAttribute('uv');
+   for(let i=0;i<p.count;i++){const u=uv.getX(i);p.setXYZ(i,p.getX(i)+px,p.getY(i)+py,depth+Math.cos(u*Math.PI*2*folds)*(style==='curtain'?.045:style==='roller'?.004:.025));uv.setXY(i,u*w/.65,uv.getY(i)*h/.65);}
+   g.computeVertexNormals();treatmentPart(g,cloth,frame);
+  }
+  if(style==='curtain'){
+   // Side panels leave most glazing open. Raised hems clear perimeter shelving.
+   const panel=Math.min(.8,span*.2),bottom=room==='amelia'||room==='play'?1.25:.25,h=top-bottom-.07;
+   for(const end of [-1,1]){const px=end*(span/2-panel/2);folded(panel,h,px,bottom+h/2,.27,4);piece(panel,.045,.1,px,bottom+.035,.27,cloth);for(let loop=0;loop<4;loop++)piece(.035,.13,.06,px-panel/2+(loop+.5)*panel/4,top-.045,.27,cloth);}
+  }else if(style==='venetian'){
+   // Fixed open upper slats: daylight and view remain available below.
+   for(let j=0;j<7;j++)piece(span,.045,.14,0,head-.09-j*.12,.25,wood);
+   for(const end of [-1,1])piece(.022,.86,.025,end*span*.32,head-.43,.33,bronze);
+  }else{
+   const h=style==='roller'&&sill>2?head-sill-.07:Math.min(.76,(head-sill)*.42);
+   folded(span,h,0,head-h/2,room==='nataniel'?.11:.25,Math.max(3,Math.round(span*2)));
+   piece(span,.055,.10,0,head-h,room==='nataniel'?.11:.26,cloth);
+   if(style==='roman')for(let j=1;j<=3;j++)piece(span,.045,.11,0,head-h+j*.13,room==='nataniel'?.11:.26,cloth);
+  }
+ }
+ function dressWall(x:number,z:number,w:number,y:number,side:boolean,privateRoom:boolean){
+  // Intersect the actual glazing span with actual room bounds. Long side windows
+  // cross partitions and must not receive a single house-wide curtain rod.
+  const axis=side?z:x,lo=axis-w/2,hi=axis+w/2;
+  const inward=side?(x===-4?-1:x===4?1:x<0?1:-1):(z===-5?-1:z<0?1:-1);
+  const level=y===0?0:1,cuts=[lo,hi];
+  if(side)for(const r of rooms.filter(r=>r.level===level&&x+inward*.45>r.bounds[0]&&x+inward*.45<r.bounds[1]))for(const cut of [r.bounds[2],r.bounds[3]])if(cut>lo&&cut<hi&&!cuts.includes(cut))cuts.push(cut);
+  cuts.sort((a,b)=>a-b);
+  for(let j=0;j<cuts.length-1;j++){
+   const a=cuts[j]!,b=cuts[j+1]!,mid=(a+b)/2;
+   const ix=side?x+inward*.45:mid,iz=side?mid:z+inward*.45;
+   const room=rooms.find(r=>r.level===(y===0?0:1)&&insideRect(ix,iz,r.bounds))?.id||(privateRoom?'courtyard':'hall');
+   const blind=privateRoom||['igal','nataniel','adriel','play','hall','courtyard','bath','washroom'].includes(room);
+   const bays=blind?Math.ceil((b-a)/3):1;
+   for(let bay=0;bay<bays;bay++){const center=a+(bay+.5)*(b-a)/bays;dressWindow(room,side?x:center,side?center:z,(b-a)/bays,y,side,privateRoom?2.25:.85);}
+  }
+ }
+ function finishTreatments(){
+  windowTreatments.userData.windows=treatmentWindows;
+  for(const [m,parts] of treatmentParts){const g=ownGeometry(mergeGeometries(parts));parts.forEach(p=>p.dispose());const mesh=new T.Mesh(g,m);mesh.name='Harmony · batched static window fabric and fittings';mesh.userData={home:true,noCollision:true};windowTreatments.add(mesh);}
+  treatmentParts.clear();treatmentFabric.clear();
+ }
+
  function windowWall(x:number,z:number,w:number,y:number,side=false,privateRoom=false){
   const dims=(width:number,height:number,depth:number,yy:number,mat:T.Material,solid=true)=>box(side?depth:width,height,side?width:depth,x,y+yy,z,mat,solid,exterior);
   const sill=privateRoom?2.25:.85,head=3.5;dims(w,sill,.3,sill/2,stone);dims(w,3.96-head,.3,(3.96+head)/2,stone);dims(w,head-sill,.075,(head+sill)/2,glass);
   for(let j=0;j<=Math.ceil(w/3);j++){const offset=-w/2+j*w/Math.ceil(w/3);box(side?.13:.07,head-sill,side?.07:.13,x+(side?0:offset),y+(head+sill)/2,z+(side?offset:0),bronze,false,exterior);}
   dims(w,.08,.37,sill+.01,oak,false);dims(w,.08,.37,head+.01,oak,false);
-  // Recessed reveals, projecting sill and paired gathered linen curtains.
+  // Recessed reveals; treatments use these exact glazing dimensions.
   for(const off of [-w/2,w/2])box(side?.38:.12,head-sill+.12,side?.12:.38,x+(side?0:off),y+(head+sill)/2,z+(side?off:0),oak,false,exterior);
-  if(!privateRoom&&w>=4){
-   const inward=side?(x<0?.29:-.29):(z<0?.29:-.29);
-   box(side?.06:w+.3,.055,side?w+.3:.06,x+(side?inward:0),y+3.65,z+(side?0:inward),bronze,false,exterior);
-   for(const end of [-1,1])for(let f=0;f<5;f++){
-    const off=end*(w/2-.16-f*.12),fold=.04*Math.sin(f*2);
-    const curtain=box(side?.09:.14,2.7,side?.14:.09,x+(side?inward+fold:off),y+2.18,z+(side?off:inward+fold),linen,false,exterior);curtain.name='Gathered linen window curtain';
-   }
-  }
+  dressWall(x,z,w,y,side,privateRoom);
  }
  function roundedSlab(w:number,d:number,x:number,z:number,y:number,m:T.Material,h=.22,hole=false){
   const s=new T.Shape(),r=2,x0=-w/2,x1=w/2,z0=-d/2,z1=d/2;
@@ -153,6 +238,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   wall(8,.22,-4,z,atticHeight,1.05,oak);
   box(7.7,1.15,.095,-4,atticHeight+1.65,z,glass,true,exterior);
   for(const x of [-6.5,-4,-1.5])box(.13,1.3,.16,x,atticHeight+1.65,z,oak,false,exterior);
+  for(const x of [-6.5,-4,-1.5])dressWindow('loft',x,z,2.3,atticHeight,false,1.075,2.225);
   const gable=new T.Shape([new T.Vector2(-8,0),new T.Vector2(-4,1.65),new T.Vector2(0,0)]);
   object(ownGeometry(new T.ExtrudeGeometry(gable,{depth:.2,bevelEnabled:false})),oak,0,atticHeight+2.25,z,1,1,1,exterior);
  }
@@ -198,6 +284,14 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  windowWall(18,-5.1,17.8,0,true);windowWall(18,10.1,7.8,0,true);
  box(.3,1.06,2.4,18,3.43,5,stone,true,exterior);
  for(const z of [3.8,6.2])box(.34,2.9,.10,18,1.45,z,oak,true,exterior);
+ // Skylight: a fixed folded shade gathered at the north end, leaving the
+ // stairwell daylight opening clear. Its side tracks sit beneath existing glass.
+ treatmentWindows.push({room:'skylight',x:(atticRight+skylightRight)/2,z:8,y:8.44,width:skylightRight-atticRight,sill:0,head:0,side:false,style:'roof-roller'});
+ const roofFrame=new T.Matrix4();
+ for(const x of [atticRight+.09,skylightRight-.09]){const g=new T.BoxGeometry(.045,.045,5.8);g.translate(x,8.35,8);treatmentPart(g,bronze,roofFrame);}
+ const roofCloth=fabric('#d2c7af');
+ for(let j=0;j<5;j++){const g=new T.BoxGeometry(skylightRight-atticRight-.24,.055,.12);g.translate((atticRight+skylightRight)/2,8.34,5.15+j*.12);treatmentPart(g,roofCloth,roofFrame);}
+ finishTreatments();
  // Planted courtyard, walkable perimeter and a single sculptural olive-like tree.
  function plant(x:number,z:number,scale=1,p:T.Object3D=exterior,y=0){object(disc,cream,x,y+.28*scale,z,.5*scale,.56*scale,.5*scale,p);object(disc,endgrain,x,y+1.25*scale,z,.09*scale,1.7*scale,.09*scale,p);for(let j=0;j<3;j++)object(sphere,leaf,x+Math.sin(j*2)*.38*scale,y+(1.9+j*.2)*scale,z+Math.cos(j*2)*.3*scale,.75*scale,.75*scale,.6*scale,p);}
  round(4,.48,4,0,.24,-10,stone,true,exterior);box(3.6,.035,3.6,0,.5,-10,soil,false,exterior);plant(0,-10,1.7);

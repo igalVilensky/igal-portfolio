@@ -260,3 +260,14 @@ See [M8 investigation](M8_PERFORMANCE_INVESTIGATION.md) for separate light-filte
 and shadow measurements, matched screenshots, remaining bottlenecks and limits.
 The earlier M1 verification below records historical behavior, not a requirement
 to restore dynamic shadows.
+
+### House window fabrics (M5)
+
+House window treatments use static opaque standard materials and geometric
+folds, with 128px procedural sRGB color maps and material reuse. Both fabric
+faces render, allowing coherent exterior views without transparent layers.
+Existing house geometry/material/texture sets own the merged batches and maps;
+construction buffers are released after batching. No per-frame work, light,
+shadow, exposure or camera-dependent visibility behavior is added. See the
+[Living World window treatment contract](M4_LIVING_WORLD.md#m5--window-treatments)
+for styles, placement and builder ownership.
