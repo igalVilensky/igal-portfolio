@@ -203,3 +203,34 @@ Keyboard movement with Dune stopped inside the bedroom boundary. The
 localized return-first notice appeared, and reloading while still holding
 her restored one live rig inside the enclosure with the door and water
 setting intact and the shared carry slot clear.
+
+## Bedroom Christmas decorations
+
+Nataniel’s room has a potted fir in the corner between the bookcase and desk
+and a wreath hung from the window trim above Dune’s cabinet. The terrarium
+and its door clearance remain independent of the display. Adriel’s gifts
+sit on the low bench, a wooden snowman shares the play table with the blocks,
+and painted stars attach to the shelf back.
+
+The bedroom displays live in the house interior and use its geometry,
+materials and teardown. Repeated static shapes are instanced by room,
+geometry and material. The tree pot uses the house’s existing obstacle
+registration. The other decorations sit on furniture or hang above player
+clearance. Adriel’s room now uses the same fixed warm fill as the other
+bedrooms. The family tree downstairs retains its existing switch.
+
+At matched 950 × 620 Chrome viewpoints on ANGLE/SwiftShader with the low
+preset and shadows off, the whole-scene sample in Adriel’s room went from
+587 draw calls and 487,705 triangles to 540 calls and 155,193 triangles.
+Nataniel’s sample went from 435 calls and 93,590 triangles to 446 calls and
+99,542 triangles. These samples describe submitted render work at the two
+camera poses. They do not measure physical device frame rates.
+
+Chrome keyboard checks crossed both bedroom thresholds in each direction.
+The Dune controls opened the enclosure and exposed care actions. The
+Creation Studio design desk opened its editor. The shared block activity
+and downstairs tree switch responded through the house controller. The
+Keter–Far Horizons round trip recorded one active canvas after each
+handoff and a WebGL context release for each outgoing world.
+A 390 × 844 touch-emulated production session crossed the same thresholds
+in each direction with the joystick and displayed Dune’s open-door actions.

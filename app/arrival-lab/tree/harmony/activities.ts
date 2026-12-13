@@ -1,8 +1,4 @@
 import * as T from 'three';
-export {groups,lighting,preset,restore,storageKey,patterns,presets,palettes} from './garland';
-import {groups,lighting,restore,storageKey,createGarland} from './garland';
-export type {Preset} from './garland';
-export const activityRooms={lights:'adriel',basketball:'play'} as const;
 export const hoop=new T.Vector3(-5.05,2.55,8),radius=.12,rimRadius=.36;
 export const ballSpawn=new T.Vector3(-8,.82,8);
 export type BallPhase='idle'|'holding'|'charging'|'inFlight'|'resting'|'scored'|'resetting';
@@ -25,7 +21,7 @@ export function shotVelocity(position:T.Vector3,direction:T.Vector3,charge:numbe
  return yaw<.13&&Math.abs(pitch-ideal)<.32?aimed:raw;
 }
 export function downward(a:T.Vector3,b:T.Vector3){if(a.y<=hoop.y||b.y>hoop.y)return false;const t=(a.y-hoop.y)/(a.y-b.y);return Math.hypot(T.MathUtils.lerp(a.x,b.x,t)-hoop.x,T.MathUtils.lerp(a.z,b.z,t)-hoop.z)<rimRadius-radius-.015;}
-export function inActivityRoom(p:T.Vector3,room:'adriel'|'play'){return p.x>(room==='play'?-18:4)&&p.x<(room==='play'?-4:18)&&p.z>3&&p.z<14&&p.y>(room==='play'?0:4.2)&&p.y<(room==='play'?3.96:8.16);}
+function inPlayroom(p:T.Vector3){return p.x> -18&&p.x< -4&&p.z>3&&p.z<14&&p.y>0&&p.y<3.96;}
 /** Local-space controller. Only the owner calls tick; no DOM, renderer or clock dependency. */
 export function createBasketball(obstacles:readonly {bounds:T.Box3}[]){
  const position=ballSpawn.clone(),velocity=new T.Vector3();
@@ -37,7 +33,7 @@ export function createBasketball(obstacles:readonly {bounds:T.Box3}[]){
  const moving=()=>phase==='inFlight'||phase==='scored';
  const done=()=>round&&shots>=5&&!moving()&&!held();
  function reset(){phase='resetting';position.copy(ballSpawn);velocity.set(0,0,0);charge=acc=age=quiet=0;scored=false;feedback=0;}
- function accessible(eye:T.Vector3){if(!inActivityRoom(eye,'play')||eye.distanceTo(position)>2.4||moving()||held()||done())return false;const delta=position.clone().sub(eye),distance=delta.length(),ray=new T.Ray(eye,delta.normalize()),hit=new T.Vector3();return !boxes.some(b=>ray.intersectBox(b,hit)&&eye.distanceTo(hit)<distance-radius-.03);}
+ function accessible(eye:T.Vector3){if(!inPlayroom(eye)||eye.distanceTo(position)>2.4||moving()||held()||done())return false;const delta=position.clone().sub(eye),distance=delta.length(),ray=new T.Ray(eye,delta.normalize()),hit=new T.Vector3();return !boxes.some(b=>ray.intersectBox(b,hit)&&eye.distanceTo(hit)<distance-radius-.03);}
  function pickup(eye:T.Vector3){if(!accessible(eye))return false;phase='holding';velocity.set(0,0,0);charge=0;return true;}
  function holdAt(p:T.Vector3){if(held())position.copy(p);}
  function startCharge(){if(phase==='holding')phase='charging';}
@@ -75,15 +71,13 @@ export function createBasketballAim(deps:{pickup:()=>boolean;reset:()=>void;focu
  return {enter,exit,lockChanged(locked:boolean){if(active&&hadLock&&!locked)exit();},get active(){return active;}};
 }
 export function createActivities(parent:T.Group,obstacles:{bounds:T.Box3}[]){
- const root=new T.Group();root.name='Adriel garland wonderland · Nataniel and Adriel basketball';parent.add(root);
+ const root=new T.Group();root.name='Nataniel and Adriel basketball';parent.add(root);
  const resources:{dispose:()=>void}[]=[];const own=<V extends {dispose:()=>void}>(v:V)=>{resources.push(v);return v;};
  const mat=(c:string)=>own(new T.MeshStandardMaterial({color:c,roughness:.65}));const wood=mat('#9a704f'),wire=mat('#665c53'),orange=mat('#c9692d'),white=mat('#eee5d8');
  const sphere=own(new T.SphereGeometry(1,16,12)),unit=own(new T.BoxGeometry(1,1,1));
  function mesh(g:T.BufferGeometry,m:T.Material,p:T.Vector3){const o=new T.Mesh(g,m);o.position.copy(p);o.userData.noCollision=true;root.add(o);return o;}
  function box(w:number,h:number,d:number,x:number,y:number,z:number,m=wood){const o=mesh(unit,m,new T.Vector3(x,y,z));o.scale.set(w,h,d);return o;}
  function cable(points:T.Vector3[],m=wire,r=.009){return mesh(own(new T.TubeGeometry(new T.CatmullRomCurve3(points),32,r,5,false)),m,new T.Vector3());}
- let state=lighting();try{if(typeof localStorage!=='undefined')state=restore(localStorage.getItem(storageKey));}catch{}
- const garland=createGarland(root,state,own);
  const board=box(.12,1.2,1.7,-4.35,2.95,8,white);box(.04,.55,.8,-4.43,2.8,8,orange);
  // Small seven-segment scoreboard mounted above the hoop; meshes are reused.
  const segments:number[][]=[[0,1,2,4,5,6],[1,4],[0,1,3,5,6],[0,1,3,4,6],[1,2,3,4],[0,2,3,4,6],[0,2,3,4,5,6],[0,1,4],[0,1,2,3,4,5,6],[0,1,2,3,4,6]];
@@ -99,17 +93,15 @@ export function createActivities(parent:T.Group,obstacles:{bounds:T.Box3}[]){
  const preview=new T.InstancedMesh(own(new T.SphereGeometry(.025,6,4)),white,24);preview.name='Basketball trajectory';preview.userData.noCollision=true;root.add(preview);const previewMatrix=new T.Matrix4(),previewPoint=new T.Vector3();
  const game=createBasketball(obstacles);let disposed=false,wasPlay=false;
  const eye=new T.Vector3();
- function update(dt:number,camera:T.Camera,reduced:boolean,enabled:boolean){if(disposed)return;camera.updateMatrixWorld();parent.updateWorldMatrix(true,false);const p=parent.worldToLocal(camera.getWorldPosition(eye)),inPlay=enabled&&inActivityRoom(p,'play'),inRoom=enabled&&inActivityRoom(p,'adriel');
+ function update(dt:number,camera:T.Camera,reduced:boolean,enabled:boolean){if(disposed)return;camera.updateMatrixWorld();parent.updateWorldMatrix(true,false);const p=parent.worldToLocal(camera.getWorldPosition(eye)),inPlay=enabled&&inPlayroom(p);
   if(wasPlay&&!inPlay)game.reset();wasPlay=inPlay;
   if(game.held&&inPlay){const hold=new T.Vector3(.28,-.24,-.65).applyMatrix4(camera.matrixWorld);game.holdAt(parent.worldToLocal(hold));}
   game.tick(dt,inPlay);ball.position.copy(game.position);
   preview.visible=game.held&&inPlay;
   if(preview.visible){const direction=camera.getWorldDirection(new T.Vector3()).transformDirection(parent.matrixWorld.clone().invert()),v=shotVelocity(game.position,direction,game.charge);for(let i=0;i<24;i++){const t=(i+1)*.045;previewPoint.copy(game.position).addScaledVector(v,t);previewPoint.y-=4.905*t*t;previewMatrix.makeTranslation(previewPoint.x,previewPoint.y,previewPoint.z);preview.setMatrixAt(i,previewMatrix);}preview.instanceMatrix.needsUpdate=true;}
-  garland.update(dt,inRoom,reduced);
   const display=String(Math.min(game.score,99)).padStart(2,'0');digits.forEach((digit,i)=>digit.forEach((segment,j)=>segment.visible=segments[Number(display[i])]!.includes(j)));
   orange.emissive.set(game.success&&!reduced?'#59401c':'#000000');
-  return {inPlay,inRoom,phase:game.phase,held:game.held,charge:game.charge,score:game.score,shots:game.shots,round:game.round,done:game.done,near:inPlay&&game.accessible(p),success:game.success,show:garland.show,directorNear:inRoom&&Math.hypot(p.x-8.6,p.z-3.75)<2.8};
+  return {inPlay,phase:game.phase,held:game.held,charge:game.charge,score:game.score,shots:game.shots,round:game.round,done:game.done,near:inPlay&&game.accessible(p),success:game.success};
  }
- function save(){try{localStorage.setItem(storageKey,JSON.stringify(state));}catch{}}
- return {state,update,startShow:garland.startShow,stopShow:garland.stopShow,toggleMobile(){state.mobilePaused=!state.mobilePaused;save();},reset:()=>game.reset(),pickup:()=>game.pickup(eye),release:game.release,startCharge:game.startCharge,cancelCharge:game.cancelCharge,get phase(){return game.phase;},get ballPosition(){return game.position.clone();},get velocity(){return game.velocity.clone();},get held(){return game.held;},get charging(){return game.charging;},save,startRound:game.startRound,free:game.free,dispose(){if(disposed)return;disposed=true;game.reset();root.removeFromParent();preview.dispose();resources.forEach(r=>r.dispose());}};
+ return {update,reset:()=>game.reset(),pickup:()=>game.pickup(eye),release:game.release,startCharge:game.startCharge,cancelCharge:game.cancelCharge,get phase(){return game.phase;},get ballPosition(){return game.position.clone();},get velocity(){return game.velocity.clone();},get held(){return game.held;},get charging(){return game.charging;},startRound:game.startRound,free:game.free,dispose(){if(disposed)return;disposed=true;game.reset();root.removeFromParent();preview.dispose();resources.forEach(r=>r.dispose());}};
 }

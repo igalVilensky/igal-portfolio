@@ -14,6 +14,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  const root=new T.Group();root.name='Tiferet · House of Harmony';parent.add(root);
  const exterior=new T.Group(),interior=new T.Group();exterior.name='Harmony · permanent residential shell';interior.name='Harmony · stable interior';root.add(exterior,interior);interior.visible=false;
  const rooms=homeRooms(),geometry=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(),textures=new Set<T.Texture>();
+ const decorationBatches:T.InstancedMesh[]=[];
  const furniture:T.Mesh[]=[],mounts:{person:PersonId;roomId:string;frame:T.Group;wall:T.Mesh}[]=[];
  const slabBounds:T.Box3[]=[];
  const obstacles:Obstacle[]=[],supportMeshes:T.Mesh[]=[],targets:HomeTarget[]=[],photoFrames=new Map<PersonId,T.Group[]>();
@@ -329,6 +330,109 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  for(let j=0;j<3;j++)box(.18,.12+j*.09,.18,16.3+j*.2,u+.79+j*.045,-10.35,oak);
  // Adriel: soft low storage baskets beside the already interactive blocks.
  for(const x of [11.4,12.1,12.8]){round(.54,.28,.36,x,u+.47,13.63,linen);box(.17,.04,.025,x,u+.5,13.83,endgrain);}
+ // Static bedroom decorations share the house's primitive meshes and resource owner.
+ const fir=material('#315742'),berry=material('#9e4342'),brass=material('#d7af5c',.48,.28);
+ const bough=ownGeometry(new T.CylinderGeometry(.11,1,1,12));
+ const wreathRing=ownGeometry(new T.TorusGeometry(.29,.075,8,24));
+ const starOutline=new T.Shape();
+ for(let i=0;i<10;i++){
+  const angle=Math.PI/2+i*Math.PI/5,r=i%2?.45:1;
+  if(i===0)starOutline.moveTo(r*Math.cos(angle),r*Math.sin(angle));
+  else starOutline.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+ }
+ starOutline.closePath();
+ const starShape=ownGeometry(new T.ExtrudeGeometry(starOutline,{depth:.2,bevelEnabled:false}));
+ const natanielChristmas=new T.Group(),adrielChristmas=new T.Group();
+ natanielChristmas.name='Nataniel · Christmas decorations';
+ adrielChristmas.name='Adriel · Christmas decorations';
+ interior.add(natanielChristmas,adrielChristmas);
+ function gift(parent:T.Group,x:number,y:number,z:number,w:number,h:number,d:number,paper:T.Material,ribbon:T.Material){
+  box(w,h,d,x,y+h/2,z,paper,false,parent);
+  box(w+.006,h+.008,.055,x,y+h/2+.005,z,ribbon,false,parent);
+  box(.055,h+.008,d+.006,x,y+h/2+.005,z,ribbon,false,parent);
+  for(const dx of [-.04,.04]){
+   const loop=object(sphere,ribbon,x+dx,y+h+.022,z,.055,.021,.022,parent);
+   loop.rotation.z=dx*7;
+  }
+ }
+
+ // The narrow tree sits between the bookcase and desk, clear of the chair and terrarium door.
+ const treeX=17.32,treeZ=-12.03;
+ const pot=object(disc,clay,treeX,u+.14,treeZ,.25,.28,.25,natanielChristmas);
+ // Bedroom groups have identity transforms, so this footprint is already house-local.
+ collider(pot);
+ object(disc,soil,treeX,u+.283,treeZ,.225,.012,.225,natanielChristmas);
+ object(disc,endgrain,treeX,u+.48,treeZ,.065,.4,.065,natanielChristmas);
+ for(const [height,radius] of [[.78,.44],[1.04,.36],[1.29,.29],[1.53,.21]] as const){
+  const branch=object(bough,fir,treeX,u+height,treeZ,radius,.58,radius,natanielChristmas);
+  branch.rotation.y=height*3;
+  for(let i=0;i<3;i++){
+   const angle=height*5+i*Math.PI*2/3;
+   object(sphere,i===0?brass:berry,treeX+Math.cos(angle)*radius*.86,u+height-.20,treeZ+Math.sin(angle)*radius*.86,.039,.043,.039,natanielChristmas);
+  }
+ }
+ object(starShape,brass,treeX,u+1.86,treeZ,.13,.13,.13,natanielChristmas).rotation.y=-Math.PI/2;
+
+ // A ribbon suspends the wreath from the window trim above Dune's cabinet.
+ const wreathY=u+2.42,wreathZ=-7;
+ box(.035,.76,.045,17.81,wreathY+.69,wreathZ,berry,false,natanielChristmas);
+ object(wreathRing,fir,17.75,wreathY,wreathZ,1,1,1,natanielChristmas).rotation.y=-Math.PI/2;
+ for(let i=0;i<12;i++){
+  const angle=i*Math.PI/6,yy=wreathY+Math.sin(angle)*.29,zz=wreathZ+Math.cos(angle)*.29;
+  const sprig=object(sphere,i%2?fir:leaf,17.71,yy,zz,.056,.075,.115,natanielChristmas);
+  sprig.rotation.x=angle+.65;
+  if(i%3===0)object(sphere,berry,17.65,yy+.018,zz,.028,.028,.028,natanielChristmas);
+ }
+ for(const dz of [-.075,.075]){
+  const bow=object(sphere,berry,17.65,wreathY+.30,wreathZ+dz,.032,.053,.10,natanielChristmas);
+  bow.rotation.x=-dz*5;
+ }
+
+ // Adriel's gifts sit on the low bench and the wooden snowman shares the play table.
+ gift(adrielChristmas,7.77,u+.285,11,.38,.27,.39,berry,cream);
+ gift(adrielChristmas,8.27,u+.285,11.06,.40,.23,.36,blue,brass);
+ gift(adrielChristmas,8.68,u+.285,10.88,.27,.34,.28,sage,berry);
+ const snowX=12.02,snowZ=9.34,snowY=u+.48;
+ object(disc,oak,snowX,snowY+.022,snowZ,.15,.044,.15,adrielChristmas);
+ object(sphere,cream,snowX,snowY+.16,snowZ,.135,.137,.135,adrielChristmas);
+ object(sphere,cream,snowX,snowY+.343,snowZ,.094,.093,.094,adrielChristmas);
+ object(disc,berry,snowX,snowY+.265,snowZ,.096,.043,.096,adrielChristmas);
+ object(disc,ink,snowX,snowY+.427,snowZ,.10,.018,.10,adrielChristmas);
+ object(disc,ink,snowX,snowY+.469,snowZ,.064,.08,.064,adrielChristmas);
+ for(const z of [snowZ-.033,snowZ+.033])object(sphere,ink,snowX-.085,snowY+.361,z,.013,.013,.013,adrielChristmas);
+ object(bough,ochre,snowX-.116,snowY+.335,snowZ,.023,.069,.023,adrielChristmas).rotation.z=Math.PI/2;
+ for(const [x,y,size,color,tilt] of [[11.3,1.67,.27,brass,.16],[12.04,1.91,.37,berry,-.15],[12.73,1.38,.22,brass,.23]] as const){
+  const star=object(starShape,color,x,u+y,13.18,size,size,.15,adrielChristmas);
+  star.rotation.set(0,Math.PI,tilt);
+ }
+
+ // Batch repeated static shapes within each bedroom so their culling stays local.
+ for(const room of [natanielChristmas,adrielChristmas]){
+  const byGeometry=new Map<T.BufferGeometry,Map<T.Material,T.Mesh[]>>();
+  for(const child of room.children as T.Mesh<T.BufferGeometry,T.Material>[]){
+   if(!child.userData.noCollision)continue;
+   let byMaterial=byGeometry.get(child.geometry);
+   if(!byMaterial){byMaterial=new Map();byGeometry.set(child.geometry,byMaterial);}
+   let meshes=byMaterial.get(child.material);
+   if(!meshes){meshes=[];byMaterial.set(child.material,meshes);}
+   meshes.push(child);
+  }
+  for(const [shape,byMaterial] of byGeometry)for(const [finish,meshes] of byMaterial){
+   if(meshes.length<2)continue;
+   const batch=new T.InstancedMesh(shape,finish,meshes.length);
+   batch.castShadow=batch.receiveShadow=true;
+   batch.userData={home:true,noCollision:true};
+   for(const [i,mesh] of meshes.entries()){
+    mesh.updateMatrix();
+    batch.setMatrixAt(i,mesh.matrix);
+    room.remove(mesh);
+   }
+   batch.computeBoundingSphere();
+   room.add(batch);
+   decorationBatches.push(batch);
+  }
+ }
+
  // A woven skirt anchors the existing Christmas tree without changing its bounds.
  object(disc,linen,16.6,.022,8.6,1.02,.025,1.02).name='Christmas tree woven skirt';
  // Mango's washable mat fits around the original bowl; toy and approach remain clear.
@@ -347,7 +451,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   pendant(x!,z!,y!);
  }
  // Fixed room fills remain visible from windows and doors.
- for(const room of rooms){if(room.id==='adriel')continue;const light=new T.PointLight('#ffd6a2',7,9,2);light.position.set((room.bounds[0]+room.bounds[1])/2,houseLevels.find(l=>l.id===room.level)!.y+(room.level===2?2.25:2.9),(room.bounds[2]+room.bounds[3])/2);interior.add(light);}
+ for(const room of rooms){const light=new T.PointLight('#ffd6a2',7,9,2);light.position.set((room.bounds[0]+room.bounds[1])/2,houseLevels.find(l=>l.id===room.level)!.y+(room.level===2?2.25:2.9),(room.bounds[2]+room.bounds[3])/2);interior.add(light);}
  // Reading and circulation fill, no additional shadow maps.
  for(const [x,y,z] of [[9,3,10],[1,6.7,1]]){const light=new T.PointLight('#ffe5bf',12,16,2);light.position.set(x!,y!,z!);interior.add(light);}
  for(const y of [3.75,7.95])for(const x of [-11,11])box(8,.025,.08,x,y,-2.7,glow);
@@ -401,6 +505,6 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function activate(id:string,camera?:T.Camera){if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=houseLevels.reduce((a,b)=>Math.abs(b.y+1.65-q.y)<Math.abs(a.y+1.65-q.y)?b:a).id;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
- function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;shadowLight.shadow.dispose();activities.dispose();domestic.dispose();dune.dispose();root.removeFromParent();geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
+ function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;shadowLight.shadow.dispose();activities.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
  return {terrarium,dragon:dune.dragon,dune,activities,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

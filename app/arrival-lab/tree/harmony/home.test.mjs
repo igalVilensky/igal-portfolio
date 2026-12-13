@@ -7,9 +7,9 @@ import ts from 'typescript';
 import * as T from 'three';
 const temp=await mkdtemp(join(tmpdir(),'harmony-'));after(()=>rm(temp,{recursive:true,force:true}));
 await symlink(new URL('../../../../node_modules',import.meta.url),join(temp,'node_modules'),'dir');
-for(const name of ['visual-foundation','home','plan','terrarium','activities','garland','domestic','companion-copy']){
+for(const name of ['visual-foundation','home','plan','terrarium','activities','domestic','companion-copy']){
  const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
- await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replaceAll("'./garland'","'./garland.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
+ await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./activities'","'./activities.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
 }
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,houseLevels,houseFlights,treadHeight,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
@@ -168,7 +168,21 @@ test('procedural surfaces are deterministic, repeat at domestic scale and releas
  const floor=h.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor');assert.deepEqual(floor.material[0].map.repeat.toArray(),[9,18]);
  for(const name of ['Front door · open oak leaf','Entrance mezuzah','Entrance hamsa','Gathered linen window curtain','Christmas tree woven skirt','Mango feeding mat'])assert.ok(h.root.getObjectByName(name),name);
  const lights=[];h.interior.traverse(o=>{if(o.castShadow&&o.isLight)lights.push(o);});assert.equal(lights.length,1);assert.equal(lights[0].shadow.mapSize.x,1024);
- const bytes=floor.material[0].map.image.data.slice();let releases=0;maps.forEach(t=>t.addEventListener('dispose',()=>releases++));h.dispose();h.dispose();assert.equal(releases,maps.size);
+ const batches=[];
+ for(const person of ['Nataniel','Adriel']){
+  const display=h.root.getObjectByName(`${person} · Christmas decorations`);
+  assert.ok(display);
+  assert.ok(display.children.every(o=>o.isMesh&&!o.isLight));
+  assert.ok(display.children.some(o=>o.isInstancedMesh));
+  batches.push(...display.children.filter(o=>o.isInstancedMesh));
+ }
+ const bytes=floor.material[0].map.image.data.slice();
+ let releases=0,batchReleases=0;
+ maps.forEach(t=>t.addEventListener('dispose',()=>releases++));
+ batches.forEach(batch=>batch.addEventListener('dispose',()=>batchReleases++));
+ h.dispose();h.dispose();
+ assert.equal(releases,maps.size);
+ assert.equal(batchReleases,batches.length);
  const second=make();assert.deepEqual(second.supportMeshes.find(m=>m.userData.structuralLayer==='ground-floor').material[0].map.image.data,bytes);second.dispose();
 });
 

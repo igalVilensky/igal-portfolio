@@ -33,7 +33,7 @@ import studioMarkup from './creation-studio/studio-ui.html?raw';
 import './creation-studio/studio.css';
 import {companionCopy} from './harmony/companion-copy';
 import {activityCopy} from './harmony/activity-copy';
-import {groups,presets,patterns,palettes,preset,createBasketballAim,type Preset} from './harmony/activities';
+import {createBasketballAim} from './harmony/activities';
 import {homeCopy,photoAssets,type PersonId} from './harmony/plan';
 import {onBeforeRouteLeave} from 'vue-router';
 import {duneCopy} from './harmony/terrarium-copy';
@@ -69,14 +69,9 @@ function closeEncounter(){encounter.close();activePerson.value=null;family?.conv
 const homeText=computed(()=>homeCopy[lang.value]);
 const homeNear=ref(false),homeTarget=ref<{id:string;title:string;body:string;person?:PersonId;status?:string}>(),inspection=ref<typeof homeTarget.value>();
 const activity=ref<ReturnType<ReturnType<typeof import('./harmony/activities').createActivities>['update']>>();
-const lightState=ref<ReturnType<typeof import('./harmony/activities').lighting>>();
 const companionText=computed(()=>companionCopy[lang.value]);
 const mangoTarget=ref(false);
 const activityText=computed(()=>activityCopy[lang.value]);
-function saveLights(){const a=world?.home?.activities;if(a&&lightState.value){Object.assign(a.state,lightState.value);a.save();}}
-function lightPanelToggle(event:Event){const open=(event.currentTarget as HTMLDetailsElement).open;if(open){look?.setEnabled(false);releasePointer();}else resume();}
-function toggleMoon(){const a=world?.home?.activities;if(a&&lightState.value){a.toggleMobile();lightState.value.mobilePaused=a.state.mobilePaused;}}
-function setLights(p:Preset){if(lightState.value){preset(lightState.value,p);saveLights();}}
 const duneText=computed(()=>duneCopy[lang.value]);
 const duneActions=ref<DuneAction[]>([]),duneMenu=ref(false),duneHeld=ref(false),duneNotice=ref(false);
 let duneNoticeTimer:ReturnType<typeof setTimeout>|undefined;
@@ -117,7 +112,7 @@ function inspect(){if(world?.home?.activities.held)return true;if(activity.value
 function closeInspection(){inspection.value=undefined;resume();}
 function interact(x=0,y=0,center=true){if(portalNear.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){void enterLegacy();return;}if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;// A valid station owns E before carried-object placement.
  if(world?.home?.dune.held){toggleDune();return;}
- if(!world?.home?.activities.held&&ready.value&&eligibility().accepted){board();return;}if(!world?.home?.activities.held&&studio?.act())return;if(world?.home?.activities.held)return;if(duneActions.value.length){toggleDune();return;}updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(activity.value?.directorNear){const panel=host.value?.querySelector<HTMLDetailsElement>('.light-console');if(panel){panel.open=true;panel.querySelector('summary')?.focus();}return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
+ if(!world?.home?.activities.held&&ready.value&&eligibility().accepted){board();return;}if(!world?.home?.activities.held&&studio?.act())return;if(world?.home?.activities.held)return;if(duneActions.value.length){toggleDune();return;}updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(activity.value?.near&&!activity.value.done){pickupBall();return;}if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
 function homeRecovery(){if(!world?.home||riding.value||current.value!=='tiferet'||guardDune())return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
 const currentIsland=computed(()=>islandById(current.value));
 const connections=computed(()=>routes.filter(r=>r.from===current.value||r.to===current.value));
@@ -242,7 +237,7 @@ onMounted(()=>{
  const hiddenBall=()=>{if(document.hidden)cancelBall();};
  window.addEventListener('keyup',upBall,true);canvas.addEventListener('pointerdown',downBall,true);canvas.addEventListener('pointermove',aimBall,true);window.addEventListener('pointerup',releaseBall,true);window.addEventListener('pointercancel',pointerCancelBall,true);window.addEventListener('blur',cancelBall);document.addEventListener('visibilitychange',hiddenBall);
  removers.push(()=>{endBasketballAim();window.removeEventListener('keyup',upBall,true);canvas.removeEventListener('pointerdown',downBall,true);canvas.removeEventListener('pointermove',aimBall,true);window.removeEventListener('pointerup',releaseBall,true);window.removeEventListener('pointercancel',pointerCancelBall,true);window.removeEventListener('blur',cancelBall);document.removeEventListener('visibilitychange',hiddenBall);});
- if(world.home)lightState.value={...world.home.activities.state};ready.value=true;
+ ready.value=true;
  const visibility = () => { if (document.hidden) stopLoop(); else startLoop(); };
  document.addEventListener('visibilitychange', visibility);
  removers.push(() => document.removeEventListener('visibilitychange', visibility));
@@ -324,25 +319,12 @@ onBeforeUnmount(cleanup);
    </button>
   </div>
   <p v-if="duneNotice" class="dune-notice" role="status">{{duneText.returnFirst}}</p>
-  <button v-if="!duneActions.length&&ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||mangoTarget||npcTarget||homeTarget||activity?.directorNear)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{activity?.directorNear?activityText.lights:near?destinationLabel(routes.find(r=>r.id===near)!,current,lang):mangoTarget?companionText.pet:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
+  <button v-if="!duneActions.length&&ready&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&(near||mangoTarget||npcTarget||homeTarget)" class="arrival-context" :class="{'arrival-context-touch':touchMode}" @click="interact()">{{near?destinationLabel(routes.find(r=>r.id===near)!,current,lang):mangoTarget?companionText.pet:npcTarget?npcTarget.name+' · '+encounterText.talk:homeTarget?.title}} <kbd>E</kbd></button>
   <div v-if="worldTransition" class="world-transition" aria-live="polite">{{portalText.enter}}</div>
   <button v-if="portalNear&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&!studioModal" class="portal-context" @click="enterLegacy">{{portalNotice||portalText.enter}} <kbd>E</kbd></button>
   <TouchControls v-if="ready&&touchMode&&!duneMenu&&!map&&!settings&&!overview&&!riding&&!inspection&&!activePerson&&!studioModal" :label="navCopy.keys" help="" jump-label="↑" @move="(x,z,fast)=>look?.analog(x,z,fast)" @jump="requestJump"/>
   <p v-if="mouseUnavailable" class="arrival-mouse-note" role="status">{{navCopy.cameraError}}</p>
   <EntityConversation v-if="activePerson" :entity="activePerson" :locale="lang" :messages="encounter.messages.value" :pending="encounter.pending.value" :error="encounter.error.value" @ask="q=>encounter.ask(q,lang)" @close="closeEncounter"/>
-  <details v-if="activity?.inRoom && lightState" class="room-activity light-console" @toggle="lightPanelToggle" @keydown.esc="($event.currentTarget as HTMLDetailsElement).open=false">
-   <summary>{{activityText.lights}}</summary>
-   <label><input v-model="lightState.power" type="checkbox" @change="saveLights">{{activityText.power}}</label>
-   <label>{{activityText.palette}} <select v-model="lightState.palette" @change="saveLights"><option v-for="p in palettes" :key="p" :value="p">{{activityText[p]}}</option></select></label>
-   <label>{{activityText.pattern}} <select v-model="lightState.pattern" @change="saveLights"><option v-for="p in patterns" :key="p" :value="p">{{activityText[p]}}</option></select></label>
-   <label>{{activityText.speed}} <input v-model.number="lightState.speed" type="range" min="0.15" max="2" step="0.05" @input="saveLights"></label>
-   <button @click="activity?.show?world?.home?.activities.stopShow():world?.home?.activities.startShow()">{{activity?.show?activityText.stopShow:activityText.startShow}}</button>
-   <div class="scene-presets"><button v-for="p in presets" :key="p" :aria-pressed="lightState.preset===p" @click="setLights(p)">{{activityText[p]}}</button></div>
-   <label v-for="g in groups" :key="g"><input v-model="lightState[g]" type="checkbox" @change="saveLights">{{activityText[g]}}</label>
-   <label>{{activityText.brightness}} <input v-model.number="lightState.brightness" type="range" min="0" max="1" step="0.05" @input="saveLights"></label>
-   <label>{{activityText.color}} <input v-model="lightState.color" type="color" @input="saveLights"></label>
-   <button @click="toggleMoon">{{activityText.mobile}}</button>
-  </details>
   <div v-if="activity?.inPlay&&(activity.near||activity.held||basketballEngaged)" class="basketball-ui" :class="{'is-aiming':activity.held}">
    <div v-if="activity.held" class="aim-instructions">{{touchMode?companionText.touchBasket:aimFallback?activityText.fallback:activityText.help}}</div>
    <div v-if="activity.held" class="ball-reticle" aria-hidden="true">＋<meter min="0" max="1" :value="activity.charge"/></div>
@@ -385,7 +367,7 @@ onBeforeUnmount(cleanup);
 
 .world-language{position:relative}.world-language summary{display:flex;align-items:center;gap:4px;cursor:pointer;min-height:44px;padding:0 8px;list-style:none}.world-language summary::-webkit-details-marker{display:none}.world-language summary:focus-visible{outline:2px solid #f9d595}.world-language>div{position:absolute;right:0;bottom:calc(100% + 8px);display:flex;padding:5px;background:#182e42;border:1px solid #dbc9a5;border-radius:8px}.world-language button{min-width:44px;min-height:44px}.world-language button[aria-pressed=true]{background:#596e72;color:#fff3d2}
 
-.room-activity{position:absolute;left:1rem;bottom:5rem;width:min(25rem,85vw);padding:.75rem 1rem;background:#162b3aee;border:1px solid #c7b091;border-radius:12px;max-height:65vh;overflow:auto}.room-activity select{font:inherit;color:inherit;background:#304b60;padding:.35rem;border-radius:5px}.room-activity summary,.basketball-options summary{cursor:pointer}.room-activity label{display:inline-flex;align-items:center;gap:.4rem;margin:.4rem}.room-activity button,.basketball-ui button{font:inherit;margin:.25rem;padding:.45rem .65rem;color:inherit;background:#304b60;border:1px solid #c7b091;border-radius:7px}.room-activity button[aria-pressed=true]{background:#5a416e;border-color:#f6d8a8}.basketball-ui{position:absolute;inset:0;pointer-events:none}.basketball-status{position:absolute;left:50%;bottom:5.5rem;transform:translateX(-50%);width:min(34rem,88vw);text-align:center}.basketball-status>*,.aim-instructions{background:#162b3aee;border-radius:10px;padding:.6rem}.basketball-status button,.basketball-options{pointer-events:auto}.aim-instructions{position:absolute;left:50%;top:6rem;transform:translateX(-50%);max-width:36rem;width:80%;text-align:center}.ball-reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:1.5rem;text-shadow:0 1px 3px #000}.ball-reticle meter{display:block;position:absolute;top:2.3rem;left:50%;transform:translateX(-50%);width:7rem;height:1rem}
+.basketball-options summary{cursor:pointer}.basketball-ui button{font:inherit;margin:.25rem;padding:.45rem .65rem;color:inherit;background:#304b60;border:1px solid #c7b091;border-radius:7px}.basketball-ui{position:absolute;inset:0;pointer-events:none}.basketball-status{position:absolute;left:50%;bottom:5.5rem;transform:translateX(-50%);width:min(34rem,88vw);text-align:center}.basketball-status>*,.aim-instructions{background:#162b3aee;border-radius:10px;padding:.6rem}.basketball-status button,.basketball-options{pointer-events:auto}.aim-instructions{position:absolute;left:50%;top:6rem;transform:translateX(-50%);max-width:36rem;width:80%;text-align:center}.ball-reticle{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:1.5rem;text-shadow:0 1px 3px #000}.ball-reticle meter{display:block;position:absolute;top:2.3rem;left:50%;transform:translateX(-50%);width:7rem;height:1rem}
 
 .home-inspection{position:absolute;inset:5vh auto auto 50%;transform:translateX(-50%);width:min(90vw,560px);max-height:85vh;overflow:auto;box-sizing:border-box;padding:1.5rem;background:#182e42fa;border:1px solid #dbc9a5;border-radius:12px}.home-inspection img{display:block;max-width:100%;max-height:57vh;width:auto;margin:1rem auto;object-fit:contain}.home-inspection h2{font:400 1.7rem Georgia,serif}.home-close{float:right}.station-label{position:absolute;transform:translate(-50%,-100%);pointer-events:none;padding:.35rem .7rem;background:#142c40ed;border-bottom:2px solid #f9d595;color:#fff3d2;font-size:16px}.debug{position:absolute;right:1rem;top:13rem;pointer-events:none;background:#102235ee;padding:1rem;font:13px/1.4 monospace;white-space:pre-wrap}.tree-preview{position:fixed;inset:0;background:#263f54;color:#f4f2e9;font:16px/1.5 system-ui;overflow:hidden}.tree-preview :deep(canvas){display:block;width:100%;height:100%;touch-action:none;outline:none}.arrival-tools svg{width:20px;height:20px}.arrival-controls{color:#383b38}.arrival-context kbd{font:inherit}.notice{position:absolute;inset:40% 15%;text-align:center;background:#182e42;padding:2rem}.home-close{font:inherit;padding:.6rem;border:1px solid #dbc9a5;background:#182e42;color:inherit;border-radius:6px}.tree-preview :deep(.arrival-touch p:empty){display:none}
 </style>
