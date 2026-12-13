@@ -225,3 +225,17 @@ test('Tiferet playground is grounded, with solid fixtures and open circulation',
   }
  }finally{w.dispose();}
 });
+
+test('M9.1 sandbox entire timber footprint clears radial paving, plaza and swing runouts',async()=>{
+ const {createTreeWorld}=await import(join(temp,'world.mjs'));const w=createTreeWorld(new T.Scene());try{
+ const h=w.home,pg=h.playground.root,sand=pg.getObjectByName('Playground · raised sand surface'),island=islandById('tiferet'),center=new T.Vector3(...island.position);
+ // Sample the timber outer edges, including corners, against every station strip.
+ for(let ix=0;ix<=12;ix++)for(let iz=0;iz<=10;iz++){
+  const p=pg.localToWorld(new T.Vector3(sand.position.x-1.26+ix*2.52/12,0,sand.position.z-.96+iz*1.92/10));
+  assert.ok(Math.hypot(p.x-center.x,p.z-center.z)>20.2,'outside central paved plaza');
+  for(const station of Object.values(island.stations)){const end=new T.Vector3(...station),v=end.clone().sub(center).setY(0),d=p.clone().sub(center).setY(0),t=T.MathUtils.clamp(d.dot(v)/v.lengthSq(),0,1);assert.ok(d.addScaledVector(v,-t).length()>1.7,'outside radial strips');}
+  const local=h.root.worldToLocal(p.clone());assert.ok(Math.abs(local.x)>2.7||local.z<17.5||local.z>37,'outside main entrance walk');
+ }
+ for(const swing of pg.children.filter(o=>o.isGroup&&o.position.y===2.35)){assert.ok(Math.abs(sand.position.z-swing.position.z)>3,'full pendulum/dismount clearance');}
+ }finally{w.dispose();}
+});

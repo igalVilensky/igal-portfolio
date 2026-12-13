@@ -654,3 +654,139 @@ releases him with the shared slot cleared. Its capture shows the greeting stoppe
 and the carried child centered in the phone viewport. It reports one canvas,
 shadows disabled, no WebGL error and no captured runtime exception. Temporary
 preview/browser processes were stopped after verification.
+
+## M9.1 — House corrections and Tiferet garden
+
+The existing bedroom switches now schedule finite critically damped blind jobs
+through `home.updateMechanisms(dt, player)`, called by TreePreview's existing
+frame. Reversals preserve velocity. Only moving blinds change vertex positions,
+UVs and their own fixed fill intensity (7 → 2.45). Fabric keeps its physical motif
+scale as the blind descends; Adriel's DataTexture motifs have upright wheels and
+roofs. Nataniel retains the emissive cipher material. Idle jobs stop buffer and
+light writes. No lights, shadows, global exposure changes or new loops are added.
+
+The sandbox's full timber footprint is now at house-local `(-6.5, 23)`, between
+the radial paths and north of the slide/swing runouts. Its geometry, batched trim
+and collision bounds are constructed at that final pose, grounded on the existing
+terrain. A world regression samples the entire footprint against all station
+strips, the central paved plaza and the entrance walk. The previously documented
+wood-chip-bed/path overlap remains; this change relocates the sandbox only.
+
+The existing courtyard doorway at local Z −5 now has an oak door with the same
+bronze/timber vocabulary as the house. It starts open to preserve the established
+navigation graph. E or the existing contextual button works from either side.
+The door opens inward to the hall; local oriented-leaf collision follows the
+hinge, and the motor pauses when its next pose would overlap the visitor. The
+main entrance retains its existing open leaf. Viewed from outside facing −Z,
+right is +X: the mezuzah is on that jamb at X 1.56, with its bottom approximately
+at two thirds of the 2.9m opening. Its top inclines toward the opening.
+[Placement reference](https://www.chabad.org/library/article_cdo/aid/225405/jewish/Mezuzah-Placement.htm).
+
+Outdoor potted blobs and repeated hedges are replaced by composed ground-planted
+trees, branching trunks, varied crowns, restrained shrub/flower pockets and
+irregular small stones. Geometry/material batches remain static and house-owned.
+The island's outer Tiferet canopy gains varied heights and clustered crowns using
+its existing three instance batches. Paths, stations, architecture, indoor plants
+and playground activities retain their layouts.
+
+One existing lower kitchen cupboard at X 10 now has a hinged oak front, shelves
+and a plate/cup. `harmony/dishes.ts` is an explicit portable type adapter using
+the world registry and `createObjectPlacement`; it owns its independent scene
+root, ceramic meshes, preview ring and `tree.kitchen-dishes.v1` save envelope.
+E/the contextual button picks up and places; R rotates, Escape restores the last
+safe pose. Invalid placement leaves the dish held. There is no dish throw/drop
+mechanic or extra inventory. The shared carry reservation excludes family,
+Dune, food and printed-object pickup. Stored dishes require an open cupboard.
+Registry IDs and last safe placement persist on pagehide, release and teardown.
+The refrigerator and Mango's feeding owner are unchanged.
+
+### M9.1 verification and limits
+
+Final `npm run build` passes and produces the Nuxt/Nitro server. Targeted
+TypeScript no-emit checking passes for home, dishes, placement and architecture.
+Locale consistency passes. The public-template localization audit still fails on
+existing literal text in unchanged Arrival/design-lab components; no new literal
+Vue template text was introduced by this milestone. Existing Browserslist age and
+CSS minifier warnings remain.
+
+Twelve focused Node files pass all **100 tests**: home (27), dishes (2), terrarium
+(6), physical objects (5), integration (12), Studio (19), visual foundation (3),
+topology/navigation (7), companion (9), keyboard (5), touch (2), and performance
+(3). A final `node --test` run also passes the dishes, registry/placement and
+topology/navigation file suites. The broader Tree file passes 21/22 tests; its
+existing `station paving does not cross the bed` assertion remains red. The new
+sandbox footprint regression passes. No test was suppressed. An initial aggregate
+home invocation emitted only a file-level failure; the complete direct final
+home run passes all 27 cases.
+
+Production Chrome uses ANGLE/Vulkan SwiftShader (Subzero software renderer),
+950 × 620 CSS pixels, DPR 1 and low quality for the matched captures. Diagnostic
+viewpoints seed the camera; this is not an uninterrupted natural-entry playthrough.
+Real E input closes the Adriel blind, operates the courtyard door from both sides,
+opens the cupboard, picks up the plate and places it on the dining table. Browser
+inspection verifies blocked passage with the rear door closed and no captured
+runtime exceptions. Curtain intermediate values and fills are sampled by advancing
+the actual finite update method; rendered closed views show upright cars and the
+preserved glowing cipher pattern. The other room's fill stays at 7 while Adriel's
+fill gradually reaches 2.45. Unit tests cover reversal and idle buffer versions.
+
+Chrome touch emulation at 390 × 844 also opens the cupboard, picks up the cup
+and places it on the dining table through the contextual button using actual
+CDP touch start/end events. The cup retains its registry ID and has no captured
+runtime exceptions. A first touch harness attempt acted before UI readiness and
+was retried with explicit waits for the expected action label. This is browser
+emulation, not physical-device movement/look or performance verification.
+
+The first table-edge target is rejected and leaves the plate held. Placement from
+the unobstructed table end succeeds at house-local approximately (15.1, .84, 10.7).
+Reload restores that same logical plate and pose, exactly two kitchen registry
+records, one world canvas and disabled shadows. Cupboard closing is also checked
+in the browser. Shared carrying exclusion, malformed saves, support footprints,
+rotated door-bound refresh and disposal have Node coverage. The refrigerator and
+Mango retain their existing owners and regression coverage.
+
+Screenshots under `/tmp`: `m91-sandbox.png`, `m91-landscape.png`,
+`m91-adriel-closed.png`, `m91-nataniel-closed.png`, `m91-mezuzah.png`,
+`m91-rear-closed.png`, `m91-cupboard.png`, `m91-dish-table.png`, and
+`m91-touch-dish.png`.
+Raw browser state and workload samples use the same `m91-` prefix.
+
+Representative submitted rendering work, same camera poses and low preset:
+
+| View | Draw calls, before → final | Triangles, before → final |
+| --- | ---: | ---: |
+| Adriel | 378 → 376 | 144,249 → 160,033 |
+| House exterior | 2,347 → 2,324 | 320,449 → 331,441 |
+
+The exterior adds about 3.4% triangles while draw calls decrease about 1%; the
+bedroom view includes more static outdoor geometry (about 10.9% more triangles).
+The garden uses one shared 8 × 5 sphere geometry and instanced material batches.
+No light or shadow pass is added. These are sparse software-renderer workload
+snapshots (two baseline Adriel frames, one baseline exterior frame and one final
+frame per view), not statistically meaningful FPS or GPU-time measurements.
+The baseline uses local development and the final captures local production;
+CPU timing, cold shader compilation and GPU stalls are not a paired benchmark.
+Physical GPU/mobile performance, thermal behavior, long sessions, exhaustive
+playground play and complete portal journeys remain unverified in M9.1.
+
+### M9.1 modified files
+
+- `app/arrival-lab/tree/harmony/home.ts` — finite blind/door mechanisms,
+  cupboard shell, mezuzah and static garden.
+- `app/arrival-lab/tree/harmony/playground.ts` — sandbox pose with matching trim
+  and collision construction.
+- `app/arrival-lab/tree/harmony/dishes.ts` — plate/cup registry adapter,
+  placement, persistence, recovery and owned resources.
+- `app/arrival-lab/tree/harmony/companion-copy.ts` — EN/DE/RU door/cupboard prompts.
+- `app/arrival-lab/tree/TreePreview.client.vue` — shared frame, input, carry,
+  pagehide and teardown integration.
+- `app/arrival-lab/tree/architecture.ts` — static varied Tiferet outer canopies.
+- `app/arrival-lab/tree/object-placement.ts` — registered moving-leaf bound refresh.
+- `app/arrival-lab/tree/harmony/home.test.mjs`, `harmony/dishes.test.mjs`,
+  `physical-objects.test.mjs`, `topology-navigation.test.mjs`, `tree.test.mjs` —
+  behavior, persistence, input-dispatch and placement regressions.
+- `docs/world/M4_LIVING_WORLD.md`, `WORLD_VISUAL_FOUNDATION.md`,
+  `WORLD_PHYSICS_AND_OBJECT_CONTINUITY.md` — current ownership and evidence.
+
+No Git operations, dependencies, configuration changes, backend changes or
+unrelated gameplay features are part of M9.1.

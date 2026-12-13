@@ -273,13 +273,31 @@ test('bedroom switches toggle only their own opaque blinds and fixed local fill'
   const target=h.targets.find(t=>t.id==='curtains-'+id);h.update(target.position);
   for(const lang of ['en','de','ru'])assert.equal(h.nearest(target.position,lang).title,homeCopy[lang].curtainsClose);
   assert.equal(h.activate(target.id),true);assert.equal(state.closed,true);assert.equal(other.closed,false);
-  assert.ok(state.fill.intensity<baseline);assert.ok(state.panels.every(p=>p.scale.y===1));
+  assert.equal(state.fill.intensity,baseline,'activation only schedules motion');for(let i=0;i<120;i++)h.updateMechanisms(.05);assert.ok(state.fill.intensity<baseline);assert.equal(state.motor.value,1);assert.ok(state.panels.every(p=>p.scale.y===1));
   for(const lang of ['en','de','ru'])assert.equal(h.nearest(target.position,lang).title,homeCopy[lang].curtainsOpen);
-  h.activate(target.id);assert.equal(state.fill.intensity,baseline);assert.ok(state.panels.every(p=>p.scale.y===.25));
+  h.activate(target.id);for(let i=0;i<120;i++)h.updateMechanisms(.05);assert.equal(state.fill.intensity,baseline);assert.equal(state.motor.value,0);
  }
  const glow=h.curtains.get('nataniel').panels[0].children[0].material;assert.ok(glow.emissiveIntensity>0&&glow.emissiveMap);
  const litter=h.domestic.litterBox;assert.ok(litter.root.position.x>=4&&litter.root.position.x<=9&&litter.root.position.z< -8);
  assert.ok(h.canWalk(litter.approach.clone().add(new T.Vector3(0,1.65,0))),'Mango approach remains accessible');
  const sand=h.playground.root.getObjectByName('Playground · raised sand surface');h.root.updateMatrixWorld(true);
- assert.ok(new T.Box3().setFromObject(sand).max.y>.14,'sand clears station paving');h.dispose();
+ const sandBounds=new T.Box3().setFromObject(sand);assert.ok(sandBounds.min.y>=-.101,'sand grounded on terrain');assert.ok(sandBounds.max.y>.08,'sand is visible outside paving');assert.equal(sand.position.x,1.8);assert.equal(sand.position.z,-3.8);h.dispose();
+});
+
+test('curtain jobs ease, reverse continuously and stop writing idle geometry',()=>{
+ const h=make(),s=h.curtains.get('adriel'),other=h.curtains.get('nataniel'),g=s.panels[0].children[0].geometry,a=g.getAttribute('position');
+ h.activate('curtains-adriel');h.updateMechanisms(.05);const first=s.motor.value;h.updateMechanisms(.05);assert.ok(s.motor.value-first>first,'accelerates from rest');
+ for(let i=0;i<12;i++)h.updateMechanisms(.05);const value=s.motor.value,light=s.fill.intensity;assert.ok(value>0&&value<1);assert.ok(light<7&&light>2.45);assert.equal(other.fill.intensity,7);
+ h.activate('curtains-adriel');assert.equal(s.motor.value,value,'no jump on reversal');for(let i=0;i<160;i++)h.updateMechanisms(.05);assert.equal(s.motor.value,0);assert.equal(s.motor.moving,false);const version=a.version;h.updateMechanisms(.05);assert.equal(a.version,version,'idle buffers untouched');h.dispose();
+});
+test('rear door fits the existing courtyard opening and blocks only its actual leaf',()=>{
+ const h=make();assert.equal(h.rearDoor.group.position.z,-5);assert.ok(h.canWalk(new T.Vector3(0,1.65,-5)));
+ h.activate('rear-door');for(let i=0;i<120;i++)h.updateMechanisms(.05);assert.equal(h.rearDoor.group.rotation.y,0);assert.equal(h.canWalk(new T.Vector3(0,1.65,-5)),false);
+ for(const z of [-6.5,-3.5]){h.update(new T.Vector3(0,1.65,z));assert.equal(h.nearest(new T.Vector3(0,1.65,z),'en').id,'rear-door');}
+ h.activate('rear-door');for(let i=0;i<120;i++)h.updateMechanisms(.05);assert.ok(h.canWalk(new T.Vector3(0,1.65,-5)));
+ assert.equal(h.activate('kitchen-cupboard'),true);for(let i=0;i<120;i++)h.updateMechanisms(.05);assert.equal(h.cupboard.group.rotation.y,-Math.PI/2);h.dispose();
+});
+test('mezuzah is on the entering right post with its bottom at the upper third',()=>{
+ const h=make(),m=h.root.getObjectByName('Entrance mezuzah'),entry=new T.Vector3(0,0,-1),right=entry.clone().cross(new T.Vector3(0,1,0));
+ assert.ok(m.position.clone().dot(right)>1.5);const bounds=new T.Box3().setFromObject(m);assert.ok(Math.abs(bounds.min.y-2.9*2/3)<.02);assert.ok(m.position.z<=14.17);h.dispose();
 });

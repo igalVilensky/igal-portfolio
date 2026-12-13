@@ -9,3 +9,9 @@ export const familyCarryCopy={
  de:{pickup:'Hochheben',putdown:'Absetzen',blocked:'Gehe zu einer freien Stelle in der Nähe',first:'Setze zuerst deinen Passagier ab'},
  ru:{pickup:'Взять на руки',putdown:'Поставить',blocked:'Подойдите к свободному месту рядом',first:'Сначала поставьте пассажира'}
 };
+
+export const mechanismCopy={
+ en:{open:'Open cupboard',close:'Close cupboard',rearOpen:'Open courtyard door',rearClose:'Close courtyard door'},
+ de:{open:'Schrank öffnen',close:'Schrank schließen',rearOpen:'Hoftür öffnen',rearClose:'Hoftür schließen'},
+ ru:{open:'Открыть шкаф',close:'Закрыть шкаф',rearOpen:'Открыть дверь во двор',rearClose:'Закрыть дверь во двор'}
+};

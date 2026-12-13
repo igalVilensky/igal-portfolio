@@ -3,12 +3,13 @@ import * as T from 'three';
 import { islands, type IslandId } from './topology';
 import type { WorldPlacement } from './physical-objects';
 /** Conservative static broad phase; no scene traversal or bounding-box rebuild per frame. */
-export function createObjectPlacement(meshes:T.Mesh[],home?:{nearby(p:T.Vector3):boolean},extra?:()=>T.Object3D|undefined) {
+export function createObjectPlacement(meshes:T.Mesh[],home?:{nearby(p:T.Vector3):boolean;dynamicMeshes?:T.Mesh[]},extra?:()=>T.Object3D|undefined) {
  const unique=[...new Set(meshes)];
  const solid=(mesh:T.Mesh)=>{mesh.geometry.computeBoundingBox();return {mesh,bounds:new T.Box3().setFromObject(mesh),obb:new OBB().fromBox3(mesh.geometry.boundingBox!).applyMatrix4(mesh.matrixWorld)};};
  const solids=unique.map(solid);
+ const dynamic=(home?.dynamicMeshes||[]).map(mesh=>{mesh.updateWorldMatrix(true,false);const entry=solid(mesh);solids.push(entry);return {entry,matrix:mesh.matrixWorld.clone()};});
  let extraReady=false;
- function ensureExtra(){const root=extra?.();if(root&&!extraReady){root.updateMatrixWorld(true);root.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.id)solids.push(solid(o));});extraReady=true;}}
+ function ensureExtra(){for(const d of dynamic){d.entry.mesh.updateWorldMatrix(true,false);if(!d.matrix.equals(d.entry.mesh.matrixWorld)){Object.assign(d.entry,solid(d.entry.mesh));d.matrix.copy(d.entry.mesh.matrixWorld);}}const root=extra?.();if(root&&!extraReady){root.updateMatrixWorld(true);root.traverse(o=>{if(o instanceof T.Mesh&&!o.userData.id)solids.push(solid(o));});extraReady=true;}}
  const ray=new T.Raycaster(),direction=new T.Vector3(),normal=new T.Vector3(),box=new T.Box3(),low=new T.Vector3(),high=new T.Vector3();
  const place=(camera:T.PerspectiveCamera,radius:number,height:number,island:IslandId,_ignore?:T.Object3D):WorldPlacement|undefined=>{
   ensureExtra();camera.getWorldDirection(direction);ray.set(camera.position,direction);ray.far=2.7;

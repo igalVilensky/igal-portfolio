@@ -272,11 +272,14 @@ shadow, exposure or camera-dependent visibility behavior is added. See the
 [Living World window treatment contract](M4_LIVING_WORLD.md#m5--window-treatments)
 for styles, placement and builder ownership.
 
-## M9 room controls
+## M9 / M9.1 room controls
 
-Nataniel and Adriel's curtain switches explicitly scale their own blind panels
-and dim their existing fixed room fill (7 → 2.45), restoring it when opened.
-This is an interaction state, independent of proximity; global exposure, sunlight,
-other rooms and M8 shadow settings remain fixed. Nataniel's patterned material
-uses its owned color map for subtle emissive accents. No new lights or updates
-are introduced. See the M9 section of the Living World guide.
+Nataniel and Adriel's curtain switches animate their own blind geometry/UVs and
+dim their existing fixed room fill (7 → 2.45), restoring it when opened. Finite
+critically damped jobs run in the existing Tree frame only while moving. This is
+an explicit interaction state, independent of proximity; global exposure,
+sunlight, other rooms and M8 shadow settings remain fixed. Nataniel's patterned
+material keeps its subtle emissive accents, and Adriel's car motifs are upright.
+Static garden planting uses shared low-poly geometry and material batches. No
+new lights, shadow maps, shaders or animation loops are introduced. See the M9.1
+section of the Living World guide.

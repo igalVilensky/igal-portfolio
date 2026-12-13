@@ -289,3 +289,22 @@ Temporary M2 screenshots, browser profile, harnesses and logs were kept outside
 the project under `/tmp` and removed after their results were summarized here.
 The local validation server and Chrome session were stopped. No disposable M2
 validation assets remain in the project.
+
+
+## M9.1 kitchen adapter and moving leaves
+
+`harmony/dishes.ts` receives the world registry and shared placement validator.
+The plate and cup have fixed IDs, explicit versioned reconstruction, one scene
+representation each, and a separate validated `tree.kitchen-dishes.v1` envelope.
+Held items save the last safe placement; invalid records restore the cupboard
+default. Their independent scene root survives house visibility/island changes.
+Pickup uses shared carry exclusion; placement requires the existing upward-facing
+support and full footprint checks. Dishes do not gain throwing, breakage or a new
+inventory. The owner saves on pagehide/release/teardown and disposes resources and
+unregisters only its two IDs.
+
+Placement accepts `home.dynamicMeshes` for the two new hinged leaves. It updates
+those cached bounds only when a registered leaf's matrix changes and a placement,
+visibility or physics query runs. Static furniture caching remains unchanged;
+there is no scene-wide per-frame bounds rebuild. Player/NPC walking continues
+through the house's oriented hinge collision owner.

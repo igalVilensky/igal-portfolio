@@ -22,3 +22,8 @@ test('placement requires visible support and full footprint; swept throw settles
 test('rotated lightstream approach bounds do not block empty exterior ground',()=>{
  const floor=new T.Mesh(new T.BoxGeometry(40,.2,40));floor.position.set(270,-.2,-790);const path=new T.Mesh(new T.BoxGeometry(.5,.12,20));path.position.set(270,.08,-790);path.rotation.y=Math.PI/4;floor.updateMatrixWorld(true);path.updateMatrixWorld(true);const camera=new T.PerspectiveCamera();camera.position.set(276,1.65,-794.5);camera.lookAt(276,-.1,-796);camera.updateMatrixWorld(true);const hit=createObjectPlacement([floor,path])(camera,.1,.15,'chokhmah');assert.ok(hit);assert.ok(Math.abs(hit.position.y+.1)<1e-6);
 });
+test('placement refreshes only registered moving door bounds after a hinge changes',()=>{
+ const scene=new T.Scene(),hinge=new T.Group();scene.add(hinge);const leaf=new T.Mesh(new T.BoxGeometry(2,2.8,.08));leaf.position.set(1,1.4,0);hinge.add(leaf);scene.updateMatrixWorld(true);
+ const placement=createObjectPlacement([],{nearby:()=>true,dynamicMeshes:[leaf]});const from=new T.Vector3(1,1.4,2),to=new T.Vector3(1,1.4,-2);
+ assert.equal(placement.visible(from,to,.05),false);hinge.rotation.y=-Math.PI/2;assert.equal(placement.visible(from,to,.05),true);hinge.rotation.y=0;assert.equal(placement.visible(from,to,.05),false);leaf.geometry.dispose();
+});

@@ -1,6 +1,7 @@
 import {createTerrarium} from './terrarium';
 import {surfaceTexture,standardMaterial} from '../visual-foundation';
 import {createDomestic} from './domestic';
+import {mechanismCopy} from './companion-copy';
 import {createPlayground} from './playground';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,7 +10,7 @@ import {homeRooms,homeCopy,photoAssets,personNames,upperHeight,stair,localSuppor
 import type {Locale} from '../topology';
 
 type Obstacle={bounds:T.Box3;mesh:T.Mesh};
-export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|'blocks'|'curtains';position:T.Vector3;person?:PersonId;status?:'loading'|'ready'|'unavailable';mesh:T.Object3D;}
+export interface HomeTarget {id:string;kind:'photo'|'workspace'|'garden'|'game'|'blocks'|'curtains'|'mechanism';position:T.Vector3;person?:PersonId;status?:'loading'|'ready'|'unavailable';mesh:T.Object3D;}
 export interface PhotoLoader {load:(url:string,onLoad:(texture:T.Texture)=>void,onError:()=>void)=>void;}
 export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoLoader}={}){
  const root=new T.Group();root.name='Tiferet · House of Harmony';parent.add(root);
@@ -54,7 +55,36 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  // Z toward the room). No update, collision, light or transparency owner.
  const windowTreatments=new T.Group();windowTreatments.name='Harmony · window treatments';exterior.add(windowTreatments);
  const treatmentWindows:{room:string;x:number;z:number;y:number;width:number;sill:number;head:number;side:boolean;style:string}[]=[];
- const curtains=new Map<string,{closed:boolean;panels:T.Group[];fill?:T.PointLight;brightness:number}>();
+ type Motor={value:number;velocity:number;target:number;moving:boolean};
+ const curtains=new Map<string,{closed:boolean;panels:T.Group[];fill?:T.PointLight;brightness:number;motor:Motor}>();
+ function motor(value:number):Motor{return {value,velocity:0,target:value,moving:false};}
+ // Critically damped finite jobs share the world's frame; reversals preserve velocity.
+ function stepMotor(m:Motor,dt:number,frequency=4){if(!m.moving)return false;const t=T.MathUtils.clamp(dt,0,.05),error=m.value-m.target,c=m.velocity+frequency*error,e=Math.exp(-frequency*t);m.value=m.target+(error+c*t)*e;m.velocity=(m.velocity-frequency*c*t)*e;if(Math.abs(m.value-m.target)<.0002&&Math.abs(m.velocity)<.0005){m.value=m.target;m.velocity=0;m.moving=false;}return true;}
+ const hinged:{id:string;group:T.Group;leaf:T.Mesh;motor:Motor;open:boolean;width:number;sign:number}[]=[];
+ function hingedDoor(id:string,x:number,z:number,width:number,height:number,y:number,sign:number,open=false,p:T.Object3D=exterior){
+  const group=new T.Group();group.position.set(x,y,z);group.name=id;group.userData.noCollision=true;p.add(group);
+  const leaf=box(width,height,.08,width/2,height/2,0,endgrain,false,group);leaf.name=id+' · oak leaf';
+  for(const dx of [.09,width-.09])box(.055,height-.18,.025,dx,height/2,.055,oak,false,group);
+  for(const dy of [.13,height-.13])box(width-.15,.065,.025,width/2,dy,.055,oak,false,group);
+  for(const side of [-1,1])box(.12,.06,.10,width-.18,height*.46,side*.08,bronze,false,group);
+  const state={id,group,leaf,motor:motor(open?sign*Math.PI/2:0),open,width,sign};group.rotation.y=state.motor.value;hinged.push(state);
+  const position=new T.Vector3(x+width/2,y+height/2,z);targets.push({id,kind:'mechanism',mesh:group,position});return state;
+ }
+ function mechanismBlocks(x:number,y:number,z:number,doors=hinged){return doors.some(d=>{if(y+1.92<d.group.position.y||y+.18>d.group.position.y+d.leaf.scale.y)return false;const dx=x-d.group.position.x,dz=z-d.group.position.z,c=Math.cos(d.group.rotation.y),s=Math.sin(d.group.rotation.y),lx=dx*c-dz*s,lz=dx*s+dz*c;return lx> -playerRadius&&lx<d.width+playerRadius&&Math.abs(lz)<.04+playerRadius;});}
+ function updateMechanisms(dt:number,player?:T.Vector3){
+  if(disposed)return;
+  for(const state of curtains.values())if(stepMotor(state.motor,dt)){
+   const fraction=.25+.75*state.motor.value;
+   for(const panel of state.panels){const blind=panel.children[0] as T.Mesh,g=blind.geometry,a=g.getAttribute('position'),uv=g.getAttribute('uv'),h=blind.userData.height,span=blind.userData.span;
+    for(let i=0;i<a.count;i++){const bottom=i>=a.count/2;a.setY(i,bottom?-h*fraction:0);uv.setXY(i,uv.getX(i),(bottom?0:h*fraction)/.65);}a.needsUpdate=true;uv.needsUpdate=true;g.computeBoundingSphere();}
+   if(state.fill)state.fill.intensity=state.brightness*(1-.65*state.motor.value);
+  }
+  const q=player?toLocal(player):undefined;
+  for(const d of hinged)if(d.motor.moving){const old=d.group.rotation.y,oldValue=d.motor.value,oldVelocity=d.motor.velocity;stepMotor(d.motor,dt,7);d.group.rotation.y=d.motor.value;
+   // Pause rather than sweep a moving leaf through the visitor, from either side.
+   if(q&&mechanismBlocks(q.x,q.y-1.65,q.z,[d])){d.group.rotation.y=old;d.motor.value=oldValue;d.motor.velocity=oldVelocity;d.motor.moving=true;}
+  }
+ }
  const treatmentParts=new Map<T.Material,T.BufferGeometry[]>();
  const treatmentFabric=new Map<string,T.MeshStandardMaterial>();
  function fabric(color:string,pattern='weave'){
@@ -64,7 +94,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   const size=128,data=new Uint8Array(size*size*4),base=new T.Color(color).getRGB(new T.Color(),T.SRGBColorSpace),gold=new T.Color('#d7b35c').getRGB(new T.Color(),T.SRGBColorSpace);
   const carInk=new T.Color('#243b48').getRGB(new T.Color(),T.SRGBColorSpace);
   for(let py=0;py<size;py++)for(let px=0;px<size;px++){
-   const x=(px%64)/64,y=(py%64)/64,dx=x-.5,dy=y-.48;
+   const x=(px%64)/64,y=pattern==='cars'?1-(py%64)/64:(py%64)/64,dx=x-.5,dy=y-.48;
    let motif=false,carDetail=false;
    if(pattern==='cipher'){
     const triangle=y>.16&&y<.78&&(Math.abs(Math.abs(dx)-(.78-y)*.48)<.025||y>.745&&Math.abs(dx)<.3);
@@ -104,13 +134,14 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   const span=width-.26,top=head+.12;
   const interactive=room==='nataniel'||room==='adriel';
   if(interactive){
-   let state=curtains.get(room);if(!state){state={closed:false,panels:[],brightness:7};curtains.set(room,state);}
+   let state=curtains.get(room);if(!state){state={closed:false,panels:[],brightness:7,motor:motor(0)};curtains.set(room,state);}
    const panel=new T.Group();panel.name=room+' · adjustable blind';panel.matrix.copy(frame);panel.matrixAutoUpdate=false;windowTreatments.add(panel);
    const fabricGroup=new T.Group();fabricGroup.position.y=head;panel.add(fabricGroup);state.panels.push(fabricGroup);
    const h=head-sill-.07,g=ownGeometry(new T.PlaneGeometry(span,h,12,1)),a=g.getAttribute('position');
    for(let i=0;i<a.count;i++)a.setXYZ(i,a.getX(i),a.getY(i)-h/2,.11+Math.cos(i*Math.PI/3)*.018);const uv=g.getAttribute('uv');for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*span/.65,uv.getY(i)*h/.65);g.computeVertexNormals();
-   if(cloth instanceof T.MeshStandardMaterial&&cloth.map)cloth.map.repeat.y=.25;
-   const blind=new T.Mesh(g,cloth);blind.userData={home:true,noCollision:true};fabricGroup.add(blind);fabricGroup.scale.y=.25;
+   // Vertex UVs reveal fabric at its authored scale; motifs never stretch or flip.
+   const blind=new T.Mesh(g,cloth);blind.userData={home:true,noCollision:true};blind.userData.height=h;blind.userData.span=span;fabricGroup.add(blind);
+   for(let i=0;i<a.count;i++){const bottom=i>=a.count/2;a.setY(i,bottom?-h*.25:0);uv.setY(i,(bottom?0:h*.25)/.65);}g.computeBoundingSphere();
    piece(span,.065,.065,0,top,.26,wood);return;
   }
   piece(span,.065,.065,0,top,.26,wood);
@@ -201,7 +232,9 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   windowWall(-4,-9,10,y,true,true);windowWall(4,-9,10,y,true,true);
  }
  doorWall(-4,4,14,0,0,3.2);windowWall(0,14,8,upperHeight);
- doorWall(-4,4,-5,0,0,2.4);windowWall(0,-5,8,upperHeight);
+ doorWall(-4,4,-5,0,0,2.4);
+ const rearDoor=hingedDoor('rear-door',-1.12,-5,2.24,2.78,0,-1,true);
+ windowWall(0,-5,8,upperHeight);
  // Door geometry and protected approaches are generated from the same room graph.
  for(const d of homeDoorways){if(d.level<0||d.level>1||d.id==='guest-wc-door'||d.id==='entrance'||d.id==='courtyard'||d.id==='terrace')continue;const [x,z]=d.center,y=d.level*upperHeight;
   const ends=d.id.startsWith('north-west')||d.id.startsWith('south-west')?[-18,-4]:d.id.startsWith('north-east')?[9,18]:d.id.startsWith('south-east')?[4,18]:[4,9];
@@ -275,8 +308,9 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  for(let j=0;j<7;j++)box(.025,2.5,.025,-1.395,1.4,12.64+j*.19,oak,false,exterior);
  box(.06,.32,.045,-1.36,1.17,12.65,bronze,false,exterior);
  box(3.12,.035,.6,0,.018,14,stone,false,exterior).name='Stone entrance threshold';
- // Right jamb when entering from the plaza; modest angled mezuzah case.
- const mezuzah=box(.075,.29,.065,-1.49,2.04,14.23,bronze,false,exterior);mezuzah.rotation.z=-.20;mezuzah.name='Entrance mezuzah';
+ // Entering from +Z toward -Z, the player's right is +X. Bottom at 2/3 of the 2.9m opening.
+ // Keep the case on the outer jamb reveal, beyond the open oak leaf.
+ const mezuzah=box(.075,.29,.065,1.56,2.08,14.10,bronze,false,exterior);mezuzah.rotation.z=.20;mezuzah.name='Entrance mezuzah';
  const hand=new T.Shape();hand.moveTo(-.11,-.13);hand.quadraticCurveTo(-.2,-.01,-.14,.08);hand.lineTo(-.11,.02);hand.lineTo(-.11,.21);hand.quadraticCurveTo(-.075,.25,-.055,.20);hand.lineTo(-.055,.08);hand.lineTo(-.035,.27);hand.quadraticCurveTo(0,.3,.025,.26);hand.lineTo(.035,.08);hand.lineTo(.055,.21);hand.quadraticCurveTo(.09,.24,.11,.20);hand.lineTo(.11,.02);hand.lineTo(.14,.08);hand.quadraticCurveTo(.2,-.01,.11,-.13);hand.closePath();
  const hamsa=object(ownGeometry(new T.ExtrudeGeometry(hand,{depth:.025,bevelEnabled:false})),bronze,-2.5,1.95,14.18,1,1,1,exterior);hamsa.name='Entrance hamsa';
  object(sphere,blue,-2.5,1.99,14.22,.037,.037,.018,exterior);
@@ -312,8 +346,33 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  // Planted courtyard, walkable perimeter and a single sculptural olive-like tree.
  function plant(x:number,z:number,scale=1,p:T.Object3D=exterior,y=0){object(disc,cream,x,y+.28*scale,z,.5*scale,.56*scale,.5*scale,p);object(disc,endgrain,x,y+1.25*scale,z,.09*scale,1.7*scale,.09*scale,p);for(let j=0;j<3;j++)object(sphere,leaf,x+Math.sin(j*2)*.38*scale,y+(1.9+j*.2)*scale,z+Math.cos(j*2)*.3*scale,.75*scale,.75*scale,.6*scale,p);}
  round(4,.48,4,0,.24,-10,stone,true,exterior);box(3.6,.035,3.6,0,.5,-10,soil,false,exterior);plant(0,-10,1.7);
- for(const [x,z] of [[-21,-12],[-21,9],[21,-12],[22,12],[-11,18],[11,18]])plant(x!,z!,1);
- for(const x of [-21.5,21.5])for(let j=0;j<8;j++)object(sphere,j%3?leaf:sage,x,.35,-13+j*3.6,1.2,.5,1.0,exterior);
+ // Layered, static garden: shared low-poly forms, composed silhouettes and restrained planting.
+ const garden=new T.Group();garden.name='Harmony · landscaped garden';exterior.add(garden);
+ const willow=material('#75866b'),deepLeaf=material('#3f6255'),petal=material('#cfac9b'),chalk=material('#b5b2a1');
+ const rock=ownGeometry(new T.IcosahedronGeometry(1,1)),gardenCrown=ownGeometry(new T.SphereGeometry(1,8,5));
+ function gardenPart(g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number){return object(g,m,x,y,z,sx,sy,sz,garden);}
+ function branch(a:T.Vector3,b:T.Vector3,r:number){const mesh=gardenPart(disc,endgrain,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,r,a.distanceTo(b),r*.85);mesh.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());}
+ for(const [index,[x,z,scale]] of [[-22,-12,1.15],[-22,8,.88],[22,-12,1.02],[23,13,1.2],[-11,19,.78],[11,19,.92]].entries()){
+  const base=new T.Vector3(x!,-.1,z!),fork=base.clone().add(new T.Vector3(.13*scale!,1.65*scale!,0));branch(base,fork,.13*scale!);
+  for(let j=0;j<5;j++){
+   const angle=j*2.399+index*.8,spread=(j===0?.12:.65)*scale!,crown=fork.clone().add(new T.Vector3(Math.cos(angle)*spread,(.5+(j%3)*.33)*scale!,Math.sin(angle)*spread));
+   branch(fork,crown,.045*scale!);
+   const crownMesh=gardenPart(gardenCrown,j%2?willow:leaf,crown.x,crown.y,crown.z,(.72+(j%2)*.24)*scale!,(.55+(index%3)*.16)*scale!, .7*scale!);crownMesh.rotation.set(.1*j,angle,.12*Math.sin(angle));
+  }
+  gardenPart(gardenCrown,soil,x!,-.04,z!,1.2*scale!,.08,1.05*scale!);
+ }
+ // Planting pockets stay outside the paved perimeter and the front-door approach.
+ for(const [index,[x,z]] of [[-22,-8],[-22,-4],[-22,1],[-22,13],[22,-8],[22,-4],[23,11],[-8,19],[8,19]].entries()){
+  gardenPart(gardenCrown,soil,x!,0,z!,1.15,.12,.8);
+  for(let j=0;j<4;j++){const a=j*2.4+index,px=x!+Math.cos(a)*.64,pz=z!+Math.sin(a)*.45;gardenPart(gardenCrown,j%2?deepLeaf:willow,px,.24+(j%2)*.08,pz,.47,.3+(j%2)*.13,.4);}
+  for(let j=0;j<7;j++){const a=j*2.4,px=x!+Math.cos(a)*.8,pz=z!+Math.sin(a)*.62;gardenPart(gardenCrown,j%3?petal:cream,px,.31,pz,.095,.07,.095);}
+  const stoneMesh=gardenPart(rock,chalk,x!+.95,.11,z!+.45,.28,.19,.23);stoneMesh.rotation.set(.2,index*.8,.18);
+ }
+ // Batch by shared geometry/material; the garden has no continuous update work.
+ for(const g of [gardenCrown,disc,rock])for(const m of [endgrain,leaf,willow,deepLeaf,petal,cream,soil,chalk]){
+  const list=garden.children.filter(o=>o instanceof T.Mesh&&o.geometry===g&&o.material===m) as T.Mesh[];if(!list.length)continue;
+  const batch=new T.InstancedMesh(g,m,list.length);batch.name='Garden · static planting';batch.userData={home:true,noCollision:true};list.forEach((o,j)=>{o.updateMatrix();batch.setMatrixAt(j,o.matrix);garden.remove(o);});batch.computeBoundingSphere();garden.add(batch);decorationBatches.push(batch);
+ }
  // Garden seating and pergola sit outside the transport station fan.
  round(5,.45,1.3,22,.225,4,oak,true,exterior);round(5,.65,.18,22,.75,3.4,sage,true,exterior);
  for(const z of [-1,9])box(.16,3,.16,24,1.5,z,bronze,true,exterior);
@@ -365,13 +424,16 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  const media=box(2.8,2.4,.22,8.6,1.2,6.1,plaster,true);media.name='Family media wall · clear of the entrance';
  box(2.1,1.1,.08,8.6,1.65,6.25,ink,true);round(2.8,.5,.5,8.6,.25,6.5,oak,true);
  // Cabinets stay to the right of the protected hall approach, not in front of any doorway.
- for(const x of [10,12,14]){box(1.85,.88,.7,x,.44,3.7,oak,true);box(1.9,.08,.76,x,.92,3.7,stone,true);box(1.8,.65,.35,x,2.25,3.6,linen,true);}
+ for(const x of [10,12,14]){if(x!==10)box(1.85,.88,.7,x,.44,3.7,oak,true);else{
+  for(const dx of [-.88,.88])box(.09,.88,.7,x+dx,.44,3.7,oak,true);box(1.75,.88,.06,x,.44,3.38,oak,true);for(const y of [.12,.85])box(1.75,.06,.64,x,y,3.73,oak,true);
+ }box(1.9,.08,.76,x,.92,3.7,stone,true);box(1.8,.65,.35,x,2.25,3.6,linen,true);}
  // Shaker cabinet fronts, bronze pulls and a tiled kitchen backsplash.
  for(const x of [10,12,14]){
-  for(const dx of [-.45,.45]){box(.82,.7,.045,x+dx,.46,4.075,linen);box(.28,.025,.05,x+dx,.72,4.11,bronze);}
+  for(const dx of x===10?[]:[-.45,.45]){box(.82,.7,.045,x+dx,.46,4.075,linen);box(.28,.025,.05,x+dx,.72,4.11,bronze);}
   for(let j=0;j<4;j++)for(let k=0;k<3;k++)box(.44,.19,.025,x-.68+j*.46,1.12+k*.21,3.31,k%2?cream:stone);
   box(1.7,.025,.06,x,1.9,3.77,glow);
  }
+ const cupboard=hingedDoor('kitchen-cupboard',9.18,4.075,1.64,.72,.10,-1,false,interior);
  // Existing refrigerator footprint, now with a visible interior and hinged front.
  box(.08,2.5,.8,15,1.25,3.7,linen,true);box(.08,2.5,.8,16.1,1.25,3.7,linen,true);box(1.2,2.5,.08,15.55,1.25,3.32,linen,true);for(const y of [.12,1.02,1.75,2.46])box(1.1,.06,.75,15.55,y,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
  round(3,.9,1.1,13.3,.45,6.8,oak,true);round(3.15,.08,1.2,13.3,.94,6.8,stone,true);
@@ -607,7 +669,7 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  }
  function blocked(x:number,y:number,z:number){
   const intersects=(b:T.Box3)=>x>b.min.x-playerRadius&&x<b.max.x+playerRadius&&z>b.min.z-playerRadius&&z<b.max.z+playerRadius&&y+1.92>b.min.y&&y+.18<b.max.y;
-  return slabBounds.some(intersects)||dune.blocks((z+7)/1.13,(17.2-x)/1.13,(y-upperHeight-.82)/1.13,playerRadius/1.13)||domestic.blocks(x,y,z,playerRadius)||obstacles.some(({bounds})=>intersects(bounds));
+  return mechanismBlocks(x,y,z)||slabBounds.some(intersects)||dune.blocks((z+7)/1.13,(17.2-x)/1.13,(y-upperHeight-.82)/1.13,playerRadius/1.13)||domestic.blocks(x,y,z,playerRadius)||obstacles.some(({bounds})=>intersects(bounds));
  }
  function canWalk(p:T.Vector3){const q=toLocal(p);return !blocked(q.x,q.y-1.65,q.z);}
  function move(p:T.Vector3,delta:T.Vector3,offset=0){
@@ -627,11 +689,11 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function nearest(p:T.Vector3,lang:Locale,aim?:T.Raycaster){if(!active||disposed)return undefined;toLocal(p);let best:HomeTarget|undefined,bestDistance=3.5;
   for(const t of targets){if(aim&&!aim.intersectObject(t.mesh,true).length)continue;const distance=t.position.distanceTo(local);if(distance>=bestDistance)continue;const direction=t.position.clone().sub(local).normalize(),ray=new T.Ray(local.clone(),direction),hit=new T.Vector3();const occluded=obstacles.some(({bounds})=>ray.intersectBox(bounds,hit)&&hit.distanceTo(local)<distance-.25);if(!occluded){best=t;bestDistance=distance;}}
   const prop=domestic.nearest(p,lang,aim);if(prop&&(!best||prop.position.distanceTo(p)<bestDistance)){const start=toLocal(p).clone(),end=root.worldToLocal(prop.position.clone()),ray=new T.Ray(start,end.clone().sub(start).normalize()),hit=new T.Vector3();if(!obstacles.some(({bounds,mesh})=>!prop.mesh.getObjectById(mesh.id)&&ray.intersectBox(bounds,hit)&&hit.distanceTo(start)<start.distanceTo(end)-.4))return prop;}
-  if(!best)return undefined;const c=homeCopy[lang];if(best.kind==='curtains'){const closed=curtains.get(best.id.slice(9))!.closed;return {...best,title:closed?c.curtainsOpen:c.curtainsClose,body:''};}return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
+  if(!best)return undefined;const c=homeCopy[lang];if(best.kind==='mechanism'){const d=hinged.find(d=>d.id===best!.id)!;const c=mechanismCopy[lang];return {...best,title:d.id==='rear-door'?(d.open?c.rearClose:c.rearOpen):(d.open?c.close:c.open),body:''};}if(best.kind==='curtains'){const closed=curtains.get(best.id.slice(9))!.closed;return {...best,title:closed?c.curtainsOpen:c.curtainsClose,body:''};}return {...best,title:best.person?personNames[best.person]:c[best.kind as 'workspace'|'garden'|'game'|'blocks'],body:best.person?(best.status==='unavailable'?c.portraitMissing:c.photo):c[`${best.kind}Body` as 'workspaceBody'|'gardenBody'|'gameBody'|'blocksBody']};
  }
- function activate(id:string,camera?:T.Camera){if(id.startsWith('curtains-')){const state=curtains.get(id.slice(9));if(!state)return false;state.closed=!state.closed;for(const panel of state.panels){panel.scale.y=state.closed?1:.25;const m=(panel.children[0] as T.Mesh).material as T.MeshStandardMaterial;if(m.map)m.map.repeat.y=state.closed?1:.25;}if(state.fill)state.fill.intensity=state.brightness*(state.closed?.35:1);return true;}if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
+ function activate(id:string,camera?:T.Camera){if(id.startsWith('curtains-')){const state=curtains.get(id.slice(9));if(!state)return false;state.closed=!state.closed;state.motor.target=state.closed?1:0;state.motor.moving=true;return true;}const door=hinged.find(d=>d.id===id);if(door){door.open=!door.open;door.motor.target=door.open?door.sign*Math.PI/2:0;door.motor.moving=true;return true;}if(domestic.activate(id,camera))return true;if(id!=='play-blocks')return false;blockState++;blocks.forEach((b,j)=>{b.position.set(-12.6+((j+blockState)%3)*.5,.72+(blockState%2?0:Math.floor(j/3)*.3),9+(blockState%2?Math.floor(j/3)*.4:0));});}
  function roomAt(p:T.Vector3){const q=toLocal(p),level=houseLevels.reduce((a,b)=>Math.abs(b.y+1.65-q.y)<Math.abs(a.y+1.65-q.y)?b:a).id;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
  function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;playground.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {playground,terrarium,dragon:dune.dragon,dune,curtains,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ return {get dynamicMeshes(){return hinged.map(d=>d.leaf);},updateMechanisms,rearDoor,cupboard,playground,terrarium,dragon:dune.dragon,dune,curtains,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

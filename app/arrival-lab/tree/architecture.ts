@@ -110,10 +110,12 @@ export function buildArchitecture(group:T.Group,detail:T.Group,i:Island,k:Kit){
  for(let j=0;j<lush;j++){
   const a=j*2.39996,x=Math.cos(a)*i.radius*(.55+(j%3)*.06),z=Math.sin(a)*i.radius*(.55+(j%3)*.06)*i.stretch;
   if(clearance(x,z)<6||Math.hypot(x-ax,z-az)<23)continue;
-  const h=i.id==='chesed'?5:3.3;
-  dummy.position.set(x,h,z);dummy.scale.set(2.8,h*.55,2.8);dummy.updateMatrix();plants.push(dummy.matrix.clone());
+  const h=i.id==='chesed'?5:i.id==='tiferet'?3.2+(j%4)*.65:3.3;
+  if(i.id==='tiferet'){
+   for(let c=0;c<4;c++){const angle=c*2.4+j,spread=c===0?0:1.1;dummy.position.set(x+Math.cos(angle)*spread,h+(c%2)*.6,z+Math.sin(angle)*spread);dummy.scale.set(1.6+(j%2)*.3,h*(c%2?.28:.34),1.45);dummy.rotation.set(.1*c,angle,.12*Math.sin(angle));dummy.updateMatrix();plants.push(dummy.matrix.clone());}dummy.rotation.set(0,0,0);
+  }else{dummy.position.set(x,h,z);dummy.scale.set(2.8,h*.55,2.8);dummy.updateMatrix();plants.push(dummy.matrix.clone());}
   dummy.position.set(x,h*.4,z);dummy.scale.set(.24,h*.8,.24);dummy.updateMatrix();stems.push(dummy.matrix.clone());
-  dummy.position.set(x+3,.45,z);dummy.scale.set(1.8,.5,1.2);dummy.updateMatrix();flowers.push(dummy.matrix.clone());
+  dummy.position.set(x+3,.45,z);dummy.scale.set(i.id==='tiferet'?.85:1.8,.5,i.id==='tiferet'?.7:1.2);dummy.updateMatrix();flowers.push(dummy.matrix.clone());
  }
  for(const [geometry,material,matrices] of [[k.leaf,k.foliage,plants],[k.disc,k.bronze,stems],[k.leaf,k.flower,flowers]] as const){if(!matrices.length)continue;const batch=new T.InstancedMesh(geometry,material,matrices.length);matrices.forEach((m,j)=>batch.setMatrixAt(j,m));batch.userData.noCollision=true;detail.add(batch);}
  const home=i.id==='tiferet'?createHarmonyHome(landmark):undefined;
