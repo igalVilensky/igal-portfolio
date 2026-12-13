@@ -11,6 +11,7 @@ for(const name of ['visual-foundation','harmony-playground','harmony-domestic','
  const source=await readFile(new URL(name.startsWith('harmony-')?`./harmony/${name.slice(8)}.ts`:['traversal','jumping'].includes(name)?`../${name}.ts`:`./${name}.ts`,import.meta.url),'utf8');
  await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'./visual-foundation'","'./visual-foundation.mjs'").replace("'../visual-foundation'","'./visual-foundation.mjs'").replace("'./harmony/plan'","'./harmony-plan.mjs'").replace("'./harmony/home'","'./harmony-home.mjs'").replace("'./playground'","'./harmony-playground.mjs'").replace("'./domestic'","'./harmony-domestic.mjs'").replace("'./companion-copy'","'./harmony-companion-copy.mjs'").replace("'./plan'","'./harmony-plan.mjs'").replace("'./terrarium'","'./harmony-terrarium.mjs'").replace(/(['"])(?:\.\.\/|\.\/)(topology|world|traversal|lightstream-patterns|lightstream-effects|lightstream|architecture)\1/g,"'./$2.mjs'"));
 }
+await writeFile(join(temp,'fridge-model.js'),await readFile(new URL('./harmony/fridge-model.js',import.meta.url),'utf8'));
 const {islands,routes,islandById,onGround,progress,travelProgress}=await import(join(temp,'topology.mjs'));
 const {createPassenger}=await import(join(temp,'passenger.mjs'));
 test('ten substantial unique islands, correct three columns, localized metadata and safe spawns',()=>{

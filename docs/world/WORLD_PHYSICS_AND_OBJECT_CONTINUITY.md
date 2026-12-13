@@ -308,3 +308,11 @@ those cached bounds only when a registered leaf's matrix changes and a placement
 visibility or physics query runs. Static furniture caching remains unchanged;
 there is no scene-wide per-frame bounds rebuild. Player/NPC walking continues
 through the house's oriented hinge collision owner.
+
+
+## M9.2 refrigerator integration
+
+See [M9.2 refrigerator](M9_2_REFRIGERATOR.md) for the current model, shared
+registry/support adapter, finite door collision, portable food continuity,
+Mango feeding bridge, emissive illumination and verification. This supersedes
+the earlier statement that the refrigerator is unchanged.

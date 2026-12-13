@@ -30,6 +30,8 @@ import {createObjectPlacement} from './object-placement';
 import {PhysicalObjectRegistry} from './physical-objects';
 const physicalObjects=new PhysicalObjectRegistry();
 import {createKitchenDishes} from './harmony/dishes';
+import {createFridgeFood} from './harmony/fridge';
+let fridge:ReturnType<typeof createFridgeFood>|undefined;
 let kitchen:ReturnType<typeof createKitchenDishes>|undefined;
 import studioMarkup from './creation-studio/studio-ui.html?raw';
 import './creation-studio/studio.css';
@@ -61,7 +63,8 @@ const activePerson=ref<EntityId|null>(null),npcTarget=ref<{id:EntityId;name:stri
 function releasePointer(){look?.stop();if(document.pointerLockElement===renderer?.domElement)document.exitPointerLock();}
 function resume(){updateAim(0,0,true);look?.setEnabled(!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&!studioModal.value);look?.stop();renderer?.domElement.focus({preventScroll:true});}
 function toggleSettings(){finishPlayground(false);if(!ready.value||riding.value)return;if(map.value)map.value=false;settings.value=!settings.value;if(settings.value){look?.setEnabled(false);releasePointer();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('#arrival-controls button')?.focus());}else resume();}
-async function toggleCamera(){restoreMouseLook=false;if(pointerLocked.value)look?.unlock();else{mouseUnavailable.value=!(await look?.lock());}}
+let dragCameraSelected=false;
+async function toggleCamera(){dragCameraSelected=pointerLocked.value;restoreMouseLook=false;if(pointerLocked.value)look?.unlock();else{mouseUnavailable.value=!(await look?.lock());}}
 function persistDiscovery(id:IslandId){visited.value=mergeDiscovery(visited.value,[id]);try{visited.value=mergeDiscovery(visited.value,readDiscovery(localStorage.getItem(discoveryKey)));localStorage.setItem(discoveryKey,JSON.stringify([...visited.value]));}catch{}}
 function travelTo(id:IslandId){if(!world||!camera||guardDune()||guardFamily())return false;finishPlayground(false);if(playgroundActive.value)return false;return performFastTravel(id,visited.value,{
  ready:ready.value,busy:riding.value||passenger.active,camera,canWalk:p=>world!.canWalk(p),
@@ -87,7 +90,7 @@ function guardDune(){
 }
 onBeforeRouteLeave(to=>/\/arrival-lab\/tree-preview\/?$/.test(to.path)||!guardDune());
 function handsOccupied(){
- return !!((physicalObjects.held&&physicalObjects.held!==duneId)||studio?.held||family?.carried||world?.home?.domestic.carried);
+ return !!((physicalObjects.held&&physicalObjects.held!==duneId)||studio?.held||family?.carried);
 }
 function refreshDune(enabled:boolean){
  const dune=world?.home?.dune;
@@ -110,7 +113,7 @@ const familyHeld=ref(false),carryNotice=ref<'blocked'|'first'|''>('');
 const carryText=computed(()=>familyCarryCopy[lang.value]);
 function useFamilyCarry(){if(!playgroundFree())return;if(family?.carried){carryNotice.value=family.putDown()?'':'blocked';}else if(npcTarget.value&&!handsOccupied()&&!world?.home?.dune.held&&!jump.airborne){family?.pickup(npcTarget.value.id,camera.position);}familyHeld.value=!!family?.carried;renderer?.domElement.focus({preventScroll:true});}
 function guardFamily(){if(!family?.carried)return false;carryNotice.value='first';return true;}
-function inspect(){if(!homeTarget.value)return false;if(kitchen?.activate(homeTarget.value.id,camera,current.value,handsOccupied()))return true;if(homeTarget.value.id==='cat-food'&&physicalObjects.held)return true;if(world?.home?.activate(homeTarget.value.id,camera))return true;if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
+function inspect(){if(!homeTarget.value)return false;if(fridge?.activate(homeTarget.value.id,camera,current.value,handsOccupied()))return true;if(kitchen?.activate(homeTarget.value.id,camera,current.value,handsOccupied()))return true;if(world?.home?.activate(homeTarget.value.id,camera))return true;if(homeTarget.value.id==='play-blocks')return true;inspection.value={...homeTarget.value};look?.setEnabled(false);if(document.pointerLockElement)document.exitPointerLock?.();nextTick(()=>host.value?.querySelector<HTMLButtonElement>('.home-close')?.focus());return true;}
 function closeInspection(){inspection.value=undefined;resume();}
 function interact(x=0,y=0,center=true,explicit=true){
  if(family?.carried){if(explicit)useFamilyCarry();return;}
@@ -119,7 +122,7 @@ function interact(x=0,y=0,center=true,explicit=true){
  if(pg&&explicit&&playgroundFree()&&!jump.airborne&&!handsOccupied()&&!world?.home?.dune.held&&pg.nearest(camera.position)){if(pg.interact(camera,playgroundExitAllowed)){playgroundActive.value=true;jump.reset();syncLook();renderer?.domElement.focus({preventScroll:true});}return;}
  if(portalNear.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value){void enterLegacy();return;}if(studioModal.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;// A valid station owns E before carried-object placement.
  if(world?.home?.dune.held){toggleDune();return;}
- if(ready.value&&eligibility().accepted){board();return;}if(kitchen?.held){kitchen.activate('dish-place',camera,current.value);return;}if(studio?.act())return;if(duneActions.value.length){toggleDune();return;}updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
+ if(ready.value&&eligibility().accepted){board();return;}if(fridge?.held){updateAim(x,y,center);fridge.use(camera,current.value,aim);return;}if(kitchen?.held){kitchen.activate('dish-place',camera,current.value);return;}if(studio?.act())return;if(duneActions.value.length){toggleDune();return;}updateAim(x,y,center);refreshTargets();if(!ready.value||map.value||settings.value||overview.value||riding.value||inspection.value||activePerson.value)return;if(eligibility().accepted)board();else if(mangoTarget.value)mango?.pet();else if(npcTarget.value)openEncounter(npcTarget.value.id);else inspect();}
 function homeRecovery(){family?.recoverCarry();familyHeld.value=false;finishPlayground(false);if(!world?.home||riding.value||current.value!=='tiferet'||guardDune())return;if(overview.value)toggleOverview();if(map.value)toggleMap();closeInspection();camera.position.copy(world.home.entrance());camera.lookAt(world.home.root.localToWorld(new T.Vector3(0,1.9,0)));jump.reset();syncLook();}
 const currentIsland=computed(()=>islandById(current.value));
 const connections=computed(()=>routes.filter(r=>r.from===current.value||r.to===current.value));
@@ -155,7 +158,7 @@ function startLoop() {
 }
 async function enterLegacy() {
  if (worldTransition.value || !portalNear.value || !ready.value || riding.value || guardDune()) return;
- if (physicalObjects.held || studio?.held || world?.home?.domestic.carried || family?.carried) {
+ if (physicalObjects.held || studio?.held || family?.carried) {
   portalNotice.value = portalText.value.held;
   return;
  }
@@ -181,6 +184,7 @@ function key(e:KeyboardEvent){
  if(e.code==='Escape'&&world?.home?.dune.held&&!settings.value){e.preventDefault();e.stopImmediatePropagation();guardDune();return;}
 
 
+ if(fridge?.held&&acceptsWorldKey(e.target)&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&['KeyR','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){if(e.code==='Escape')fridge.recover();else fridge.turn();}return;}
  if(kitchen?.held&&acceptsWorldKey(e.target)&&!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&['KeyR','Escape'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat){if(e.code==='Escape')kitchen.recover();else kitchen.turn();}return;}
  if(studio?.key(e)){e.preventDefault();e.stopImmediatePropagation();return;}if(studioModal.value)return;
 
@@ -199,8 +203,9 @@ function refreshTargets(){
  homeTarget.value=free?world?.home?.nearest(camera.position,lang.value,aim):undefined;
  const dishFree=!playgroundActive.value&&!riding.value&&!map.value&&!settings.value&&!overview.value&&!inspection.value&&!activePerson.value&&!studioModal.value;
  const dish=dishFree?kitchen?.nearest(camera,current.value,lang.value,aim):undefined;if(dish&&(kitchen?.held||!handsOccupied()&&!world?.home?.dune.held))homeTarget.value=dish;
+ const food=dishFree?fridge?.nearest(camera,current.value,lang.value,aim):undefined;if(food&&(fridge?.held||!handsOccupied()&&!world?.home?.dune.held))homeTarget.value=food;if(fridge?.held)return;
  if(free&&mango&&mango.root.position.distanceTo(camera.position)<2.5&&aim.intersectObject(mango.root,true).length){const hit=aim.intersectObject(mango.root,true)[0]!;mangoTarget.value=!world?.home?.obstacles.some(o=>{const h=aim.intersectObject(o.mesh,false)[0];return h&&h.distance<hit.distance-.05;});}
- if(!free||family?.carried){if(!dish||!dishFree||family?.carried)homeTarget.value=undefined;return;}let distance=3.5;
+ if(!free||family?.carried){if(!(dish||food)||!dishFree||family?.carried)homeTarget.value=undefined;return;}let distance=3.5;
  for(const p of family?.people||[]){const hit=aim.intersectObject(p.target,false)[0];if(!hit||hit.distance>=distance)continue;const block=world?.home?.obstacles.some(o=>{const h=aim.intersectObject(o.mesh,false)[0];return h&&h.distance<hit.distance;});if(!block){npcTarget.value={id:p.spec.id as EntityId,name:p.spec.name};distance=hit.distance;}}
 }
 function trapSettings(e:KeyboardEvent){if(e.code==='Escape'){e.preventDefault();toggleSettings();return;}if(e.key!=='Tab')return;const nodes=host.value?.querySelectorAll<HTMLElement>('#arrival-controls button,#arrival-controls input');if(!nodes?.length)return;const first=nodes[0]!,last=nodes[nodes.length-1]!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
@@ -216,14 +221,14 @@ onMounted(()=>{
  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-label',text.value.help);host.value!.prepend(canvas);
 
  world=createTreeWorld(scene);world.home?.dune.bind(physicalObjects,scene);const saveDune=()=>world?.home?.dune.save();window.addEventListener('pagehide',saveDune);removers.push(()=>window.removeEventListener('pagehide',saveDune));let crown:T.Object3D|undefined;world.root.traverse(o=>{if(o.userData.worldPortal)crown=o;});if(crown){worldPortal=createWorldPortal(crown,11.85,new T.Vector3(0,-10.35,3));if(new URLSearchParams(location.search).get('worldPortal')==='arrival'){current.value='keter';camera.position.copy(worldPortal.threshold);camera.lookAt(new T.Vector3(...islandById('keter').position).setY(camera.position.y));persistDiscovery('keter');}}
- studio=createStudio(scene,camera,renderer,studioUI.value!,{registry:physicalObjects,placement:createObjectPlacement([...world.jumpSolids,...(world.home?.supportMeshes||[]),...(world.home?.furniture||[])],world.home,()=>studio?.root),locale:()=>lang.value,modal(open){studioModal.value=open;if(open){studioPointer=pointerLocked.value;look?.setEnabled(false);releasePointer();nextTick(()=>studioUI.value?.querySelector<HTMLElement>('#ed:not([hidden]) input,#col:not([hidden]) input,#col:not([hidden]) button')?.focus());}else if(ready.value){resume();if(studioPointer&&navigator.userActivation?.isActive)void look?.lock();studioPointer=false;}}});if(world.home){kitchen=createKitchenDishes(world.home.root,()=>world!.home!.cupboard.motor.value<-.9);kitchen.bind(physicalObjects,scene,createObjectPlacement([...world.jumpSolids,...world.home.supportMeshes,...world.home.furniture],world.home,()=>studio?.root));const saveKitchen=()=>kitchen?.save();window.addEventListener('pagehide',saveKitchen);removers.push(()=>window.removeEventListener('pagehide',saveKitchen));const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation,physicalObjects);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);visuals.register(scene);
- if(new URLSearchParams(location.search).has('visuals')){const api={get config(){return visuals?.config;},apply:(value:unknown)=>visuals?.apply(value),exportJSON:()=>visuals?.exportJSON(),inspect:()=>({renderer,scene,camera,world,studio,physicalObjects,family,mango,kitchen}),flight:{get config(){return passenger.config;},apply:(value:Parameters<typeof passenger.configure>[0])=>passenger.configure(value),inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,length:n.route.length,...n.route.flight})),exportJSON:()=>JSON.stringify(passenger.config,null,2)},streams:{inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,config:n.config})),apply:(id:string,value:Parameters<NonNullable<typeof world>["lightstream"]["networks"][number]["apply"]>[0])=>world?.lightstream.networks.find(n=>n.route.id===id)?.apply(value),exportJSON:()=>JSON.stringify(world?.lightstream.networks.map(n=>({id:n.route.id,...n.config})),null,2)},navigation:()=>({current:current.value,visited:[...visited.value],riding:riding.value,locale:lang.value,boarding:eligibility(),owner:playgroundActive.value?'playground':passenger.owner}),view:(id:IslandId,position:[number,number,number],target:[number,number,number])=>{if(!islandById(id)||![...position,...target].every(Number.isFinite))return;finishPlayground(false);if(world?.home?.dune.held)world.home.dune.recover();current.value=id;camera.position.set(...position);camera.lookAt(...target);jump.reset();syncLook();}};Object.assign(window,{innerWorldVisuals:api});removers.push(()=>{delete (window as any).innerWorldVisuals;});}
+ studio=createStudio(scene,camera,renderer,studioUI.value!,{registry:physicalObjects,placement:createObjectPlacement([...world.jumpSolids,...(world.home?.supportMeshes||[]),...(world.home?.furniture||[])],world.home,()=>studio?.root,physicalObjects),locale:()=>lang.value,modal(open){studioModal.value=open;if(open){studioPointer=pointerLocked.value;look?.setEnabled(false);releasePointer();nextTick(()=>studioUI.value?.querySelector<HTMLElement>('#ed:not([hidden]) input,#col:not([hidden]) input,#col:not([hidden]) button')?.focus());}else if(ready.value){resume();if(studioPointer&&navigator.userActivation?.isActive)void look?.lock();studioPointer=false;}}});if(world.home){kitchen=createKitchenDishes(world.home.root,()=>world!.home!.cupboard.motor.value<-.9);kitchen.bind(physicalObjects,scene,createObjectPlacement([...world.jumpSolids,...world.home.supportMeshes,...world.home.furniture],world.home,()=>studio?.root,physicalObjects));fridge=createFridgeFood(world.home.domestic,physicalObjects,scene,createObjectPlacement([...world.jumpSolids,...world.home.supportMeshes,...world.home.furniture],world.home,()=>studio?.root,physicalObjects));const saveKitchen=()=>{kitchen?.save();fridge?.save();};window.addEventListener('pagehide',saveKitchen);removers.push(()=>window.removeEventListener('pagehide',saveKitchen));const navigation=createInhabitantNavigation(world.home);family=createFamily(scene,[],{},navigation,physicalObjects);mango=createMango(scene,navigation,{domestic:world.home.domestic,allowed:p=>{const q=world!.home!.root.worldToLocal(p.clone());return Math.abs(q.x)<17.6&&Math.abs(q.z)<13.6&&!(q.y<1&&q.x< -4&&q.z>3);}});}jump=createJump(world.jumpSolids);firmament=createFirmament(scene);visuals.register(scene);
+ if(new URLSearchParams(location.search).has('visuals')){const api={get config(){return visuals?.config;},apply:(value:unknown)=>visuals?.apply(value),exportJSON:()=>visuals?.exportJSON(),inspect:()=>({renderer,scene,camera,world,studio,physicalObjects,family,mango,kitchen,fridge}),flight:{get config(){return passenger.config;},apply:(value:Parameters<typeof passenger.configure>[0])=>passenger.configure(value),inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,length:n.route.length,...n.route.flight})),exportJSON:()=>JSON.stringify(passenger.config,null,2)},streams:{inspect:()=>world?.lightstream.networks.map(n=>({id:n.route.id,config:n.config})),apply:(id:string,value:Parameters<NonNullable<typeof world>["lightstream"]["networks"][number]["apply"]>[0])=>world?.lightstream.networks.find(n=>n.route.id===id)?.apply(value),exportJSON:()=>JSON.stringify(world?.lightstream.networks.map(n=>({id:n.route.id,...n.config})),null,2)},navigation:()=>({current:current.value,visited:[...visited.value],riding:riding.value,locale:lang.value,boarding:eligibility(),owner:playgroundActive.value?'playground':passenger.owner}),view:(id:IslandId,position:[number,number,number],target:[number,number,number])=>{if(!islandById(id)||![...position,...target].every(Number.isFinite))return;finishPlayground(false);if(world?.home?.dune.held)world.home.dune.recover();current.value=id;camera.position.set(...position);camera.lookAt(...target);jump.reset();syncLook();}};Object.assign(window,{innerWorldVisuals:api});removers.push(()=>{delete (window as any).innerWorldVisuals;});}
  debug.value=new URLSearchParams(location.search).has('diagnostics');
  if(debug.value){diagnostics=createArrivalDiagnostics(renderer);diagnostics.observeZones(()=>({world:'tree-preview',current:current.value,owner:playgroundActive.value?'playground':passenger.owner,activity:world?.activity()}));}
  look=createLook(camera,canvas,{activate:(x,y,center,direct)=>{
    if(direct&&restoreMouseLook&&!pointerLocked.value&&!touchMode.value){void toggleCamera();return;}
    interact(x,y,center,!direct);
- },target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{pointerLocked.value=locked;if(!locked&&playgroundActive.value)restoreMouseLook=true;if(locked){restoreMouseLook=false;mouseUnavailable.value=false;}}});syncLook();
+ },target:(x,y,center)=>updateAim(x,y,center),hover:(x,y,center)=>{updateAim(x,y,center);canvas.style.cursor=npcTarget.value||homeTarget.value||near.value?'pointer':'grab';},escape:()=>look?.stop(),manual:()=>{},jump:requestJump,lockChanged:locked=>{if(!locked&&pointerLocked.value&&!dragCameraSelected)restoreMouseLook=true;pointerLocked.value=locked;if(!locked&&playgroundActive.value)restoreMouseLook=true;if(locked){dragCameraSelected=false;restoreMouseLook=false;mouseUnavailable.value=false;}}});syncLook();
  media=matchMedia('(prefers-reduced-motion: reduce)');motionChange();media.addEventListener('change',motionChange);
  let viewportWidth=0,viewportHeight=0;
  function resizeWorld(){
@@ -260,10 +265,10 @@ onMounted(()=>{
  playgroundKind.value=pg?.kind;playgroundPrompt.value=playgroundFree()&&!handsOccupied()&&!world?.home?.dune.held?(pg?.prompt(camera.position,lang.value)||''):'';
  if(!overview.value&&current.value==='tiferet')family?.carry(camera,dt,reduced.value);familyHeld.value=!!family?.carried;
  worldPortal?.update(dt,camera.position,reduced.value);portalNear.value=current.value==='keter'&&!!worldPortal?.near(camera.position);if(!portalNear.value)portalNotice.value='';
- world?.home?.updateMechanisms(dt,camera.position);kitchen?.update(camera,current.value,!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&!studioModal.value);
+ world?.home?.updateMechanisms(dt,camera.position);fridge?.update(dt,camera,current.value,!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&!studioModal.value);kitchen?.update(camera,current.value,!map.value&&!settings.value&&!overview.value&&!riding.value&&!inspection.value&&!activePerson.value&&!studioModal.value);
  world?.home?.domestic.update(dt,camera,reduced.value);world?.home?.dune.update(dt,camera,reduced.value,current.value==='tiferet'&&!riding.value);
  refreshDune(!playgroundActive.value&&current.value==='tiferet'&&!riding.value&&!map.value&&!overview.value&&!settings.value&&!inspection.value&&!activePerson.value&&!studioModal.value);
- homeNear.value=!!kitchen?.held||current.value==='tiferet'&&!!world?.home?.active;
+ homeNear.value=!!fridge?.held||!!kitchen?.held||current.value==='tiferet'&&!!world?.home?.active;
  if(!overview.value){
   const x=50+camera.position.x/8,y=8+(camera.position.z+1000)/16;
   if(marker.value.x!==x||marker.value.y!==y)marker.value={x,y};
@@ -282,7 +287,7 @@ onMounted(()=>{
  };startLoop();
  }catch(error){failed.value=true;console.error('Tree preview initialization failed',error);cleanup();}
 });
-function cleanup(){if(disposed)return;disposed=true;stopLoop();runFrame=undefined;clearTimeout(portalTimer);clearTimeout(duneNoticeTimer);worldPortal?.dispose();visuals?.dispose();removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();kitchen?.dispose();studio?.dispose();world?.dispose();physicalObjects.clear();firmament?.dispose();renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
+function cleanup(){if(disposed)return;disposed=true;stopLoop();runFrame=undefined;clearTimeout(portalTimer);clearTimeout(duneNoticeTimer);worldPortal?.dispose();visuals?.dispose();removers.splice(0).forEach(remove=>remove());resize?.disconnect();window.removeEventListener('keydown',key,true);media?.removeEventListener('change',motionChange);look?.dispose();passenger.cancel();diagnostics?.dispose();encounter.close();family?.dispose();mango?.dispose();fridge?.dispose();kitchen?.dispose();studio?.dispose();world?.dispose();physicalObjects.clear();firmament?.dispose();renderer?.dispose();renderer?.forceContextLoss();renderer?.domElement.remove();}
 onBeforeUnmount(cleanup);
 </script>
 <template>

@@ -790,3 +790,11 @@ playground play and complete portal journeys remain unverified in M9.1.
 
 No Git operations, dependencies, configuration changes, backend changes or
 unrelated gameplay features are part of M9.1.
+
+
+## M9.2 refrigerator integration
+
+See [M9.2 refrigerator](M9_2_REFRIGERATOR.md) for the current model, shared
+registry/support adapter, finite door collision, portable food continuity,
+Mango feeding bridge, emissive illumination and verification. This supersedes
+the earlier statement that the refrigerator is unchanged.

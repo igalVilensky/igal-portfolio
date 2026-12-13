@@ -434,8 +434,8 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
   box(1.7,.025,.06,x,1.9,3.77,glow);
  }
  const cupboard=hingedDoor('kitchen-cupboard',9.18,4.075,1.64,.72,.10,-1,false,interior);
- // Existing refrigerator footprint, now with a visible interior and hinged front.
- box(.08,2.5,.8,15,1.25,3.7,linen,true);box(.08,2.5,.8,16.1,1.25,3.7,linen,true);box(1.2,2.5,.08,15.55,1.25,3.32,linen,true);for(const y of [.12,1.02,1.75,2.46])box(1.1,.06,.75,15.55,y,3.7,linen,true);box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
+ // M9.2 refrigerator geometry and collision belong to the domestic owner.
+ box(1.1,.045,.5,12.5,.99,3.7,ink);box(.65,.035,.45,10.5,.99,3.7,blue);box(.045,.35,.045,10.5,1.12,3.5,bronze);
  round(3,.9,1.1,13.3,.45,6.8,oak,true);round(3.15,.08,1.2,13.3,.94,6.8,stone,true);
  table(14,10.7,3.2,1.6);for(const x of [13,15]){chair(x,9.3,0,linen,Math.PI);chair(x,12.1,0,linen);}// Fifth family place at the west end; its back faces away from the table.
  const endChairStart=interior.children.length;chair(11.9,10.7,0,linen);
@@ -695,5 +695,5 @@ export function createHarmonyHome(parent:T.Object3D,options:{photoLoader?:PhotoL
  function roomAt(p:T.Vector3){const q=toLocal(p),level=houseLevels.reduce((a,b)=>Math.abs(b.y+1.65-q.y)<Math.abs(a.y+1.65-q.y)?b:a).id;return [...rooms].sort((a,b)=>Number(a.principal)-Number(b.principal)).find(r=>r.level===level&&insideRect(q.x,q.z,r.bounds));}
  function entrance(){return root.localToWorld(new T.Vector3(-1,1.65,18.5));}
  function dispose(){if(disposed)return;disposed=true;active=false;interior.visible=false;playground.dispose();domestic.dispose();dune.dispose();root.removeFromParent();decorationBatches.forEach(batch=>batch.dispose());geometry.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());geometry.clear();materials.clear();textures.clear();targets.length=0;obstacles.length=0;}
- return {get dynamicMeshes(){return hinged.map(d=>d.leaf);},updateMechanisms,rearDoor,cupboard,playground,terrarium,dragon:dune.dragon,dune,curtains,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
+ return {get dynamicMeshes(){return [...hinged.map(d=>d.leaf),...domestic.fridge.meshes];},updateMechanisms,rearDoor,cupboard,playground,terrarium,dragon:dune.dragon,dune,curtains,domestic,root,exterior,interior,rooms,targets,supportMeshes,obstacles,furniture,mounts,doorways:homeDoorways,clearance:doorwayClearance,nearby,floorEye,canWalk,canCarryDune,move,update,nearest,activate,roomAt,entrance,dispose,get active(){return active;},get disposed(){return disposed;}};
 }

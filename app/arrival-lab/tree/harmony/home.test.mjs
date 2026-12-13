@@ -11,6 +11,7 @@ for(const name of ['visual-foundation','playground','home','plan','terrarium','d
  const source=await readFile(new URL(name==='visual-foundation'?'../visual-foundation.ts':`./${name}.ts`,import.meta.url),'utf8');
  await writeFile(join(temp,name+'.mjs'),ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText.replace("'../visual-foundation'","'./visual-foundation.mjs'").replaceAll("'./playground'","'./playground.mjs'").replaceAll("'./domestic'","'./domestic.mjs'").replaceAll("'./companion-copy'","'./companion-copy.mjs'").replace("'./plan'","'./plan.mjs'").replace("'./terrarium'","'./terrarium.mjs'"));
 }
+await writeFile(join(temp,'fridge-model.js'),await readFile(new URL('./fridge-model.js',import.meta.url),'utf8'));
 const {createHarmonyHome}=await import(join(temp,'home.mjs'));
 const {homeRooms,houseLevels,houseFlights,treadHeight,upperHeight,stair,localSupport,photoAssets,defaultOwnership,homeCopy,playerRadius,homeDoorways,doorwayClearance}=await import(join(temp,'plan.mjs'));
 function make(options){const scene=new T.Scene(),h=createHarmonyHome(scene,options);h.root.updateMatrixWorld(true);return h;}

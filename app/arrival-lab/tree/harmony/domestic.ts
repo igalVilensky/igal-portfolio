@@ -1,5 +1,7 @@
 import * as T from 'three';
+import {createFridgeModel} from './fridge-model.js';
 import {companionCopy} from './companion-copy';
+import {playerRadius} from './plan';
 import type {Locale} from '../topology';
 /** House-owned props and atomic portions. No timers, DOM listeners, or separate inventory. */
 export function createDomestic(parent:T.Group){
@@ -38,24 +40,39 @@ export function createDomestic(parent:T.Group){
  const litterLocal=new T.Vector3();
  function litterSafety(p:T.Vector3){root.updateWorldMatrix(true,true);litterLocal.copy(p);litter.worldToLocal(litterLocal);return Math.abs(litterLocal.y)<1.25&&Math.hypot(litterLocal.x,litterLocal.z)<1.15;}
  const litterBox={root:litter,drum,drawer,get phase(){return litterPhase;},get occupied(){return occupancy;},get approach(){return litter.localToWorld(new T.Vector3(0,0,1.05));},get entrance(){return litter.localToWorld(new T.Vector3(0,.27,.1));},ready(){return litterPhase==='ready'&&Math.abs(drum.rotation.z)<.001;},occupy(){if(!this.ready())return false;occupancy=true;litterPhase='occupied';return true;},leave(){if(!occupancy)return;occupancy=false;litterPhase='delay';delay=7;},update(dt:number,p:T.Vector3){dt=T.MathUtils.clamp(dt,0,.1);const unsafe=occupancy||litterSafety(p);if(litterPhase==='delay'){if(unsafe){delay=7;return;}delay-=dt;if(delay<=0){litterPhase='cleaning';cleanTime=0;}}if(litterPhase==='cleaning'){if(unsafe)return;cleanTime+=dt;const u=Math.min(1,cleanTime/12);drum.rotation.z=Math.PI*2*(u*u*(3-2*u));waste.visible=u>.35&&u<.6;waste.position.y=.43-Math.max(0,(u-.35)/.25)*.28;if(u===1){drum.rotation.z=0;waste.visible=false;litterPhase='ready';}}}};
- const door=new T.Group();door.name='Refrigerator door';door.position.set(15,0,4.14);root.add(door);mesh(box,cream,.55,1.25,0,1.1,2.45,.07,door);mesh(box,wood,.96,1.3,.07,.045,.5,.04,door);
- const food=mesh(own(new T.CylinderGeometry(.12,.12,.25,12)),blue,15.55,1.17,3.8);food.name='Mango food container';mesh(box,gold,0,0,.124,.12,.12,.01,food);
+ const fridge=createFridgeModel();fridge.root.position.set(15.55,0,3.7);root.add(fridge.root);
+ let foodBridge:{carried:()=>boolean;feed:()=>boolean}|undefined;
  const bowl=new T.Group();bowl.name='Mango food bowl';bowl.position.set(11,.06,7.7);root.add(bowl);mesh(own(new T.TorusGeometry(.23,.045,8,24)),cream,0,.07,0,1,1,1,bowl).rotation.x=Math.PI/2;mesh(own(new T.CylinderGeometry(.23,.19,.07,20)),blue,0,0,0,1,1,1,bowl);const portion=mesh(own(new T.CylinderGeometry(.18,.18,.035,16)),wood,0,.045,0,1,1,1,bowl);
  const toy=new T.Group();toy.name='Mango soft toy mouse';root.add(toy);toy.position.set(12,.08,8);mesh(sphere,blue,0,0,0,.12,.065,.065,toy);mesh(sphere,cream,.07,.06,.04,.035,.035,.018,toy);mesh(sphere,cream,.07,.06,-.04,.035,.035,.018,toy);mesh(box,wood,-.16,0,0,.12,.015,.015,toy);
- portion.visible=false;food.visible=false;
- let open=false,carried=false,full=false,on=true,clock=0,disposed=false,flight=0,toyRevision=0;
+ portion.visible=false;
+ let full=false,on=true,clock=0,disposed=false,flight=0,toyRevision=0;
  const throwStart=new T.Vector3(),throwEnd=new T.Vector3();
  const world=(o:T.Object3D)=>o.getWorldPosition(new T.Vector3());
  function activate(id:string,player?:T.Camera){if(disposed)return false;
-  if(id==='christmas'){on=!on;return true;}if(id==='fridge'){open=!open;return true;}
-  if(id==='cat-food'&&open&&!carried&&!full){carried=true;return true;}
-  if(id==='cat-bowl'&&carried&&!full){carried=false;full=true;return true;}
+  if(id==='christmas'){on=!on;return true;}if(id==='fridge'){fridge.toggleDoor();return true;}
+  if(id==='cat-bowl'&&foodBridge?.carried()&&!full&&foodBridge.feed()){full=true;return true;}
   if(id==='cat-toy'&&toy.parent===root&&!flight&&player){const p=parent.worldToLocal(player.getWorldPosition(new T.Vector3()));if(p.y>3.9||p.x<4||p.x>18||p.z<3||p.z>14)return false;const d=player.getWorldDirection(new T.Vector3()).transformDirection(parent.matrixWorld.clone().invert());const target=p.addScaledVector(d,2.2);throwStart.copy(toy.position);throwEnd.set(T.MathUtils.clamp(target.x,10,14),.08,8);flight=.65;toyRevision++;return true;}return false;
  }
- function update(dt:number,camera:T.Camera,reduced:boolean){if(disposed)return;clock+=dt;if(flight>0){flight=Math.max(0,flight-dt);const t=1-flight/.65;toy.position.lerpVectors(throwStart,throwEnd,t);toy.position.y+=Math.sin(t*Math.PI)*.65;}door.rotation.y=T.MathUtils.damp(door.rotation.y,open?-1.65:0,7,dt);portion.visible=full;food.visible=carried||open&&!full;
-  if(carried){camera.updateMatrixWorld();food.position.copy(parent.worldToLocal(new T.Vector3(-.25,-.27,-.6).applyMatrix4(camera.matrixWorld)));}else food.position.set(15.55,1.17,3.8);
+ function update(dt:number,camera:T.Camera,reduced:boolean){if(disposed)return;clock+=dt;if(flight>0){flight=Math.max(0,flight-dt);const t=1-flight/.65;toy.position.lerpVectors(throwStart,throwEnd,t);toy.position.y+=Math.sin(t*Math.PI)*.65;}portion.visible=full;
   lamp.emissiveIntensity=on?(reduced?1.5:1.5+Math.sin(clock*1.1)*.18):0;lamp.color.set(on?'#ffdf9a':'#6b5942');
  }
- function nearest(player:T.Vector3,lang:Locale,aim?:T.Raycaster){const c=companionCopy[lang];const entries=[{id:'christmas',mesh:tree,title:on?c.treeOff:c.treeOn},{id:'fridge',mesh:door,title:open?c.fridgeClose:c.fridgeOpen},...(open&&!carried&&!full?[{id:'cat-food',mesh:food,title:c.food}]:[]),...(carried&&!full?[{id:'cat-bowl',mesh:bowl,title:c.bowl}]:[]),...(toy.parent===root?[{id:'cat-toy',mesh:toy,title:c.toy}]:[])];return entries.map(t=>({...t,position:world(t.mesh),body:''})).filter(t=>t.position.distanceTo(player)<3.2&&(!aim||aim.intersectObject(t.mesh,true).length)).sort((a,b)=>a.position.distanceToSquared(player)-b.position.distanceToSquared(player))[0];}
- return {litterBox,root,tree,stand,door,food,bowl,toy,update,activate,nearest,acceptsPlay(player:T.Vector3){const p=parent.worldToLocal(player.clone());return p.y<3.9&&p.x>4&&p.x<18&&p.z>3&&p.z<14;},blocks(x:number,y:number,z:number,radius:number){const dx=x-door.position.x,dz=z-door.position.z,c=Math.cos(door.rotation.y),s=Math.sin(door.rotation.y),localX=dx*c-dz*s,localZ=dx*s+dz*c;return y<1.3&&y+1.92>0&&Math.abs(x-4.7)<.48+radius&&Math.abs(z+10.4)<.49+radius||y<2.5&&y+1.92>0&&localX> -radius&&localX<1.1+radius&&Math.abs(localZ)<.035+radius;},get toyRevision(){return toyRevision;},get toyFlying(){return flight>0;},get full(){return full;},get carried(){return carried;},get lights(){return on;},get open(){return open;},consume(){if(!full)return false;full=false;return true;},get bowlApproach(){return parent.localToWorld(new T.Vector3(11,.0,8.3));},dispose(){if(disposed)return;disposed=true;root.removeFromParent();resources.forEach(r=>r.dispose());}};
+ function nearest(player:T.Vector3,lang:Locale,aim?:T.Raycaster){const c=companionCopy[lang];const entries=[{id:'christmas',mesh:tree,title:on?c.treeOff:c.treeOn},{id:'fridge',mesh:fridge.doorMesh,title:fridge.door.target?c.fridgeClose:c.fridgeOpen},...(foodBridge?.carried()&&!full?[{id:'cat-bowl',mesh:bowl,title:c.bowl}]:[]),...(toy.parent===root?[{id:'cat-toy',mesh:toy,title:c.toy}]:[])];return entries.map(t=>({...t,position:world(t.mesh),body:''})).filter(t=>t.position.distanceTo(player)<3.2&&(!aim||aim.intersectObject(t.mesh,true).length)).sort((a,b)=>a.position.distanceToSquared(player)-b.position.distanceToSquared(player))[0];}
+ // Collision includes the trays, which protrude behind the moving leaf.
+ function fridgeBlocks(x:number,y:number,z:number,radius:number,angle=fridge.hinge.rotation.y){
+  if(y>1.9||y+1.92<0)return false;
+  const dx=x-(15.55-.35),dz=z-(3.7+.34),c=Math.cos(angle),s=Math.sin(angle),lx=dx*c-dz*s,lz=dx*s+dz*c;
+  return lx> -radius&&lx<.7+radius&&lz>-.18-radius&&lz<.09+radius;
+ }
+ function updateFridge(dt:number,player:T.Vector3){
+  if(!fridge.door.moving)return false;
+  const old=fridge.door.angle,q=parent.worldToLocal(player.clone());
+  // Small angular substeps test the complete swept leaf; pause if occupied.
+  const diff=fridge.door.target-old,next=old+Math.sign(diff)*Math.min(Math.abs(diff),Math.max(1.2*dt,Math.abs(diff)*(1-Math.exp(-7*dt))));
+  const steps=Math.max(1,Math.ceil(Math.abs(next-old)/.015));
+  for(let i=1;i<=steps;i++)if(fridgeBlocks(q.x,q.y-1.65,q.z,playerRadius,-(old+(next-old)*i/steps)))return false;
+  return fridge.update(dt);
+ }
+ return {litterBox,root,tree,stand,fridge,updateFridge,bowl,toy,connectFood(bridge:NonNullable<typeof foodBridge>){foodBridge=bridge;},update,activate,nearest,acceptsPlay(player:T.Vector3){const p=parent.worldToLocal(player.clone());return p.y<3.9&&p.x>4&&p.x<18&&p.z>3&&p.z<14;},blocks(x:number,y:number,z:number,radius:number){if(y<1.9&&y+1.92>0&&Math.abs(x-15.55)<.35+radius&&Math.abs(z-3.7)<.34+radius)return true;
+  return y<1.3&&y+1.92>0&&Math.abs(x-4.7)<.48+radius&&Math.abs(z+10.4)<.49+radius||fridgeBlocks(x,y,z,radius);
+ },get toyRevision(){return toyRevision;},get toyFlying(){return flight>0;},get full(){return full;},get lights(){return on;},get open(){return fridge.door.target>0;},consume(){if(!full)return false;full=false;return true;},get bowlApproach(){return parent.localToWorld(new T.Vector3(11,.0,8.3));},dispose(){if(disposed)return;disposed=true;foodBridge=undefined;fridge.dispose();root.removeFromParent();resources.forEach(r=>r.dispose());}};
 }

@@ -283,3 +283,11 @@ material keeps its subtle emissive accents, and Adriel's car motifs are upright.
 Static garden planting uses shared low-poly geometry and material batches. No
 new lights, shadow maps, shaders or animation loops are introduced. See the M9.1
 section of the Living World guide.
+
+
+## M9.2 refrigerator integration
+
+See [M9.2 refrigerator](M9_2_REFRIGERATOR.md) for the current model, shared
+registry/support adapter, finite door collision, portable food continuity,
+Mango feeding bridge, emissive illumination and verification. This supersedes
+the earlier statement that the refrigerator is unchanged.
