@@ -1,12 +1,12 @@
 # Site Map
 
-Active proposal, 2026-10-10, for the **Hybrid Personal Engineering Website**. This supersedes earlier recruiter journeys and CV-led page requirements. No navigation or route change is implemented in Milestone 1.
+Historical proposal, 2026-10-10, for the **Hybrid Personal Engineering Website**. This supersedes earlier recruiter journeys and CV-led page requirements. For implemented entries and routes, see the [project overview](../codex/project-brief.md) and [current architecture](../codex/current-state.md).
 
 ## Proposed information architecture
 
 | Area | Purpose | Route / implementation status |
 | --- | --- | --- |
-| Home | Professional identity, current focus, selected work, short personal introduction | Existing `/`; copy and composition changes are later work |
+| Home | Professional identity, current focus, selected work, short personal introduction | The Classic home is now `/portfolio`. The gateway owns `/`. |
 | Work | Professional case studies and significant independent projects; problems, approaches, trade-offs, outcomes | Preserve `/case-studies` and existing detail routes |
 | Notes | Technical writing, engineering observations, ideas, and learning | Optional future `/notes`; no page or navigation item until meaningful content exists |
 | Experiments | Interactive tools, prototypes, and smaller projects | Preserve `/experiments` and linked tool routes |
@@ -17,7 +17,7 @@ The intended core navigation follows these areas, with Notes omitted until ready
 
 ## Current routes and features to preserve
 
-Current navbar: Home, Work, Experiments, Ask Igal, AI, About. These link to `/`, `/case-studies`, `/experiments`, `/ask-igal`, `/ai-automation`, and `/about`. Contact is also accessible through existing links.
+Classic navbar: Home, Work, Experiments, Ask Igal, AI, About. These link to `/portfolio`, `/case-studies`, `/experiments`, `/ask-igal`, `/ai-automation`, and `/about`. Contact is also accessible through existing links.
 
 * `/ask-igal`: existing assistant. Review as project/knowledge exploration; final label and navigation prominence remain undecided. Do not delete its implementation.
 * `/ai-automation`: existing specialization page. Keep accessible while deciding whether it remains a navigation item or is linked within Work/About. AI remains a specialization rather than the whole identity.

@@ -22,4 +22,4 @@ Project `title` supports the existing string/localized-object union. Public `cat
 
 Use `computed` for translated arrays and metadata. Store translation keys, not translated sentences, in local error/fallback state. Compliance API enum codes remain unchanged and are mapped to localized labels at display time. Generated prose and user-entered text are not silently translated when the locale changes; subsequent AI requests explicitly request the selected language.
 
-Run both `npm run lint:i18n` and `npm run lint:i18n:public`. The second checks literal template text with a narrow technical allowlist, translation references, locale mirrors, structured translation coverage and generated-data synchronization. It does not replace review of script-generated strings or browser interaction tests.
+Run both `npm run lint:i18n` and `npm run lint:i18n:public`. The second checks literal template text with a narrow technical allowlist, translation references, locale mirrors, structured translation coverage. The known baseline includes a gateway catalog mismatch. It does not replace review of script-generated strings or browser interaction tests.

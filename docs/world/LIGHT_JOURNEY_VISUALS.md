@@ -3,6 +3,14 @@
 
 # M3.3 — Light journey visuals
 
+## Maintenance contract
+
+Use the five shared families and authoritative route curves and frames. Physical
+endpoint colors stay independent of travel direction and passenger progress.
+Keep camera control in the passenger module. Keep exterior detail restrained,
+curve uniforms per path, shader displacement bounded, and quality and reduced
+motion tied to the foundation. Dispose owned curve textures, geometry and
+materials. Stream tuning stays in the opt-in `?visuals` console API.
 ## Architecture and ownership
 
 The existing renderer, world update loop, path registry, cubic curves, boarding,

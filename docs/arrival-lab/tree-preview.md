@@ -1,4 +1,6 @@
-# Tree of Life foundation — review handoff
+# Tree of Life foundation — historical review handoff
+
+For current contracts, start with the [world guides](../../AGENTS.md#read-before-changing-a-subsystem). Earlier module descriptions and verification below record their milestone state.
 
 Open `/arrival-lab/tree-preview` (also through the application's DE/RU locale prefixes). `/arrival-lab` retains the original experience and independent scene state. The latest integration is documented below; older dated sections describe prior iterations. No Git operations or publication were performed.
 

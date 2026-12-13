@@ -1,5 +1,18 @@
 # World Visual Foundation — M1
 
+## Maintenance contract
+
+Use the installed Three.js package and keep rendering in the existing renderer
+and world loop. Visual prototypes may inform appearance or supply reusable
+visual elements. Keep their CDN runtimes, controllers and replacement islands
+out of the integration. Preserve Creation Studio and Tiferet quality, layouts
+and gameplay.
+
+Keep global exposure, tone mapping, color management and lighting fixed on
+building entry. Keep interiors and exterior views stable across doorways with
+architectural shadows and fixed local lamps. Register new local lights with the
+visual foundation. Use sRGB for color maps, NoColorSpace for scalar maps and
+PCFShadowMap with r186. Dispose all owned GPU resources.
 ## Scope and audit
 
 The active Inner World is `/arrival-lab/tree-preview`, implemented by

@@ -1,5 +1,18 @@
 # M2 — World Physics & Object Continuity
 
+## Maintenance contract
+
+TreePreview owns one PhysicalObjectRegistry. Give each new portable type its own
+persistence and reconstruction adapter. Register stable logical IDs and borrow
+one scene representation per ID. Place portable meshes and placement previews
+outside room visibility and cleanup groups. Keep carried objects across room
+and island transitions. Use the existing controller and interaction dispatch.
+Retain specialized basketball and domestic gameplay. Static decorations stay
+static by default.
+
+Persist validated reconstruction data and a last safe placement for unstable
+poses on reload. Preserve legacy creation records and their migration backup.
+Dispose adapter resources at world teardown or explicit deletion.
 ## Scope and root causes
 
 The active route remains `/arrival-lab/tree-preview`. No renderer, controller,

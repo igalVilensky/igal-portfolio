@@ -2,9 +2,9 @@
 
 Milestone 4A specification, 2026-10-10. These are target compositions, not implemented screens or authorization to redesign every page. Use [Design system](design-system.md) for tokens and states and [Visual direction](visual-direction.md) for purpose.
 
-## Homepage — Milestone 4B
+## Classic Portfolio home — Milestone 4B
 
-Preserve the current sequence: **Introduction → Current Focus → Selected Work → Experiments & Ideas → Contact**. Keep existing data, featured order and useful links. The selected work should remain the main evidence, with no oversized AI hero displacing it.
+The Classic composition at /portfolio follows this sequence. The gateway at / has a separate role. **Introduction → Current Focus → Selected Work → Experiments & Ideas → Contact**. Keep existing data, featured order and useful links. The selected work should remain the main evidence, with no oversized AI hero displacing it.
 
 | Region | Content and composition | Responsive behavior |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The optional hero focus map shows **areas of work**, using only already confirme
 
 Keep assistant discovery in the existing navigation for 4B. A later contextual exploration link may sit near selected work, but an input-looking control must actually accept input; do not draw a fake command field that is only a link. The homepage must remain fully useful without an assistant request.
 
-Implementation touchpoints: `app/pages/index.vue`, `app/components/home/HomeHero.vue`, `SelectedWork.vue`, `HomeContactCTA.vue`, shared CSS/Tailwind, `app/layouts/default.vue`, `Navbar.vue`, `Footer.vue`, and existing theme/language controls as needed. Preserve reactive translations and project-link fallback logic. Review existing nested main landmarks when updating the homepage shell.
+Implementation touchpoints: `app/pages/portfolio.vue`, `app/components/home/HomeHero.vue`, `SelectedWork.vue`, `HomeContactCTA.vue`, shared CSS/Tailwind, `app/layouts/default.vue`, `Navbar.vue`, `Footer.vue`, and existing theme/language controls as needed. Preserve reactive translations and project-link fallback logic. Review existing nested main landmarks when updating the homepage shell.
 
 ## Work — later page implementation
 
@@ -46,20 +46,13 @@ Target reading sequence:
 
 Wide outer shell, narrow prose column; a metadata rail or diagram can use the remaining width at 1024px and above. Stack metadata before body on small screens. A table of contents is optional only for genuinely long pages and must not overlay content. Never reserve blank cards for missing facts. Interactive demos keep their inputs, outputs, errors and controls intact.
 
-Preserve these existing mappings:
-
-| Path | Content |
-| --- | --- |
-| `/case-studies/flowplace` | Flowplace Role Compass |
-| `/case-studies/leanera` | ARI Motors EV Portal |
-| `/case-studies/cashdo` | LeanERA Digital Transition |
-| `/case-studies/security` | Interactive Security Playground |
+Preserve the [existing case-study mappings](../product/site-map.md#existing-case-study-mappings).
 
 OpenMe and Decision Matrix AI have no dedicated detail pages in this checkout; this spec does not create them. No detailed Agorando case study is authorized. Diagrams are evidence-bearing content, subject to the same confidentiality rules as prose.
 
 ## Assistant — integration blueprint, implementation deferred
 
-Preserve `/ask-igal`, current navigation label and both runtimes. The target is a native **portfolio exploration panel**: find documented projects, ask about engineering choices, follow concise sources and continue through ordinary links. The interface does not imply impersonation, autonomous actions or access to private systems.
+Preserve `/ask-igal`, current navigation label and the [Nitro API contract](../AI_BACKEND_AND_DEPLOYMENT.md). The target is a native **portfolio exploration panel**: find documented projects, ask about engineering choices, follow concise sources and continue through ordinary links. The interface does not imply impersonation, autonomous actions or access to private systems.
 
 Desktop target: main question/response column plus a restrained guidance/source-navigation rail. Mobile target: introduction → question form → suggestions → responses/sources → secondary guidance. Use shared reading measures; responses should not stretch across the full shell. Avoid floating bottom-corner chat bubbles, avatars and messenger-style speech balloons.
 

@@ -1,5 +1,11 @@
 # M4 and M4.1 — Living World
 
+## Maintenance contract
+
+Keep elevations and stair support in `app/arrival-lab/tree/harmony/plan.ts`.
+Match terrain and slab openings to the stairs. Validate inhabitant navigation
+edges in both directions through the same collision owner as the player.
+See [world lifecycle](WORLD_LIFECYCLE_AND_PERFORMANCE.md) for route teardown.
 ## World portals
 
 Keter’s existing crown ring and the Far Horizons pavilion share a small portal

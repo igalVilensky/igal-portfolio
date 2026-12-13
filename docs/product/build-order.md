@@ -2,17 +2,17 @@
 
 ## Scope and historical continuity
 
-Active roadmap, 2026-10-10, for the **Hybrid Personal Engineering Website**. Milestone numbering restarts for this repositioning. The original documentation/content foundation, visual simplification, case-study redesigns, interactive labs, and assistant work remain completed history in `docs/codex/current-state.md`; this roadmap does not ask to rebuild them.
+Historical roadmap and deferred proposals, 2026-10-10, for the **Hybrid Personal Engineering Website**. Milestone numbering restarts for this repositioning. The original documentation/content foundation, visual simplification, case-study redesigns, interactive labs, and assistant work remain completed history in `docs/codex/milestone-history.md`; this roadmap does not ask to rebuild them.
 
 Each milestone is a separate bounded task. Future milestones are proposals, not authorization to implement them during documentation work.
 
 ## Current milestone sequence — updated after 4A
 
-Milestones 1, 2, 3 and the additional 3.1 localization audit are completed; see `../codex/current-state.md` for delivered scope and verification. The sections below preserve the original roadmap intent rather than current next-task instructions.
+Milestones 1, 2, 3 and the additional 3.1 localization audit are completed; see `../codex/milestone-history.md` for delivered scope and verification. The sections below preserve the original roadmap intent rather than current next-task instructions.
 
 **4A — Design system and visual direction specification: completed, documentation only.** The active visual specification is in `../design/visual-direction.md`, `../design/design-system.md` and `../design/page-blueprints.md`.
 
-**4B — Homepage and global visual system implementation: next, separately authorized.** Apply semantic theme tokens, typography, shared shell/component foundations and homepage composition. Exact scope and acceptance are in `../codex/next-task.md`. Work, case-study and assistant page composition remain deferred.
+**4B — Original homepage and global visual system proposal.** Apply semantic theme tokens, typography, shared shell/component foundations and homepage composition. The historical scope and acceptance are in the [archived review plans](../codex/milestone-history.md#archived-review-plans). Work, case-study and assistant page composition remain deferred.
 
 The former Milestone 4 assistant-purpose/public-knowledge review below remains a separate deferred task. It is neither completed by the design specification nor included in 4B. Subsequent milestone numbering can be assigned when those tasks are authorized.
 
@@ -26,7 +26,7 @@ Exit: consistent documentation; no application, JSON, dependency, route, or depl
 
 Correct the structured profile and experience, professional narrative, and directly dependent factual FAQ/role-fit statements. Add the confirmed current role and completed education, and replace asserted job availability with neutral contact language. Keep existing schemas and consumers working; inventory incompatible legacy fields rather than performing a broad migration.
 
-Exact scope and checks: `docs/codex/next-task.md`. Do not redesign pages, rename assistant questions, or rewrite every project.
+See the [implementation history](../codex/milestone-history.md) for scope and checks. Do not redesign pages, rename assistant questions, or rewrite every project.
 
 Exit: accurate core facts in the bounded content sources, preserved history, valid data, working build, and a clear list of stale hardcoded public surfaces still needing work.
 
