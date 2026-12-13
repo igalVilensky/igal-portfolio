@@ -1,5 +1,6 @@
 > M3.4 below supersedes the M3.3 geometry, shell omission, particle budgets and
-> travel timing described in this historical report. Intersections are intentional.
+> travel timing described in this historical report. The route geometry retains its crossings.
+> See M2 below for how crossings render during passenger travel.
 
 # M3.3 — Light journey visuals
 
@@ -516,3 +517,35 @@ underlying systems/layouts were retained. No pixel-identical historical interior
 baseline or human display/motion-comfort approval is claimed. All disposable M3.4
 screenshots, diagnostic scripts, logs and browser profiles were removed after
 inspection; the legitimate reference copy is preserved. No Git operations occurred.
+
+## M2 — Passenger corridor isolation
+
+The 22 straight routes still cross geometrically. Their translucent shells use
+normal blending, while the ribbons and particles use additive blending. All three
+test depth against the scene and leave depth writes disabled, so the transparent
+active shell alone cannot keep foreign effects out of its interior.
+
+`createLightstream` derives a finite cylinder for each route from its authoritative
+curve origin, tangent and length, using the same radius as the visible shell and
+station portals. When the passenger's route ID changes, the network updates the
+existing effects' cylinder uniforms. The active route is exempt. Each foreign
+shell and ribbon clips fragments against the cylinder using the final vertex
+position in the shared Tree coordinate system. Particle shaders reconstruct the
+camera-facing point footprint at the particle's depth and apply the same test to
+its visible fragments. The cylinder uses the physical route coordinates in both
+directions and applies at every quality level, including reduced motion.
+
+Outside the cylinder, foreign effects retain their existing shading and blending.
+The scenery, station meshes and active tunnel render as usual. On the first world
+update without an active passenger route, including the arrival frame, zero
+cylinder lengths disable the mask. Teardown clears that state and disposes the
+effects through their existing owner. The implementation uses the same scene,
+renderer, frame loop, meshes and draw ranges, with uniform updates on route
+changes and no per-frame geometry reconstruction.
+
+Chrome WebGL2 with ANGLE SwiftShader was used to compare Chesed ↔ Gevurah
+at the Chokhmah–Tiferet crossing. Matched exterior and arrival captures were
+identical before and after the change. The two flight views showed the crossing
+effects outside the wall and a clear corridor through the intersection.
+A medium-quality reduced-motion trip from Netzach to Hod showed the same
+isolation at the Tiferet–Yesod crossing with stream particles disabled.

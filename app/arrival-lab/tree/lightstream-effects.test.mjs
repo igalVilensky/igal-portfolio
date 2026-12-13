@@ -30,3 +30,33 @@ test('continuous cylindrical shells survive every quality and reduced motion and
   let disposed=0;resources.forEach(r=>r.addEventListener('dispose',()=>disposed++));n.dispose();assert.equal(disposed,resources.length);assert.equal(n.group.parent,null);
  }
 });
+
+test('crossing isolation follows the active route in either direction and clears on arrival and teardown',()=>{
+ const root=new T.Group(),stream=createLightstream(root);
+ const active=stream.networks.find(n=>n.route.id==='chesed-gevurah');
+ const crossing=stream.networks.find(n=>n.route.id==='chokhmah-tiferet');
+ const {route}=active;
+ const enabled=()=>stream.networks.filter(n=>n.uniforms.uIsolationLength.value>0);
+ assert.equal(enabled().length,0);
+ for(const [from,reverse,quality,reduced] of [
+  [route.from,false,'low',false],[route.to,true,'medium',true],[route.from,false,'high',false],
+ ]){
+  stream.update(1,from,route.curve.getPointAt(.31),route.id,reduced,reverse ? .7 : .3,quality);
+  assert.equal(enabled().length,21);
+  assert.equal(active.uniforms.uIsolationLength.value,0);
+  assert.ok(crossing.shell.visible);
+  for(const material of [crossing.shell.material,crossing.ribbon.material,crossing.particles.material]){
+   const u=material.uniforms;
+   assert.ok(u.uIsolationStart.value.equals(route.start));
+   assert.ok(u.uIsolationAxis.value.equals(route.curve.getTangentAt(0)));
+   assert.equal(u.uIsolationLength.value,route.length);
+   assert.equal(u.uIsolationRadiusSquared.value,active.shell.geometry.parameters.radius**2);
+  }
+  stream.update(2,reverse?route.from:route.to,reverse?route.start:route.end);
+  assert.equal(enabled().length,0);
+ }
+ stream.update(3,route.from,route.start,route.id);
+ stream.dispose();
+ assert.equal(enabled().length,0);
+ assert.equal(root.children.length,0);
+});
