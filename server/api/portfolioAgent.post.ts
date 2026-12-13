@@ -1,3 +1,4 @@
+import { createError, defineEventHandler, readRawBody } from "h3";
 import { localPortfolioAnswer } from "../../shared/ask-igal.js";
 import { familyAnswer } from "../../shared/family-knowledge.js";
 import { resolveEntity, entityInstruction, entityKnowledge, familyBoundary } from "../../shared/world-entities.js";

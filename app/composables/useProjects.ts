@@ -232,7 +232,7 @@ export const portfolioProjects: PortfolioProject[] = [
       "Educational AI use-case checker that turns plain-language descriptions into practical EU/Germany compliance prompts and next steps.",
     longDescription:
       "AI Compass is a practical portfolio tool for exploring AI compliance, safety, and responsible use patterns in a German/EU context. It avoids legal certainty and focuses on educational classification, clarification questions, and next-step checklists.",
-    technologies: ["Nuxt", "Vue 3", "TypeScript", "Netlify Functions", "Groq API", "Tailwind CSS"],
+    technologies: ["Nuxt", "Vue 3", "TypeScript", "Nitro", "Groq API", "Tailwind CSS"],
     tags: ["Nuxt", "AI", "Groq", "Responsible AI", "EU AI Act", "UX"],
     highlights: [
       "Plain-language AI use-case intake",

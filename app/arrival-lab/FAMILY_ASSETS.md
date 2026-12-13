@@ -48,7 +48,7 @@ are introduced. Seasonal dressing is always present, rather than date-controlled
 
 The five explicitly approved portraits (Igal, Anastasia, Amelia, Nataniel and Adriel)
 are optimized progressive JPEGs under `public/arrival-lab/family/`. These public assets
-ship with Nuxt builds and Netlify static generation. Original reference photographs
+ship with Nuxt builds. Original reference photographs
 remain excluded from Git under `docs/design/design-references/family/`.
 
 The framed photographs use TextureLoader → sRGB texture → fitted MeshBasicMaterial

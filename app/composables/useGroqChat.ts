@@ -12,10 +12,8 @@ interface GroqChatResponse {
 }
 
 export const useGroqChat = () => {
-  const endpoint = import.meta.dev ? "/api/groqChat" : "/.netlify/functions/groqChat";
-
   return (body: GroqChatPayload) =>
-    $fetch<GroqChatResponse>(endpoint, {
+    $fetch<GroqChatResponse>("/api/groqChat", {
       method: "POST",
       body,
     });

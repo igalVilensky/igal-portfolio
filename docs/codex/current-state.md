@@ -183,7 +183,7 @@ Completed 2026-10-10. The user-authorized scope expanded the former copy-only pr
 
 ### Remaining issues and next milestone
 
-Milestone 4 should coordinate assistant purpose and public knowledge: role-fit/FAQ content, runtime follow-up questions, candidate-evaluation answers, compensation/personal-data policy, and CV response actions remain legacy behavior. Neutral initial prompts do not imply that this deeper migration is complete. Review both server and Netlify paths together, preserving grounded answers and unavailable-provider behavior.
+Milestone 4 should coordinate assistant purpose and public knowledge: role-fit/FAQ content, runtime follow-up questions, candidate-evaluation answers, compensation/personal-data policy, and CV response actions remain legacy behavior. Neutral initial prompts do not imply that this deeper migration is complete. Review the Nitro handler and its canonical knowledge together, preserving grounded answers and unavailable-provider behavior.
 
 README and downloadable CV/certificate currency remain unverified; the DCI certificate is not evidence of WBS completion. Existing English-only project descriptions and AI-page technical labels remain a later localization task. No new employer case study or unverified outcome was introduced.
 
@@ -216,9 +216,9 @@ Completed 2026-10-10. Updated `content/profile.json`, `content/experience.json`,
 
 Repository-wide consumer searches covered app code, server routes, and Netlify functions before edits. No JSON key or existing entry ID was removed. `current_course` retains its legacy name and shape but now has completed status and timeframe; `availability.summary` remains a string used by Home. `target_roles` remains an array so existing `.join()` and spread consumers work. Existing FAQ IDs/questions and role-fit structures remain compatible; their recruiting-oriented purpose is still a later migration.
 
-Both assistant implementations currently reference `experienceData.entries[0]` as the source of a historical-work answer. Flowplace remains first to preserve that behavior; Agorando was added after existing work entries and before education. Array order is not a chronological contract. A future assistant refactor should select evidence by ID instead of index before reordering.
+The Nitro assistant implementation references `experienceData.entries[0]` as the source of a historical-work answer. Flowplace remains first to preserve that behavior; Agorando was added after existing work entries and before education. Array order is not a chronological contract. A future assistant refactor should select evidence by ID instead of index before reordering.
 
-The production assistant does not import canonical JSON directly: `netlify/functions/lib/portfolioKnowledge.js` contains generated data literals. Refreshed only its four changed exports (profile, experience, FAQ, role-fit) to prevent stale production facts. This necessary consumer-data synchronization supersedes the earlier proposed restriction on touching the Netlify snapshot; no handler, provider integration, or deployment configuration was changed. Other bundled exports are unchanged. Future content edits must keep this snapshot synchronized until generation is automated in a separately scoped task.
+Milestone 2 synchronized the generated deployment snapshot with its canonical data. Since M1.1, the production Nitro handler imports the canonical JSON directly.
 
 ### Verification
 
@@ -234,10 +234,10 @@ At completion of Milestone 2, Milestone 3 was proposed; it is now completed abov
 
 This snapshot supersedes older implementation descriptions below where code has since evolved. It is based on source inspection, not a fresh runtime or deployment test.
 
-* Nuxt/Vue/TypeScript, Tailwind, i18n, color mode, and Netlify remain the foundation.
+* Nuxt/Vue/TypeScript, Tailwind, i18n, and color mode remain the foundation. Nitro serves the API routes in development and on Vercel.
 * Home renders HomeHero, Current Focus, SelectedWork, Experiments & Ideas, and HomeContactCTA. It reads profile/project JSON and localized copy; the assistant remains available through navigation.
 * The navbar currently links Home, Work, Experiments, Ask Igal, AI, and About. `/contact`, `/education`, and `/ai-compliance-compass` also exist.
-* `/ask-igal` uses `usePortfolioAgent`, the portfolio-agent components, `/api/portfolioAgent` in development, and `/.netlify/functions/portfolioAgent` in production. Server and Netlify knowledge implementations use structured content. The historical compact homepage guide is not the current implementation.
+* `/ask-igal` uses `usePortfolioAgent`, the portfolio-agent components, `/api/portfolioAgent` in development and production. Nitro imports the canonical JSON and shared policies. The historical compact homepage guide is not the current implementation.
 * The assistant includes role-fit/recruiter questions and personal/compensation knowledge that need a coordinated purpose and visibility review. Do not copy sensitive knowledge into planning docs or assume that server-side storage prevents public disclosure.
 * Existing Work detail routes map Flowplace to `/case-studies/flowplace`, ARI Motors to `/case-studies/leanera`, LeanERA to `/case-studies/cashdo`, and Security Playground to `/case-studies/security`. OpenMe and Decision Matrix AI have no dedicated case-study pages in this checkout.
 * Experiments and the Security Playground remain interactive. Preserve all useful projects, including job-related tools as historical engineering work.
@@ -259,7 +259,7 @@ Source-inspected inventory at completion of Milestone 2. Milestone 3 public-copy
 | `i18n/locales/{en,de,ru}.json`, `app/i18n/locales/{en,de,ru}.json` | Review supported-language copy, metadata, availability, current-learning and assistant strings; determine active sources before editing (Milestones 3–4) |
 | `content/portfolio-agent.json`, `content/agent-knowledge/personal-profile.json` | Review recruiter description/prompts, compensation behavior, and public personal knowledge scope without reproducing sensitive values (Milestone 4) |
 | `app/pages/ask-igal.vue`, `app/components/portfolio-agent/`, `app/composables/usePortfolioAgent.ts`, `app/types/portfolio-agent.ts` | Review candidate-evaluation prompts, CV actions, labels, and contracts together (Milestone 4) |
-| `server/api/portfolioAgent.post.ts`, `netlify/functions/portfolioAgent.js`, `netlify/functions/lib/portfolioKnowledge.js` | Canonical factual data synchronized to the generated knowledge snapshot in Milestone 2. Runtime labels such as “Target roles”/“Availability,” localized prompts, role matching, compensation behavior, sources, and fallback still need coordinated review (Milestone 4) |
+| `server/api/portfolioAgent.post.ts`, `content/`, `shared/` | Canonical factual data synchronized to the generated knowledge snapshot in Milestone 2. Runtime labels such as “Target roles”/“Availability,” localized prompts, role matching, compensation behavior, sources, and fallback still need coordinated review (Milestone 4) |
 | `content/projects.json`, `app/composables/useProjects.ts`, case-study pages | Later verify claims and source provenance before expanding case studies; existing metrics are not newly verified by this milestone (Milestone 5) |
 | `README.md`, linked CV/certificate assets | Audit currency in later copy work; do not infer that an existing certificate documents July 2026 WBS completion or fabricate replacement credentials |
 
@@ -518,7 +518,7 @@ Ask My Portfolio is implemented as an optional AI-assisted portfolio guide with 
 What works:
 
 * The homepage guide reuses the existing `useGroqChat()` composable.
-* Local development calls `/api/groqChat`; production calls `/.netlify/functions/groqChat`.
+* M1.1 uses `/api/groqChat` in development and production.
 * The existing Groq provider and `GROQ_API_KEY` server-side pattern are reused.
 * No API key is exposed in frontend code.
 * Suggested recruiter questions remain visible and selectable.

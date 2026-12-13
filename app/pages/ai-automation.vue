@@ -343,7 +343,7 @@ const portfolioAssistantItem = computed<AiWorkItem>(() => ({
     t('publicContent.assistant'),
   demonstrates:
     t('ui.grounded_llm_assistant_pattern_with_retrieval_structured_responses_prompt'),
-  techLine: "Nuxt / Vue 3 / TypeScript / Netlify Functions / Groq API",
+  techLine: "Nuxt / Vue 3 / TypeScript / Nitro / Groq API",
   badges: [t('ui.portfolio_feature'), t('ui.ai_assistant')],
   links: [
     {

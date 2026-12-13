@@ -75,7 +75,7 @@ Desktop target: main question/response column plus a restrained guidance/source-
 
 Touchpoints for a future authorized task: `app/pages/ask-igal.vue`, `app/components/portfolio-agent/`, `app/composables/usePortfolioAgent.ts` and existing response types. Milestone 4A changes none of these. Milestone 4B must not restyle assistant composition or alter its contracts; inherited global styles only need regression checking.
 
-The deeper assistant review remains separate: legacy candidate-evaluation answers, role-fit/FAQ knowledge, compensation/personal-data boundaries, CV actions and positional experience lookups must be coordinated across server and Netlify code and generated knowledge. Visual polish is not evidence that this behavioral migration has happened. Do not reproduce sensitive knowledge in design docs.
+The deeper assistant review remains separate: legacy candidate-evaluation answers, role-fit/FAQ knowledge, compensation/personal-data boundaries, CV actions and positional experience lookups must be coordinated across the Nitro server and canonical knowledge. Visual polish is not evidence that this behavioral migration has happened. Do not reproduce sensitive knowledge in design docs.
 
 ## Cross-page acceptance for future implementation
 

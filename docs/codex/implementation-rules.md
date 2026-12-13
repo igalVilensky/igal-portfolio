@@ -36,7 +36,7 @@ Follow the Milestone 4A design specification in `docs/design/visual-direction.md
 
 ## Existing code and routes
 
-Preserve Nuxt/Vue/TypeScript, Tailwind, i18n, color mode, static generation, and Netlify. No new app, framework migration, dependencies, providers, deployment changes, or route deletion without explicit task scope.
+Preserve Nuxt/Vue/TypeScript, Tailwind, i18n, color mode, Nitro server routes, and existing prerendering. No new app, framework migration, dependencies, providers, deployment changes, or route deletion without explicit task scope.
 
 Keep legacy case-study mappings intact; see `docs/product/site-map.md`. Keep experiments interactive, including Security Playground. Do not remove a useful project merely because its subject relates to jobs or recruiting.
 

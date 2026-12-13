@@ -19,6 +19,13 @@ export default defineNuxtConfig({
     externals: {
       inline: [fileURLToPath(new URL('./shared/', import.meta.url))],
     },
+    hooks: {
+      // Render pages from the current build even if a previous Node build left
+      // HTML in .output/public, the prerenderer's default static directory.
+      'prerender:config': (config) => {
+        config.serveStatic = false;
+      },
+    },
     prerender: { routes: ['/spatial-experiments', '/de/spatial-experiments', '/ru/spatial-experiments', '/spatial-work', '/de/spatial-work', '/ru/spatial-work', '/spatial-home', '/de/spatial-home', '/ru/spatial-home', '/design-lab'] },
   },
   i18n: {

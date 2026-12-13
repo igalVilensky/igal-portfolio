@@ -43,4 +43,4 @@ Run `npm run build`, both i18n checks and `git diff --check`. Inspect desktop/mo
 
 Work and case-study composition, new case studies, assistant redesign, command/search features, navigation restructuring, Notes and downloadable CV/certificate/README currency remain separate tasks.
 
-The deeper assistant purpose/public-knowledge review is preserved: legacy candidate-evaluation answers, FAQ/role-fit content, compensation/personal visibility, CV actions and positional historical-experience lookups need coordinated review across server, Netlify and generated knowledge. Visual changes do not complete that work. Do not reproduce sensitive values in planning documents.
+The deeper assistant purpose/public-knowledge review is preserved: legacy candidate-evaluation answers, FAQ/role-fit content, compensation/personal visibility, CV actions and positional historical-experience lookups need coordinated review across the Nitro server and canonical knowledge. Visual changes do not complete that work. Do not reproduce sensitive values in planning documents.

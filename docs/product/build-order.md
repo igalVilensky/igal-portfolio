@@ -38,7 +38,7 @@ Exit: no outdated current-course or job-seeking claims on reviewed public surfac
 
 ## Former 4. Assistant purpose and knowledge review — deferred
 
-Reposition the existing `/ask-igal` experience as project/knowledge exploration. Coordinate suggested prompts, FAQ/role-fit compatibility, public knowledge, server and Netlify paths, localized copy, and fallback behavior. Review compensation answers, personal-data visibility, and CV emphasis against the new purpose. Decide name and placement here; preserve the implementation and existing provider.
+Reposition the existing `/ask-igal` experience as project/knowledge exploration. Coordinate suggested prompts, FAQ/role-fit compatibility, public knowledge, the Nitro server, localized copy, and fallback behavior. Review compensation answers, personal-data visibility, and CV emphasis against the new purpose. Decide name and placement here; preserve the implementation and existing provider.
 
 Exit: useful work-oriented questions, accurate source-grounded answers or explicit unknowns, no confidential employer context, and checked development/production behavior without adding providers or agent actions.
 

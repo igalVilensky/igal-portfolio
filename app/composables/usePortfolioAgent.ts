@@ -4,12 +4,8 @@ import type {
 } from "~/types/portfolio-agent";
 
 export const usePortfolioAgent = () => {
-  const endpoint = import.meta.dev
-    ? "/api/portfolioAgent"
-    : "/.netlify/functions/portfolioAgent";
-
   return (body: PortfolioAgentRequest) =>
-    $fetch<PortfolioAgentResponse>(endpoint, {
+    $fetch<PortfolioAgentResponse>("/api/portfolioAgent", {
       method: "POST",
       body,
     });

@@ -18,7 +18,7 @@ Use `getLocalizedValue(value, locale)` when reading trusted structured content. 
 
 Project `title` supports the existing string/localized-object union. Public `category` and `short_description` now have all three translations in `content/projects.json`. Home, Work, Experiments and AI use `getLocalizedValue` through reactive computations. Do not translate API identifiers or duplicate the project records in locale catalogs. Non-rendered knowledge prose remains source material for the assistant, whose prompt requests the selected response language.
 
-`content/source-labels.json` localizes assistant evidence labels for skills, FAQs and role-fit records, keyed by source type and stable ID. Project labels use the canonical project title. Keep the corresponding generated exports in `netlify/functions/lib/portfolioKnowledge.js` synchronized. Server-side retrieval normalizes localized project fields to English; response labels and provider language remain locale-aware.
+`content/source-labels.json` localizes assistant evidence labels for skills, FAQs and role-fit records, keyed by source type and stable ID. Project labels use the canonical project title. Server-side retrieval normalizes localized project fields to English; response labels and provider language remain locale-aware.
 
 Use `computed` for translated arrays and metadata. Store translation keys, not translated sentences, in local error/fallback state. Compliance API enum codes remain unchanged and are mapped to localized labels at display time. Generated prose and user-entered text are not silently translated when the locale changes; subsequent AI requests explicitly request the selected language.
 

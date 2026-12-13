@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   if (!apiKey) {
     throw createError({
       statusCode: 500,
-      statusMessage: "GROQ_API_KEY is missing from the local environment",
+      statusMessage: "GROQ_API_KEY is missing from the server environment",
     });
   }
 
@@ -29,10 +29,10 @@ export default defineEventHandler(async (event) => {
     systemPrompt = "Ответь на русском языке. Дай практичные, короткие шаги и рекомендации.",
   } = body;
 
-  const userName = user.displayName ?? user.uid ?? "Гость";
-  const userAge = user.age ?? "не указан";
-  const userProfession = user.profession ?? "не указана";
-  const userAbout = user.aboutYourself ?? "не указано";
+  const userName = user?.displayName ?? user?.uid ?? "Гость";
+  const userAge = user?.age ?? "не указан";
+  const userProfession = user?.profession ?? "не указана";
+  const userAbout = user?.aboutYourself ?? "не указано";
 
   const prompt = `${rawPrompt.trim()}
 
@@ -58,17 +58,14 @@ ${systemPrompt}
     }),
   });
 
-  const groqText = await groqRes.text();
-
   if (!groqRes.ok) {
     throw createError({
       statusCode: groqRes.status,
       statusMessage: "Groq API returned an error",
-      data: groqText,
     });
   }
 
-  const groqJson = JSON.parse(groqText);
+  const groqJson = await groqRes.json();
   const assistantContent =
     groqJson?.choices?.[0]?.message?.content || JSON.stringify(groqJson);
 

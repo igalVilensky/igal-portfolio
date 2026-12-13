@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseSfc } from '@vue/compiler-sfc';
 import { parse as parseTemplate } from '@vue/compiler-dom';
-import { projectsData, sourceLabels } from '../netlify/functions/lib/portfolioKnowledge.js';
 
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const locales = ['en', 'de', 'ru'];
@@ -54,9 +53,7 @@ for (const project of projects.projects) {
   for (const field of ['category', 'short_description']) for (const locale of locales) assert(project[field][locale]?.trim(), `${project.id}.${field}.${locale}`);
   if (typeof project.title !== 'string') for (const locale of locales) assert(project.title[locale]?.trim(), `${project.id}.title.${locale}`);
 }
-assert.deepEqual(projectsData, projects, 'Generated project knowledge is stale');
-assert.deepEqual(sourceLabels, readJson('content/source-labels.json'), 'Generated source labels are stale');
-for (const label of Object.values(sourceLabels)) for (const locale of locales) assert(label[locale]?.trim(), `Missing source label: ${locale}`);
+for (const label of Object.values(readJson('content/source-labels.json'))) for (const locale of locales) assert(label[locale]?.trim(), `Missing source label: ${locale}`);
 assert.equal(failures.length, 0, failures.join('\n'));
-console.log(`Public template audit passed (${files.length} components), translation references and mirrors match, structured translations and generated snapshots are valid.`);
+console.log(`Public template audit passed (${files.length} components), translation references and mirrors match, structured translations are valid.`);
 console.log('This check complements browser tests; it does not prove all script-generated states are localized.');

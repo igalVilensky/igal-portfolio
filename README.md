@@ -5,10 +5,6 @@ by Igal Vilensky
 
 A modern, responsive portfolio showcasing my cross-functional approach to solving complex problems at the intersection of technology, creativity, and business. 🚀
 
-## 🌟 Live Demo
-
-[**View Live Portfolio**](https://igalvilensky.netlify.app/)
-
 ## 📖 About
 
 This is my personal portfolio website, built with Nuxt 4, Vue 3, and TypeScript. It showcases my unique background as a Creative Technologist with experience spanning software development, creative roles, and entrepreneurship. The site features:
@@ -34,7 +30,7 @@ This is my personal portfolio website, built with Nuxt 4, Vue 3, and TypeScript.
 - **Internationalization**: `@nuxtjs/i18n` for multi-language support
 - **Color Mode**: `@nuxtjs/color-mode` for dark/light theme switching
 - **Animations**: GSAP for smooth interactions
-- **Deployment**: Static site generation
+- **Deployment**: Vercel with Nuxt/Nitro and selective prerendering
 
 ### Development Tools
 
@@ -66,9 +62,22 @@ To run this project locally:
 
 5. **Build for production**:
    ```bash
-   npm run generate
+   npm run build
    npm run preview
    ```
+
+### Vercel
+
+Use the Nuxt framework preset with its default build and output settings. If a
+custom build command is needed, use `npm run build`. Clear any static output
+override so Vercel picks up Nitro's server functions and prerendered pages.
+
+Set `GROQ_API_KEY` in the Vercel project's Production environment and in Preview
+if AI is needed there. For local development, set it in the ignored `.env` file.
+Both AI routes read it server-side at request time.
+
+Verify the production domain in Vercel before updating `i18n.baseUrl` and the
+portfolio URL in the contact and knowledge data.
 
 ## 📂 Project Structure
 
@@ -164,7 +173,6 @@ LinkedIn: linkedin.com/in/igal-vilensky
 
 GitHub: github.com/igalVilensky
 
-Portfolio: igalvilensky.netlify.app
 
 📄 License
 This project is open source and available under the MIT License.

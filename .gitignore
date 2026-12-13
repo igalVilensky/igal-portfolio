@@ -26,6 +26,9 @@ logs
 # Local Netlify folder
 .netlify
 
+# Vercel project metadata and build output
+.vercel
+
 # Temporary milestone review captures, recordings, and verification results
 /artifacts/milestone-*/
 

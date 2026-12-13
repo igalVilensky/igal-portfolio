@@ -29,7 +29,7 @@ Publish Agorando work only at this high level. Do not invent or disclose interna
 
 ## Preserve the implementation
 
-Keep Nuxt, Vue, TypeScript, Tailwind, color mode, i18n, static generation, and Netlify deployment. Refactor in place through small milestones. Preserve useful projects, existing routes, interactive experiments, and the assistant implementation, including its existing server-side provider and fallback behavior.
+Keep Nuxt, Vue, TypeScript, Tailwind, color mode, i18n, Nitro server routes, and Vercel deployment. Refactor in place through small milestones. Preserve useful projects, existing routes, interactive experiments, and the assistant implementation, including its existing server-side provider and fallback behavior.
 
 The assistant now has `/ask-igal`; do not restart it as a new static MVP. Review its future purpose as project/knowledge exploration. Naming, navigation prominence, and personal knowledge scope remain later decisions.
 
